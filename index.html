@@ -694,7 +694,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
             <div class="stat-card" onclick="openMyCerts()" style="padding:10px 4px;cursor:pointer;"><span style="font-size:16px;">📸</span><span class="stat-val" id="myCertCount">0</span><span class="stat-label" style="font-size:10px;">총 인증 수</span></div>
             <div class="stat-card" style="padding:10px 4px;"><span style="font-size:16px;">🔥</span><span class="stat-val" id="myStreak">0</span><span class="stat-label" style="font-size:10px;">연속 인증</span></div>
             <div class="stat-card" onclick="openMyComm()" style="padding:10px 4px;cursor:pointer;"><span style="font-size:16px;">💬</span><span class="stat-val" id="myCommCount">0</span><span class="stat-label" style="font-size:10px;">소통 수</span></div>
-            <div class="stat-card" style="padding:10px 4px;"><span style="font-size:16px;">🏅</span><span class="stat-val" id="myCompleteCount">0</span><span class="stat-label" style="font-size:10px;">완주한 루틴</span></div>
+            <div class="stat-card" onclick="openMyCompleted()" style="padding:10px 4px;cursor:pointer;"><span style="font-size:16px;">🏅</span><span class="stat-val" id="myCompleteCount">0</span><span class="stat-label" style="font-size:10px;">완주한 루틴</span></div>
           </div>
           <div class="section-card">
             <div class="section-hd" style="display:flex;align-items:center;justify-content:space-between;">
@@ -721,9 +721,6 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
             </div>
             <div style="font-size:12px;color:rgba(255,255,255,0.75);line-height:1.5;margin-bottom:12px;" id="aiReportDesc">내 기록 분석 + 루틴에 어울리는 책도 추천해드려요.</div>
             <button id="aiReportBtn" style="width:100%;padding:10px;background:white;color:#2E33BC;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;" onclick="openReport()">리포트 받기</button>
-          </div>
-          <div class="section-card" id="completedSection" style="display:none;">
-            <div class="section-hd" style="cursor:pointer;" onclick="openMyCompleted()"><div class="section-hd-title">완주한 루틴 <span id="completedCountBadge" style="font-weight:400;color:#888;"></span></div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
           </div>
           <div class="menu-card">
             <div class="menu-item" onclick="openBadgeSheet()"><div class="menu-left"><div class="menu-icon" style="background:#FFF8E1;"><i class="ti ti-award" style="font-size:15px;color:#B8860B;"></i></div>배지</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
@@ -846,7 +843,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 
           <div class="stats-grid-4">
             <div class="stat-card" style="align-items:flex-start;"><span style="font-size:18px;">📋</span><span style="font-size:22px;font-weight:600;color:#111;" id="kMyRoutine">0</span><span style="font-size:11px;color:#888;">운영한 루틴</span></div>
-            <div class="stat-card" onclick="kSwitchTab('home')" style="align-items:flex-start;cursor:pointer;"><span style="font-size:18px;">📸</span><span style="font-size:22px;font-weight:600;color:#111;" id="kMyCert">0</span><span style="font-size:11px;color:#888;">총 인증 수</span></div>
+            <div class="stat-card" style="align-items:flex-start;"><span style="font-size:18px;">📸</span><span style="font-size:22px;font-weight:600;color:#111;" id="kMyCert">0</span><span style="font-size:11px;color:#888;">총 인증 수</span></div>
             <div class="stat-card" style="align-items:flex-start;"><span style="font-size:18px;">🧑</span><span style="font-size:22px;font-weight:600;color:#111;" id="kMyYouth">0</span><span style="font-size:11px;color:#888;">함께한 청소년</span></div>
             <div class="stat-card" style="align-items:flex-start;"><span style="font-size:18px;">🏅</span><span style="font-size:22px;font-weight:600;color:#111;" id="kMyRate">0%</span><span style="font-size:11px;color:#888;">평균 완주율</span></div>
           </div>
@@ -2543,6 +2540,19 @@ function openHomeBanner() {
 // ════════════════════════════════════════════════════════
 // 유틸
 // ════════════════════════════════════════════════════════
+// 인증글 같은 데서 "언제 올렸는지"를 정확히 보여줄 때 — 올해면 "11월 27일 오후 2:32", 다른 해면 연도 포함
+function _certTimeLabel(ts) {
+  const d = new Date(ts);
+  if (isNaN(d)) return '';
+  const hh = d.getHours(), ap = hh < 12 ? '오전' : '오후', h12 = hh % 12 === 0 ? 12 : hh % 12;
+  const yr = d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '년 ' : '';
+  return `${yr}${d.getMonth()+1}월 ${d.getDate()}일 ${ap} ${h12}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function _certShortTime(ts) {
+  const d = new Date(ts);
+  if (isNaN(d)) return '';
+  return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
 function timeAgo(ts) {
   // 서버 시각(댓글 생성시각)이 클라이언트 기기 시계보다 살짝 앞서 있으면(기기 시계
   // 오차/드리프트) 음수가 나와서 "-1분 전"처럼 보이던 버그(QA) — 0 밑으로는 안 내려가게 clamp
@@ -3184,23 +3194,59 @@ function _setCertFloatingBtn(r) {
 // 이름·소감·좋아요·댓글은 숨기고 클릭도 막음(상세 화면은 어차피 서버 RLS로도 막혀있음)
 // 루틴 인증 화면의 「전체 인증 기록」 섹션 — 제목 옆 「오늘 N건」과 「내 인증만」 토글(청소년·끗짱 화면 공용).
 // kind: 'Y'(청소년 피드) | 'K'(끗짱 피드). 필터 상태는 화면을 새로 열 때만 초기화(인증 상세에 다녀와도 유지)
-let _feedMineOnly = false;
+let _feedMineOnly = false, _feedQuery = '', _feedUser = null;
+function _feedAll(routineId) { return (state.certFeed||[]).filter(c=>c.routineId===routineId); }
+// 루틴 피드 안 검색(닉네임·소감)과 참가자별 모아보기 — 결과가 달라질 때 입력칸은 그대로 두고 칩·그리드만 다시 그림
+function _feedFiltered(routineId) {
+  let certs = _feedAll(routineId);
+  if (_feedMineOnly) certs = certs.filter(c=>currentUser && c.userId===currentUser.id);
+  if (_feedUser) certs = certs.filter(c=>c.userId===_feedUser);
+  const q = _feedQuery.trim().toLowerCase();
+  if (q) certs = certs.filter(c=>(c.name||'').toLowerCase().includes(q) || (c.text||'').toLowerCase().includes(q));
+  return certs;
+}
+function _feedChipsHtml(routineId, kind) {
+  const count = {}, names = {};
+  _feedAll(routineId).forEach(c=>{ count[c.userId]=(count[c.userId]||0)+1; names[c.userId]=c.name; });
+  const ids = Object.keys(count).sort((a,b)=>count[b]-count[a] || String(names[a]).localeCompare(String(names[b])));
+  if (ids.length < 2) return '';
+  const chip = (uid, label, on) => `<button onclick="feedPickUser(${routineId},'${kind}',${uid===null?'null':`'${uid}'`})" style="flex-shrink:0;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${on?'#2E33BC':'#ddd'};background:${on?'#2E33BC':'#fff'};color:${on?'#fff':'#666'};">${label}</button>`;
+  return `<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch;">${chip(null,'전체',!_feedUser)}${ids.map(uid=>chip(uid, `${_escHtml(names[uid])} ${count[uid]}`, _feedUser===uid)).join('')}</div>`;
+}
+function _feedGridSectionHtml(routineId, kind) {
+  const r = state.routines.find(x=>x.id===routineId);
+  const certs = _feedFiltered(routineId);
+  const filtering = !!(_feedMineOnly || _feedUser || _feedQuery.trim());
+  const notices = filtering ? [] : _routineNotices(routineId);
+  const emptyText = filtering ? '조건에 맞는 인증글이 없어요' : (kind==='Y' ? '🐈 지나가던 고양이가<br>첫 인증글을 기다리는 중... 🐾' : '아직 인증글이 없어요');
+  const big = kind==='Y' && !filtering;
+  const empty = `<div style="padding:${big?'48px':'32px'} 16px;text-align:center;color:#aaa;font-size:${big?'14px':'13px'};line-height:1.6;">${emptyText}</div>`;
+  if (!certs.length && !notices.length) return empty;
+  return _certFeedGridHtml(certs, { notices }) + (certs.length===0 ? empty : '');
+}
 function _feedSectionHtml(routineId, kind) {
   const r = state.routines.find(x=>x.id===routineId);
   const done = !!r && r.status==='done';
-  const all = (state.certFeed||[]).filter(c=>c.routineId===routineId);
-  const todayN = all.filter(c=>_isToday(c.ts)).length;
-  const certs = _feedMineOnly ? all.filter(c=>currentUser && c.userId===currentUser.id) : all;
-  const notices = _routineNotices(routineId);
+  const todayN = _feedAll(routineId).filter(c=>_isToday(c.ts)).length;
   const on = _feedMineOnly;
   const head = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
     <div style="font-size:13px;font-weight:600;color:#111;">📸 ${done?'그동안의 인증 기록':'전체 인증 기록'}${done?'':` <span style="font-size:11px;color:#2E33BC;font-weight:600;margin-left:4px;">오늘 ${todayN}건</span>`}</div>
-    <button onclick="toggleFeedMine(${routineId},'${kind}')" style="flex-shrink:0;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${on?'#2E33BC':'#ddd'};background:${on?'#2E33BC':'#fff'};color:${on?'#fff':'#666'};">${on?'✓ ':''}내 인증만</button>
-  </div>`;
-  const emptyText = on ? '아직 내가 올린 인증이 없어요' : (kind==='Y' ? '🐈 지나가던 고양이가<br>첫 인증글을 기다리는 중... 🐾' : '아직 인증글이 없어요');
-  const empty = `<div style="padding:${kind==='Y'&&!on?'48px':'32px'} 16px;text-align:center;color:#aaa;font-size:${kind==='Y'&&!on?'14px':'13px'};line-height:1.6;">${emptyText}</div>`;
-  if (!certs.length && !notices.length) return head + empty;
-  return head + _certFeedGridHtml(certs, { notices }) + (certs.length===0 ? empty : '');
+    <button onclick="toggleFeedMine(${routineId},'${kind}')" style="flex-shrink:0;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${on?'#2E33BC':'#ddd'};background:${on?'#2E33BC':'#fff'};color:${on?'#fff':'#666'};">내 인증만</button>
+  </div>
+  <input type="text" id="feedSearch${kind}" value="${_escHtml(_feedQuery)}" placeholder="닉네임이나 소감으로 검색" oninput="feedSearchInput(${routineId},'${kind}',this.value)" style="margin-bottom:8px;">
+  <div id="feedChips${kind}">${_feedChipsHtml(routineId, kind)}</div>`;
+  return head + `<div id="feedGrid${kind}">${_feedGridSectionHtml(routineId, kind)}</div>`;
+}
+function feedSearchInput(routineId, kind, v) {
+  _feedQuery = v || '';
+  const g = document.getElementById('feedGrid'+kind);
+  if (g) g.innerHTML = _feedGridSectionHtml(routineId, kind);
+}
+function feedPickUser(routineId, kind, uid) {
+  _feedUser = (uid === null || _feedUser === uid) ? null : uid;
+  const c = document.getElementById('feedChips'+kind), g = document.getElementById('feedGrid'+kind);
+  if (c) c.innerHTML = _feedChipsHtml(routineId, kind);
+  if (g) g.innerHTML = _feedGridSectionHtml(routineId, kind);
 }
 function toggleFeedMine(routineId, kind) {
   _feedMineOnly = !_feedMineOnly;
@@ -3261,7 +3307,7 @@ function _certFeedGridHtml(certs, opts) {
               <div style="display:flex;align-items:center;gap:3px;font-size:11px;color:#aaa;">
                 <i class="ti ti-message-circle" style="font-size:13px;"></i>${(c.comments||[]).length}
               </div>
-              <span style="font-size:10px;color:#ccc;margin-left:auto;">${timeAgo(c.ts)}</span>
+              <span style="font-size:10px;color:#bbb;margin-left:auto;">${_certShortTime(c.ts)}</span>
             </div>
           </div>`}
         </div>`).join('')}
@@ -3269,7 +3315,7 @@ function _certFeedGridHtml(certs, opts) {
 }
 async function openRoutineFeed(routineId) {
   currentFeedRoutineId=routineId;
-  _feedMineOnly = false;
+  _feedMineOnly = false; _feedQuery = ''; _feedUser = null;
   const r=state.routines.find(x=>x.id===routineId);
   document.getElementById('feedOverlaySub').textContent=r.period+' · '+r.people+'명 참여';
   document.getElementById('feedOverlayTitle').textContent=r.emoji+' '+r.title;
@@ -3787,7 +3833,7 @@ function renderCertDetail(id) {
   document.getElementById('rdBody').innerHTML = `
     <div id="rdCertPhotos_${c.id}">${_certPhotoDisplayHtml(c)}</div>
     <div id="rdCertRow_${c.id}">${_certTextRowHtml(c)}</div>
-    <div style="font-size:12px;color:#aaa;">${timeAgo(c.ts)}</div>
+    <div style="font-size:12px;color:#aaa;">${_certTimeLabel(c.ts)} · ${timeAgo(c.ts)}</div>
 
     <div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-top:0.5px solid #f0f0f0;border-bottom:0.5px solid #f0f0f0;">
       <div onclick="toggleCertLike(${c.id})" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
@@ -5230,10 +5276,6 @@ function renderMy() {
   document.getElementById('myCommCount').textContent=state.youth.commCount;
   const done=_myCompletedRoutines();
   document.getElementById('myCompleteCount').textContent=done.length;
-  if(done.length>0){
-    document.getElementById('completedSection').style.display='';
-    document.getElementById('completedCountBadge').textContent=`(${done.length})`;
-  }
   renderCal();
   renderBadges();
   renderSwitchBtn();
@@ -5833,7 +5875,7 @@ function kFilterRoutine(type,el) {
   // 루틴탭은 담당 여부와 무관하게 조직 전체 루틴을 둘러보는 화면 — 상태 필터는 상태로만
   // 거르고, 담당 루틴만 보는 홈/인증탭/통계는 계속 _kMyRoutines()로 스코핑
   const base = state.routines;
-  const filtered = type==='all' ? base.filter(r=>r.status!=='done')
+  const filtered = type==='all' ? base
     : type==='recruit' ? base.filter(r=>r.status==='recruit' || _isFreeOpen(r) || _isLateRecruit(r))
     : type==='active' ? base.filter(r=>r.status==='active' && !_isFreeOpen(r))
     : base.filter(r=>r.status===type);
@@ -5842,7 +5884,9 @@ function kFilterRoutine(type,el) {
   const isMineK = (r) => r.ledBy===currentUser?.id;
   const _rankK = (r) => r.pinned ? -1 : isMineK(r) ? 0 : (r.status==='recruit'||_isFreeOpen(r)||_isLateRecruit(r)) ? 1 : 2;
   const kSorted = [...filtered].sort((a,b) => _rankK(a) - _rankK(b));
-  document.getElementById('kRoutineGrid').innerHTML=kSorted.map(r=>{
+  // "전체"는 청소년 화면처럼 「지금 모집 중 / 진행 중 / 완료된」 구역으로 나눠 보여줌
+  const _kGroupOf = (r) => (r.status==='done' || r.status==='cancelled') ? 'done' : (r.status==='recruit' || _isFreeOpen(r) || _isLateRecruit(r)) ? 'open' : 'run';
+  const _kCards = kSorted.map(r=>{
     const lateRecruit=_isLateRecruit(r);
     const isDone=r.status==='done', isActive=r.status==='active' && !lateRecruit, isRecruit=r.status==='recruit' || lateRecruit, isCancelled=r.status==='cancelled';
     const isOpenFree=_isFreeOpen(r);
@@ -5884,10 +5928,22 @@ function kFilterRoutine(type,el) {
         </div>`:''}
       </div>
     </div>`;
-  }).join('');
+  });
+  if (type !== 'all' || kSorted.length === 0) { document.getElementById('kRoutineGrid').innerHTML = _kCards.join(''); return; }
+  const _kHd = (title, n, hint, first) => `<div style="grid-column:1/-1;margin:${first?'2px':'14px'} 0 0;">
+      <div style="display:flex;align-items:center;gap:7px;"><b style="font-size:15px;font-weight:800;color:#111;letter-spacing:-0.3px;">${title}</b><span style="font-size:11.5px;font-weight:800;color:#fff;background:#6BA600;border-radius:10px;padding:1px 8px;">${n}</span></div>
+      ${hint?`<div style="font-size:11.5px;color:#999;margin-top:3px;">${hint}</div>`:''}
+    </div>`;
+  const _kg = { open:[], run:[], done:[] };
+  kSorted.forEach((r,i)=>_kg[_kGroupOf(r)].push(_kCards[i]));
+  let kHtml = '';
+  if (_kg.open.length) kHtml += _kHd('지금 모집 중인 루틴', _kg.open.length, '', true) + _kg.open.join('');
+  if (_kg.run.length) kHtml += _kHd('진행 중인 루틴', _kg.run.length, '', !kHtml) + _kg.run.join('');
+  if (_kg.done.length) kHtml += _kHd('완료된 루틴', _kg.done.length, '', !kHtml) + _kg.done.join('');
+  document.getElementById('kRoutineGrid').innerHTML = kHtml;
 }
 function openKRoutineFeed(routineId) {
-  _feedMineOnly = false;
+  _feedMineOnly = false; _feedQuery = ''; _feedUser = null;
   _openInRoutineDetail(() => _renderKRoutineFeed(routineId));
 }
 function _renderKRoutineFeed(routineId) {
