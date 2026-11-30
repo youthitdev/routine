@@ -425,7 +425,7 @@
       </div>
       <div style="overflow-x:auto;">
         <table>
-          <thead><tr><th style="width:24px;"><input type="checkbox" id="redemptionCheckAll" onchange="toggleAllRedemptions(this)"></th><th>신청자</th><th>연락처</th><th>리워드</th><th>신청일</th><th>상태</th><th></th></tr></thead>
+          <thead><tr><th style="width:24px;"><input type="checkbox" id="redemptionCheckAll" onchange="toggleAllRedemptions(this)"></th><th>신청자</th><th>연락처(받을 번호)</th><th>리워드</th><th>신청일</th><th>상태</th><th></th></tr></thead>
           <tbody id="redemptionListBody"></tbody>
         </table>
       </div>
@@ -1642,7 +1642,7 @@ function renderRedemptionList() {
     return `<tr>
       <td>${isPending ? `<input type="checkbox" class="redemption-check" data-id="${rd.id}" onchange="renderRedemptionBulkBar()">` : ''}</td>
       <td>${p.name || '-'}${p.realName ? ' (' + p.realName + ')' : ''}</td>
-      <td>${p.phone || '-'}</td>
+      <td>${rd.ship_phone ? `${rd.ship_phone}${rd.phone_differs ? ' <span class="pill" style="background:#FFF3CD;color:#856404;">가입 번호와 다름</span>' : ''}` : (p.phone || '-')}</td>
       <td>${rw ? rw.title : '(삭제된 리워드)'}</td>
       <td>${(rd.requested_at || '').slice(0, 10)}</td>
       <td><span class="pill" style="background:${rd.status === 'fulfilled' ? '#EAF3DE' : '#FFF3CD'};color:${rd.status === 'fulfilled' ? '#3B6D11' : '#856404'};">${rd.status === 'fulfilled' ? '발송완료' : '대기'}</span></td>

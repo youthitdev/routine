@@ -1135,6 +1135,23 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     </div>
   </div>
 
+  <!-- 리워드 교환 신청 (본인 확인 + 받을 번호) -->
+  <div class="sheet-bg" id="redeemSheetBg" onclick="closeSheet('redeemSheetBg')">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:4px;">🎁 교환 신청</div>
+      <div style="font-size:12.5px;color:#666;line-height:1.6;margin-bottom:14px;"><b id="rwdTitle"></b> · <span id="rwdCost"></span>N이 차감돼요.<br>본인 확인을 위해 이름과 생년월일을 한 번 더 적어 주세요.</div>
+      <div style="margin-bottom:12px;"><div class="field-label">이름(실명)</div><input type="text" id="rwdName" placeholder="이름(실명)" autocomplete="off"></div>
+      <div style="margin-bottom:12px;"><div class="field-label">생년월일</div><input type="date" id="rwdBirth"></div>
+      <div style="margin-bottom:12px;"><div class="field-label">상품권을 받을 휴대폰번호</div><input type="tel" id="rwdPhone" placeholder="'-' 없이 입력" oninput="rwdPhoneInput()" autocomplete="off"></div>
+      <div id="rwdWarn" style="display:none;background:#FFF3CD;border-radius:10px;padding:10px 12px;font-size:12px;color:#856404;line-height:1.6;margin-bottom:10px;">가입할 때 적은 번호와 달라요. 입력한 번호로 상품권을 보내고, 잘못 보내면 다시 받기 어려울 수 있어요. 번호가 맞는지 한 번 더 확인해 주세요.
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600;cursor:pointer;"><input type="checkbox" id="rwdOk" style="width:18px;height:18px;"> 번호가 맞아요</label></div>
+      <div id="rwdErr" style="display:none;font-size:12px;color:#c00;margin-bottom:10px;line-height:1.5;"></div>
+      <div style="font-size:11px;color:#999;line-height:1.5;margin-bottom:12px;">입력한 이름과 생년월일은 가입 정보와 맞는지 확인하는 데만 쓰고 저장하지 않아요.</div>
+      <button id="rwdSubmit" onclick="submitRedeem()" style="width:100%;padding:13px;background:#2E33BC;color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;">교환 신청</button>
+    </div>
+  </div>
+
   <!-- 편지 상세 -->
   <div class="overlay" id="letterDetailOverlay">
     <div class="overlay-hd">
@@ -4590,14 +4607,49 @@ function renderShopRedemptions(redemptions) {
       <span style="font-size:11px;padding:3px 9px;border-radius:10px;background:${rd.status==='fulfilled'?'#EAF3DE':'#FFF3CD'};color:${rd.status==='fulfilled'?'#3B6D11':'#856404'};">${rd.status==='fulfilled'?'발송완료':'대기 중'}</span>
     </div>`).join('') : `<div style="padding:16px;text-align:center;font-size:12.5px;color:#aaa;">아직 교환한 리워드가 없어요</div>`;
 }
-async function redeemReward(rewardId, cost, title) {
-  if(!confirm(`"${title}"(으)로 교환할까요?\n${cost}N이 차감돼요.`)) return;
-  const { error } = await sb.from('reward_redemptions').insert({ user_id: currentUser.id, reward_id: rewardId });
-  if(error){ alert('교환 실패: '+error.message); return; }
+// 교환 신청: 이름·생년월일을 한 번 더 입력받아 가입 정보와 맞아야 교환됨(서버 guard_redemption이 최종 검증,
+// 여기 검사는 안내용). 받을 번호가 가입 번호와 다르면 주의 문구 + "번호가 맞아요" 체크를 거침.
+let _redeemCtx = null, _redeemBusy = false;
+function _digits(s) { return String(s || '').replace(/\D/g, ''); }
+function redeemReward(rewardId, cost, title) {
+  _redeemCtx = { rewardId, cost, title };
+  document.getElementById('rwdTitle').textContent = title;
+  document.getElementById('rwdCost').textContent = cost;
+  ['rwdName', 'rwdBirth', 'rwdPhone'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('rwdOk').checked = false;
+  document.getElementById('rwdWarn').style.display = 'none';
+  document.getElementById('rwdErr').style.display = 'none';
+  openSheet('redeemSheetBg');
+}
+function rwdPhoneInput() {
+  const d = _digits(document.getElementById('rwdPhone').value);
+  const differs = d.length > 0 && d !== _digits(state.youth.phone);
+  document.getElementById('rwdWarn').style.display = differs ? 'block' : 'none';
+  if(!differs) document.getElementById('rwdOk').checked = false;
+  document.getElementById('rwdErr').style.display = 'none';
+}
+async function submitRedeem() {
+  if(_redeemBusy || !_redeemCtx) return;
+  const errEl = document.getElementById('rwdErr');
+  const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+  const rawName = document.getElementById('rwdName').value.trim();
+  const bd = document.getElementById('rwdBirth').value;
+  const ph = _digits(document.getElementById('rwdPhone').value);
+  if(!rawName || !bd || !ph) return showErr('이름, 생년월일, 휴대폰번호를 모두 적어 주세요');
+  if(rawName.replace(/\s/g, '') !== (state.youth.realName || '').replace(/\s/g, '') || (state.youth.birthDate && bd !== state.youth.birthDate)) return showErr('이름이나 생년월일이 가입할 때 적은 정보와 달라요. 다시 확인해 주세요');
+  if(ph.length < 10) return showErr('휴대폰번호를 끝까지 적어 주세요');
+  if(ph !== _digits(state.youth.phone) && !document.getElementById('rwdOk').checked) return showErr('번호가 맞는지 확인하고 「번호가 맞아요」에 체크해 주세요');
+  const { rewardId, cost } = _redeemCtx;
+  const btn = document.getElementById('rwdSubmit');
+  _redeemBusy = true; btn.disabled = true;
+  const { error } = await sb.from('reward_redemptions').insert({ user_id: currentUser.id, reward_id: rewardId, input_name: rawName, input_birth: bd, ship_phone: ph });
+  _redeemBusy = false; btn.disabled = false;
+  if(error){ showErr('교환 실패: ' + error.message); return; }
+  closeSheet('redeemSheetBg');
   const { data: freshProfile } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
   state.youth.nadaeum = freshProfile?.nadaeum ?? (state.youth.nadaeum - cost);
   renderNadaeum();
-  alert('교환 신청 완료! 담당 끗짱/관리자가 확인 후 전달해드려요.');
+  alert('교환 신청 완료! ' + ph.slice(0, 3) + '-****-' + ph.slice(-4) + ' 번호로 담당 끗짱/관리자가 확인 후 전달해드려요.');
   openShop();
 }
 

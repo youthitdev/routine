@@ -4001,3 +4001,72 @@ DROP POLICY IF EXISTS "raa_insert" ON routine_application_answers;
 CREATE POLICY "raa_insert" ON routine_application_answers FOR INSERT WITH CHECK (user_id = auth.uid());
 DROP POLICY IF EXISTS "raa_update" ON routine_application_answers;
 CREATE POLICY "raa_update" ON routine_application_answers FOR UPDATE USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+
+-- =====================================================
+-- [마이그레이션 2026-11-27a] 리워드 교환할 때 본인 확인 + 받을 번호
+-- 정책(사용자 결정, 유스-잇 상점 연동 때문에 한끗루틴 상점에도 같이 적용):
+--   · 교환 신청할 때 이름·생년월일을 한 번 더 입력받아 가입 정보(profiles.real_name/birth_date)와 같아야 교환된다.
+--   · 상품권은 입력한 휴대폰번호로 보낸다. 가입 번호와 다르면 phone_differs=true (운영진 목록에 표시만 하고 막지는 않음).
+--   · 입력한 이름·생년월일은 대조에만 쓰고 저장하지 않는다(트리거가 NULL로 지움).
+-- 검증을 화면이 아니라 트리거(guard_redemption)에 둔 이유: 유스-잇 상점도 같은 reward_redemptions를 쓰기 때문에,
+--   화면에서만 확인하면 다른 쪽 상점이 우회로가 된다.
+-- 주의: 이 SQL을 실행한 직후부터는 옛 화면(캐시된 앱)에서 교환하면 "모두 입력해 주세요" 오류가 난다 → 새로고침하면 해결.
+-- =====================================================
+ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS ship_phone text;
+ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS phone_differs boolean NOT NULL DEFAULT false;
+ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS input_name text;
+ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS input_birth date;
+
+CREATE OR REPLACE FUNCTION guard_redemption()
+RETURNS TRIGGER AS $$
+DECLARE
+  bal int;
+  p_name text;
+  p_birth date;
+  p_phone text;
+  r_cost int;
+  r_stock int;
+  r_active boolean;
+  r_title text;
+  in_phone text;
+BEGIN
+  SELECT nadaeum, real_name, birth_date, phone INTO bal, p_name, p_birth, p_phone FROM profiles WHERE id = NEW.user_id;
+  SELECT cost, stock, active, title INTO r_cost, r_stock, r_active, r_title FROM rewards WHERE id = NEW.reward_id;
+  IF r_cost IS NULL THEN
+    RAISE EXCEPTION '존재하지 않는 리워드예요';
+  END IF;
+  IF NOT r_active THEN
+    RAISE EXCEPTION '지금은 교환할 수 없는 리워드예요';
+  END IF;
+  IF r_stock <= 0 THEN
+    RAISE EXCEPTION '재고가 없어요';
+  END IF;
+  IF COALESCE(bal,0) < r_cost THEN
+    RAISE EXCEPTION '나다움 포인트가 부족해요';
+  END IF;
+  -- 본인 확인: 이름·생년월일 일치 (가입 정보가 비어 있는 항목은 비교하지 않음)
+  IF NEW.input_name IS NULL OR NEW.input_birth IS NULL OR NEW.ship_phone IS NULL THEN
+    RAISE EXCEPTION '이름, 생년월일, 받을 휴대폰번호를 모두 입력해 주세요';
+  END IF;
+  IF p_name IS NOT NULL AND regexp_replace(NEW.input_name, '\s', '', 'g') <> regexp_replace(p_name, '\s', '', 'g') THEN
+    RAISE EXCEPTION '이름이나 생년월일이 가입할 때 적은 정보와 달라요';
+  END IF;
+  IF p_birth IS NOT NULL AND NEW.input_birth <> p_birth THEN
+    RAISE EXCEPTION '이름이나 생년월일이 가입할 때 적은 정보와 달라요';
+  END IF;
+  in_phone := regexp_replace(NEW.ship_phone, '\D', '', 'g');
+  IF length(in_phone) < 10 THEN
+    RAISE EXCEPTION '휴대폰번호를 끝까지 입력해 주세요';
+  END IF;
+  NEW.ship_phone := in_phone;
+  NEW.phone_differs := (in_phone <> COALESCE(regexp_replace(p_phone, '\D', '', 'g'), ''));
+  NEW.input_name := NULL;
+  NEW.input_birth := NULL;
+  PERFORM _mark_nadaeum_trusted();
+  UPDATE profiles SET nadaeum = nadaeum - r_cost WHERE id = NEW.user_id;
+  UPDATE rewards SET stock = stock - 1 WHERE id = NEW.reward_id;
+  INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, -r_cost, '리워드 교환: ' || r_title);
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
