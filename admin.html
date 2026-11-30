@@ -507,6 +507,23 @@
   </div>
 </div>
 
+<div id="exportModalBg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center;" onclick="if(event.target===this)closeRoutineExport()">
+  <div style="background:#fff;border-radius:16px;padding:24px;width:480px;max-width:92vw;max-height:84vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <h3 style="margin:0;font-size:15px;" id="exportModalTitle">내용 내려받기</h3>
+      <button onclick="closeRoutineExport()" style="background:none;border:none;font-size:18px;cursor:pointer;color:#888;">✕</button>
+    </div>
+    <div style="background:#FFF3CD;color:#856404;border-radius:10px;padding:11px 13px;font-size:12.5px;line-height:1.65;margin-bottom:14px;">
+      <b>홍보에 쓰기 전에 꼭 확인해 주세요.</b><br>청소년이 쓴 글과 사진이에요. 홍보물에 쓸 때는 본인(보호자)에게 동의를 받아 주세요. 이름은 닉네임만 담겼고, 얼굴이 나오거나 개인 정보가 보이는 사진은 쓰지 않는 게 안전해요.
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="export-btn" id="exportCertBtn" onclick="exportRoutineCerts()">📥 인증글 CSV (소감·사진 주소·좋아요·댓글 수)</button>
+      <button class="export-btn" id="exportReviewBtn" onclick="exportRoutineReviews()">📥 후기 CSV (별도 파일)</button>
+      <button class="export-btn" id="exportPhotoBtn" onclick="downloadRoutinePhotos()">🗂 인증 사진 ZIP</button>
+    </div>
+    <div id="exportStatus" style="font-size:12px;color:#666;margin-top:12px;min-height:16px;line-height:1.5;"></div>
+  </div>
+</div>
 <div id="participantsModalBg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center;" onclick="if(event.target===this)closeRoutineParticipants()">
   <div style="background:#fff;border-radius:16px;padding:24px;width:520px;max-width:90vw;max-height:80vh;overflow-y:auto;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
@@ -931,6 +948,7 @@ function renderRoutineTable() {
       <td>${r.archived?'<span class="pill pill-rejected">보관됨</span>':'-'}</td>
       <td>
         <button onclick="openRoutineParticipants(${r.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">참여자 관리</button>
+        <button onclick="openRoutineExport(${r.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">📥 내용 내려받기</button>
         <button onclick="editRoutineAdmin(${r.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">수정</button>
         ${(r.status==='recruit'||r.status==='active')&&r.minPeople?`<button onclick="cancelRoutineAdmin(${r.id},'${r.title.replace(/'/g,"\\'")}')" style="padding:5px 10px;background:#fff;color:#888;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;">폐강 처리</button>`:''}
         <button onclick="toggleArchiveRoutine(${r.id},${!r.archived})" style="padding:5px 10px;background:#fff;color:#666;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;">${r.archived?'복원':'보관'}</button>
@@ -2449,6 +2467,142 @@ async function viewVerifyDoc(path) {
   if (error) { alert('서류 불러오기 실패: ' + error.message); return; }
   window.open(data.signedUrl, '_blank');
 }
+// ===== 루틴별 내용 내려받기 (홍보 콘텐츠용) — 인증글 CSV / 후기 CSV / 인증 사진 ZIP =====
+// 닉네임만 담고 실명·연락처는 넣지 않음. 홍보에 쓰기 전 본인(보호자) 동의 확인 안내는 모달 맨 위에 둠.
+let exportRoutineId = null, _exportBusy = false;
+const EXPORT_NOTICE = '청소년이 쓴 글과 사진이에요. 홍보물에 쓸 때는 본인(보호자)에게 동의를 받아 주세요.\n이름은 닉네임만 담겼고, 얼굴이 나오거나 개인 정보가 보이는 사진은 쓰지 않는 게 안전해요.';
+function openRoutineExport(routineId) {
+  exportRoutineId = routineId;
+  const r = routineRows.find(x => x.id === routineId);
+  document.getElementById('exportModalTitle').textContent = `내용 내려받기 · ${r ? r.title : ''}`;
+  document.getElementById('exportStatus').textContent = '';
+  document.getElementById('exportModalBg').style.display = 'flex';
+}
+function closeRoutineExport() {
+  if (_exportBusy) return;
+  document.getElementById('exportModalBg').style.display = 'none';
+  exportRoutineId = null;
+}
+function _exportStatus(t) { const el = document.getElementById('exportStatus'); if (el) el.textContent = t; }
+function _exportSafe(s) { return String(s || '').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 40); }
+function _exportDT(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function _exportDayNo(r, iso) {
+  if (!r || r.isFree || !r.startDate) return '';
+  const s = new Date(r.startDate + 'T00:00:00'), d = new Date(iso);
+  if (isNaN(s) || isNaN(d)) return '';
+  const n = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - s) / 86400000) + 1;
+  return n >= 1 ? `${n}일차` : '';
+}
+async function _exportBusyRun(btnId, fn) {
+  if (_exportBusy || !exportRoutineId) return;
+  _exportBusy = true;
+  const btn = document.getElementById(btnId); if (btn) btn.disabled = true;
+  try { await fn(); } catch (e) { _exportStatus('내려받기 실패: ' + (e && e.message ? e.message : e)); }
+  _exportBusy = false; if (btn) btn.disabled = false;
+}
+// 인증글 + 닉네임 + 좋아요/댓글 수를 한 번에 모음
+async function _loadRoutineCerts(routineId) {
+  const { data: certs, error } = await sb.from('certifications')
+    .select('id,user_id,content,photo_url,photo_urls,created_at').eq('routine_id', routineId).order('created_at', { ascending: true });
+  if (error) throw error;
+  const list = certs || [];
+  const ids = list.map(c => c.id);
+  const uids = [...new Set(list.map(c => c.user_id))];
+  const nameById = {}, likeN = {}, cmtN = {};
+  if (uids.length) {
+    const { data } = await sb.from('profiles').select('id,name').in('id', uids);
+    (data || []).forEach(p => nameById[p.id] = p.name);
+  }
+  if (ids.length) {
+    const [lk, cm] = await Promise.all([
+      sb.from('cert_likes').select('cert_id').in('cert_id', ids),
+      sb.from('cert_comments').select('cert_id').in('cert_id', ids),
+    ]);
+    (lk.data || []).forEach(x => likeN[x.cert_id] = (likeN[x.cert_id] || 0) + 1);
+    (cm.data || []).forEach(x => cmtN[x.cert_id] = (cmtN[x.cert_id] || 0) + 1);
+  }
+  return list.map(c => ({
+    id: c.id, name: nameById[c.user_id] || '익명', text: c.content || '', created: c.created_at,
+    photos: (c.photo_urls && c.photo_urls.length) ? c.photo_urls : (c.photo_url ? [c.photo_url] : []),
+    likes: likeN[c.id] || 0, comments: cmtN[c.id] || 0,
+  }));
+}
+function exportRoutineCerts() {
+  return _exportBusyRun('exportCertBtn', async () => {
+    const r = routineRows.find(x => x.id === exportRoutineId);
+    _exportStatus('인증글을 모으는 중...');
+    const certs = await _loadRoutineCerts(exportRoutineId);
+    if (!certs.length) { _exportStatus('이 루틴에는 아직 인증글이 없어요.'); return; }
+    const maxPh = Math.max(1, ...certs.map(c => c.photos.length));
+    const header = ['일차', '작성일', '닉네임', '소감', '좋아요 수', '댓글 수', ...Array.from({ length: maxPh }, (_, i) => `사진${i + 1} 주소`)];
+    const rows = certs.map(c => [_exportDayNo(r, c.created), _exportDT(c.created), c.name, c.text, c.likes, c.comments, ...Array.from({ length: maxPh }, (_, i) => c.photos[i] || '')]);
+    _downloadCSVRows(`${_exportSafe(r && r.title)}_인증글`, [header, ...rows]);
+    _exportStatus(`인증글 ${certs.length}개를 내려받았어요.`);
+  });
+}
+function exportRoutineReviews() {
+  return _exportBusyRun('exportReviewBtn', async () => {
+    const r = routineRows.find(x => x.id === exportRoutineId);
+    _exportStatus('후기를 모으는 중...');
+    const { data: posts, error } = await sb.from('posts')
+      .select('id,title,content,photo_url,author_id,created_at,hidden').eq('routine_id', exportRoutineId).eq('type', 'review').order('created_at', { ascending: true });
+    if (error) throw error;
+    const list = (posts || []).filter(p => !p.hidden);
+    if (!list.length) { _exportStatus('이 루틴에는 공개된 후기가 아직 없어요.'); return; }
+    const ids = list.map(p => p.id), uids = [...new Set(list.map(p => p.author_id).filter(Boolean))];
+    const nameById = {}, likeN = {}, cmtN = {};
+    if (uids.length) { const { data } = await sb.from('profiles').select('id,name').in('id', uids); (data || []).forEach(p => nameById[p.id] = p.name); }
+    const [lk, cm] = await Promise.all([ sb.from('post_likes').select('post_id').in('post_id', ids), sb.from('post_comments').select('post_id').in('post_id', ids) ]);
+    (lk.data || []).forEach(x => likeN[x.post_id] = (likeN[x.post_id] || 0) + 1);
+    (cm.data || []).forEach(x => cmtN[x.post_id] = (cmtN[x.post_id] || 0) + 1);
+    const header = ['작성일', '닉네임', '제목', '후기', '좋아요 수', '댓글 수', '사진 주소'];
+    const rows = list.map(p => [_exportDT(p.created_at), nameById[p.author_id] || '익명', p.title || '', p.content || '', likeN[p.id] || 0, cmtN[p.id] || 0, p.photo_url || '']);
+    _downloadCSVRows(`${_exportSafe(r && r.title)}_후기`, [header, ...rows]);
+    _exportStatus(`후기 ${list.length}개를 내려받았어요.`);
+  });
+}
+function downloadRoutinePhotos() {
+  return _exportBusyRun('exportPhotoBtn', async () => {
+    const r = routineRows.find(x => x.id === exportRoutineId);
+    _exportStatus('인증글을 모으는 중...');
+    const certs = await _loadRoutineCerts(exportRoutineId);
+    const items = [];
+    certs.forEach(c => c.photos.forEach((url, i) => items.push({ c, url, i })));
+    if (!items.length) { _exportStatus('이 루틴에는 인증 사진이 없어요.'); return; }
+    if (!confirm(`인증 사진 ${items.length}장을 압축 파일로 내려받을까요? 사진이 많으면 시간이 걸려요.`)) { _exportStatus(''); return; }
+    const zip = new JSZip();
+    zip.file('안내.txt', EXPORT_NOTICE + `\n\n루틴: ${r ? r.title : ''}\n내려받은 날: ${_todayStr()}\n파일 이름: 작성일_일차_닉네임_글번호-사진순서\n`);
+    let ok = 0, fail = 0;
+    for (let n = 0; n < items.length; n++) {
+      const { c, url, i } = items[n];
+      _exportStatus(`사진 내려받는 중... ${n + 1} / ${items.length}`);
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('bad');
+        const blob = await resp.blob();
+        const ext = ((url.split('?')[0].split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg').slice(0, 4);
+        const day = _exportDayNo(r, c.created);
+        const name = `${_exportDT(c.created).slice(0, 10)}${day ? '_' + day : ''}_${_exportSafe(c.name)}_${c.id}-${i + 1}.${ext}`;
+        zip.file(`사진/${name}`, blob);
+        ok++;
+      } catch (e) { fail++; }
+    }
+    _exportStatus('압축하는 중...');
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `한끗루틴_${_exportSafe(r && r.title)}_인증사진_${_todayStr()}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+    _exportStatus(`사진 ${ok}장을 내려받았어요.${fail ? ` (${fail}장은 가져오지 못했어요)` : ''}`);
+  });
+}
+
 async function downloadVerifyDocs() {
   if (selectedIds.size === 0) { alert('다운로드할 청소년을 먼저 선택해주세요. (표 머리글 체크박스로 전체 선택도 가능해요)'); return; }
   const rows = youthRows.filter(r => selectedIds.has(r.id) && r.verifyDocUrl);
