@@ -2485,6 +2485,13 @@ function closeRoutineExport() {
 }
 function _exportStatus(t) { const el = document.getElementById('exportStatus'); if (el) el.textContent = t; }
 function _exportSafe(s) { return String(s || '').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 40); }
+// 스프레드시트에서 한 글이 한 줄로 보이게 — 본문 안의 줄바꿈·탭은 공백으로
+function _oneLine(s) { return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim(); }
+function _exportTitle(r, c, fallback) {
+  const d = new Date(c.created);
+  const md = isNaN(d) ? '' : `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+  return [md, c.name, fallback === undefined ? _exportDayNo(r, c.created) : fallback].filter(Boolean).join(' ');
+}
 function _exportDT(iso) {
   const d = new Date(iso);
   if (isNaN(d)) return '';
@@ -2538,9 +2545,9 @@ function exportRoutineCerts() {
     _exportStatus('인증글을 모으는 중...');
     const certs = await _loadRoutineCerts(exportRoutineId);
     if (!certs.length) { _exportStatus('이 루틴에는 아직 인증글이 없어요.'); return; }
-    const maxPh = Math.max(1, ...certs.map(c => c.photos.length));
-    const header = ['일차', '작성일', '닉네임', '소감', '좋아요 수', '댓글 수', ...Array.from({ length: maxPh }, (_, i) => `사진${i + 1} 주소`)];
-    const rows = certs.map(c => [_exportDayNo(r, c.created), _exportDT(c.created), c.name, c.text, c.likes, c.comments, ...Array.from({ length: maxPh }, (_, i) => c.photos[i] || '')]);
+    const extra = Math.max(0, ...certs.map(c => c.photos.length - 1));
+    const header = ['글 번호', '루틴', '썸네일 이미지', '제목', '본문', '작성자', '작성일', '좋아요 수', '댓글 수', ...Array.from({ length: extra }, (_, i) => `추가 사진${i + 1}`)];
+    const rows = certs.map(c => [c.id, r ? r.title : '', c.photos[0] || '', _exportTitle(r, c), _oneLine(c.text), c.name, _exportDT(c.created), c.likes, c.comments, ...Array.from({ length: extra }, (_, i) => c.photos[i + 1] || '')]);
     _downloadCSVRows(`${_exportSafe(r && r.title)}_인증글`, [header, ...rows]);
     _exportStatus(`인증글 ${certs.length}개를 내려받았어요.`);
   });
@@ -2560,8 +2567,8 @@ function exportRoutineReviews() {
     const [lk, cm] = await Promise.all([ sb.from('post_likes').select('post_id').in('post_id', ids), sb.from('post_comments').select('post_id').in('post_id', ids) ]);
     (lk.data || []).forEach(x => likeN[x.post_id] = (likeN[x.post_id] || 0) + 1);
     (cm.data || []).forEach(x => cmtN[x.post_id] = (cmtN[x.post_id] || 0) + 1);
-    const header = ['작성일', '닉네임', '제목', '후기', '좋아요 수', '댓글 수', '사진 주소'];
-    const rows = list.map(p => [_exportDT(p.created_at), nameById[p.author_id] || '익명', p.title || '', p.content || '', likeN[p.id] || 0, cmtN[p.id] || 0, p.photo_url || '']);
+    const header = ['글 번호', '루틴', '썸네일 이미지', '제목', '본문', '작성자', '작성일', '좋아요 수', '댓글 수'];
+    const rows = list.map(p => { const nm = nameById[p.author_id] || '익명'; return [p.id, r ? r.title : '', p.photo_url || '', _oneLine(p.title) || _exportTitle(r, { created: p.created_at, name: nm }, '후기'), _oneLine(p.content), nm, _exportDT(p.created_at), likeN[p.id] || 0, cmtN[p.id] || 0]; });
     _downloadCSVRows(`${_exportSafe(r && r.title)}_후기`, [header, ...rows]);
     _exportStatus(`후기 ${list.length}개를 내려받았어요.`);
   });
