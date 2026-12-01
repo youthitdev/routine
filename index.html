@@ -627,7 +627,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <div id="searchBarWrap" style="display:none;padding:0 16px 8px;">
           <div style="display:flex;align-items:center;gap:8px;background:#f5f5f7;border-radius:12px;padding:8px 12px;">
             <i class="ti ti-search" style="font-size:16px;color:#aaa;flex-shrink:0;"></i>
-            <input type="text" id="routineSearchInput" placeholder="루틴 이름 또는 닉네임 검색" oninput="handleSearch()" style="flex:1;border:none;background:transparent;font-size:14px;font-family:inherit;color:#111;outline:none;">
+            <input type="text" id="routineSearchInput" placeholder="루틴·파트너 단체·닉네임 검색" oninput="handleSearch()" style="flex:1;border:none;background:transparent;font-size:14px;font-family:inherit;color:#111;outline:none;">
             <button onclick="clearSearch()" id="searchClearBtn" style="display:none;background:none;border:none;cursor:pointer;padding:0;"><i class="ti ti-x" style="font-size:16px;color:#aaa;"></i></button>
           </div>
           <div id="searchResultCount" style="font-size:11px;color:#888;margin-top:6px;padding-left:4px;display:none;"></div>
@@ -2922,7 +2922,7 @@ function renderRoutineGrid(type, q) {
   let filtered = base;
   if(q) {
     const lq=q.toLowerCase();
-    const byTitle=base.filter(r=>r.title.toLowerCase().includes(lq));
+    const byTitle=base.filter(r=>r.title.toLowerCase().includes(lq)||(r.partnerOrg||'').toLowerCase().includes(lq));
     const byNick=base.filter(r=>(state.certFeed||[]).some(c=>c.routineId===r.id&&c.name.toLowerCase().includes(lq)));
     filtered=[...new Set([...byTitle,...byNick])];
   }
@@ -2934,7 +2934,7 @@ function renderRoutineGrid(type, q) {
   if(q){countEl.style.display='';countEl.textContent=`"${q}" 검색 결과 ${filtered.length}개`;}
   else countEl.style.display='none';
 
-  const hl=(text)=>q?text.replace(new RegExp(`(${q})`, 'gi'),'<mark style="background:#FFF176;border-radius:2px;padding:0 1px;">$1</mark>'):text;
+  const hl=(text)=>q?text.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'),'<mark style="background:#FFF176;border-radius:2px;padding:0 1px;">$1</mark>'):text;
 
   // 관리자/끗짱이 고정한 루틴이 최우선, 그 다음 내가 참여 중인 루틴, 그 다음 모집중,
   // 그 다음 나머지 진행중 루틴 순으로 정렬 (완료는 "전체"에서 애초에 제외됨)
