@@ -618,7 +618,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
             <div class="chip active" onclick="filterRoutine('all',this)">전체</div>
             <div class="chip" id="routineChipRecruit" onclick="filterRoutine('recruit',this)">모집 중</div>
             <div class="chip" onclick="filterRoutine('active',this)">진행 중</div>
-            <div class="chip" onclick="filterRoutine('done',this)">완료</div>
+            <div class="chip" id="routineChipDone" onclick="filterRoutine('done',this)">완료</div>
           </div>
           <button onclick="toggleSearch()" id="searchToggleBtn" style="flex-shrink:0;padding:6px 12px;background:none;border:none;cursor:pointer;">
             <i class="ti ti-search" style="font-size:20px;color:#888;" id="searchIcon"></i>
@@ -3006,6 +3006,39 @@ function renderRoutineGrid(type, q) {
     const coverInner = r.coverImageUrl
       ? `<img src="${r.coverImageUrl}" style="${effDone?'filter:grayscale(0.6);opacity:0.8;':''}">`
       : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;font-size:46px;${effDone?'filter:grayscale(0.6);opacity:0.8;':''}">${r.emoji}</div>`;
+    // 「지금 모집 중」은 한 줄에 하나씩 큰 카드로 — 지금 가장 중요한 행동이 "신청"이라서(2026-12-01 요청)
+    if (type==='recruit' || (_sectioned && _groupOf(r)==='open')) {
+      const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
+        : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
+        : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
+        : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
+      const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
+      const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : '#FBEAF0';
+      const bigBadgeC = isMine ? '#fff' : isPending ? '#856404' : '#993556';
+      return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="grid-column:1/-1;border:${bw} solid ${cardBorder};">
+      <div class="rc-cover" style="aspect-ratio:16/9;">
+        ${coverInner}
+        <div class="rc-scrim"></div>
+        ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
+        ${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};">${bigBadge}</span>`:''}
+        <span class="rc-people">👤 ${peopleTxt}</span>
+        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
+      </div>
+      <div class="rc-body" style="background:#fff;padding:14px 16px 16px;">
+        ${r.partnerOrg?`<div style="display:inline-block;max-width:100%;font-size:12px;color:#2E33BC;font-weight:700;background:#f0f1fb;padding:4px 10px;border-radius:12px;margin-bottom:8px;line-height:1.35;">🤝 ${hl(r.partnerOrg)}</div>`:''}
+        <div style="font-size:16px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;margin-bottom:6px;">${r.pinned?'📌 ':''}${hl(r.title)}</div>
+        ${r.leaderName?`<div style="font-size:12px;color:#888;margin-bottom:6px;">🙋 ${r.leaderName} 끗짱</div>`:''}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span style="font-size:12px;color:#999;">${r.period}</span>
+          ${ddHtml.replace('font-size:10px','font-size:12px')}
+        </div>
+        ${isRecruit&&r.kickoffAt?`<div style="font-size:11px;color:#FF6B00;font-weight:700;margin-top:6px;">💻 OT ${_fmtDT(r.kickoffAt)}</div>`:''}
+        ${isMine&&r.meetingLink&&_zoomLinkVisible(r.kickoffAt,r.closingAt)?`<a href="${r.meetingLink}" target="_blank" onclick="event.stopPropagation();" style="display:inline-block;margin-top:8px;padding:6px 12px;background:#FF006C;color:#fff;border-radius:10px;font-size:11px;font-weight:700;text-decoration:none;">🎥 줌 열기</a>`:''}
+        ${bottom}${nickHtml}
+        <div style="margin-top:12px;text-align:center;padding:11px 0;border-radius:12px;font-size:14px;font-weight:800;background:${cta.bg};color:${cta.c};">${cta.t}</div>
+      </div>
+    </div>`;
+    }
     return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="border:${bw} solid ${cardBorder};opacity:${effDone?'0.8':'1'};">
       <div class="rc-cover">
         ${coverInner}
@@ -3048,7 +3081,12 @@ function renderRoutineGrid(type, q) {
       + (groups.open.length ? groups.open.join('') : `<div style="grid-column:1/-1;padding:22px 16px;text-align:center;font-size:12.5px;color:#aaa;line-height:1.6;">지금 열린 루틴이 없어요.<br>곧 새 루틴이 올라올 거예요.</div>`);
   }
   if (groups.run.length) html += _hd('진행 중인 루틴', groups.run.length, '모집이 끝나서 새로 신청할 수는 없어요.', !html) + groups.run.join('');
-  if (groups.done.length) html += _hd('완료된 루틴', groups.done.length, '', !html) + groups.done.join('');
+  if (groups.done.length) {
+    // 완료는 쌓이기만 해서 최근 4개만 보여주고 나머지는 「더보기」(완료 탭 — 검색 포함)로. 검색 중에는 다 보여줌
+    const _shown = q ? groups.done : groups.done.slice(0,4);
+    html += _hd('완료된 루틴', groups.done.length, '', !html) + _shown.join('');
+    if (!q && groups.done.length > 4) html += `<button onclick="openDoneList()" style="grid-column:1/-1;margin-top:2px;padding:12px 0;border:1px solid #e0e0e0;background:#fff;border-radius:12px;font-size:13px;font-weight:700;color:#555;font-family:inherit;cursor:pointer;">완료된 루틴 더보기 (${groups.done.length - 4}개 더) ›</button>`;
+  }
   grid.innerHTML = html;
 }
 function _fmtDT(iso) {
@@ -3145,6 +3183,12 @@ function _isFreeOpen(r) {
   return !!r.isFree && !['done','cancelled'].includes(r.status);
 }
 
+function openDoneList() {
+  // 「완료」 탭으로 이동하고 검색창을 열어 둠
+  filterRoutine('done', document.getElementById('routineChipDone'));
+  if (!searchOpen) toggleSearch();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
 function toggleSearch() {
   searchOpen=!searchOpen;
   const wrap=document.getElementById('searchBarWrap');
