@@ -2750,7 +2750,12 @@ function switchTab(tab) {
     _navPushTab(tab, false);
     return;
   }
-  if(tab==='routine') renderRoutine();
+  if(tab==='routine') {
+    renderRoutine(); // 필터는 항상 「전체」로 다시 그림
+    // 홈을 누르면 제일 위로 — 다른 탭이나 끗짱 화면에서 내려가 있던 스크롤이 그대로 남아 중간에서 시작하던 문제(2026-12-02)
+    window.scrollTo(0,0);
+    const _c=document.getElementById('mainContent'); if(_c) _c.scrollTop=0;
+  }
   else if(tab==='cert') { _hideGuestPrompt('cert'); renderCertTab(); }
   else if(tab==='comm') { renderComm('all'); markCommSeen(); }
   else if(tab==='my') { _hideGuestPrompt('my'); renderMy(); refreshExpiryBanner(); refreshVerifyStatus().then(()=>renderVerifyCard()); loadBadges().then(renderBadges); }
