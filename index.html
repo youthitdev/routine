@@ -2740,6 +2740,20 @@ function switchRole() {
 // ════════════════════════════════════════════════════════
 // 청소년 탭 전환
 // ════════════════════════════════════════════════════════
+// 홈을 누르면 제일 위로 — 다른 탭이나 끗짱 화면에서 내려가 있던 스크롤이 그대로 남아 중간에서 시작하던 문제, 홈에서 아래로 내려간 채 홈을 다시 눌러도
+// 그대로이던 문제(2026-12-02). 화면 전체 스크롤과 안쪽 스크롤 영역을 모두 올리고, 목록이 늦게 그려져 높이가 바뀌어도 다시 한 번 올림
+function _scrollHomeToTop() {
+  const go = () => {
+    window.scrollTo(0, 0);
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    ['mainContent'].forEach(id => { const e = document.getElementById(id); if (e) e.scrollTop = 0; });
+    document.querySelectorAll('.tab-page.active').forEach(e => { e.scrollTop = 0; });
+  };
+  go();
+  requestAnimationFrame(go);
+  setTimeout(go, 120);
+}
 function switchTab(tab) {
   document.querySelectorAll('#youthTabs .tab-page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('#youthNav .nav-item').forEach(n=>n.classList.remove('active'));
@@ -2752,9 +2766,7 @@ function switchTab(tab) {
   }
   if(tab==='routine') {
     renderRoutine(); // 필터는 항상 「전체」로 다시 그림
-    // 홈을 누르면 제일 위로 — 다른 탭이나 끗짱 화면에서 내려가 있던 스크롤이 그대로 남아 중간에서 시작하던 문제(2026-12-02)
-    window.scrollTo(0,0);
-    const _c=document.getElementById('mainContent'); if(_c) _c.scrollTop=0;
+    _scrollHomeToTop();
   }
   else if(tab==='cert') { _hideGuestPrompt('cert'); renderCertTab(); }
   else if(tab==='comm') { renderComm('all'); markCommSeen(); }
@@ -5829,7 +5841,7 @@ function kSwitchTab(tab) {
   document.querySelectorAll('#kkutjjangNav .nav-item').forEach(n=>n.classList.remove('active'));
   document.getElementById('kpage-'+tab).classList.add('active');
   document.getElementById('knav-'+tab).classList.add('active');
-  if(tab==='home') kRenderHome();
+  if(tab==='home') { kRenderHome(); _scrollHomeToTop(); }
   else if(tab==='routine') kRenderRoutineTab();
   else if(tab==='review') { kResetReviewFilter(); kRenderReviewTab('all'); markCommSeen(); }
   else if(tab==='my') kRenderMy();
