@@ -354,6 +354,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
    완주축하화면 등에서 양옆 흰줄이 다시 보이는 버그가 있었음(2026-07-25 QA에서 발견) */
 @media (max-width: 480px) {
   .app, .nav, .overlay, .sheet, .success-scr, .complete-scr { max-width: 100%; }
+  /* 로고 스플래시·소개·로그인 화면도 같이(2026-12-02) — 위쪽(max-width:499px 블록)에서 390px로 제한해 둔 탓에 393px 폰에서 양옆에 미세한 흰 줄이 보였음 */
+  .ys-splash, .splash, .onboarding { max-width: 100%; }
 }
 </style>
 </head>
