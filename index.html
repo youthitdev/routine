@@ -286,6 +286,12 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 .ob-next-btn { width: 100%; max-width: 327px; padding: 15px; background: #2E33BC; color: white; border: none; border-radius: 14px; font-size: 16px; font-weight: 600; cursor: pointer; }
 .ob-skip { font-size: 13px; color: #aaa; cursor: pointer; padding: 4px 12px; }
 
+/* 모바일: 첫 화면(로고·소개·로그인)이 앱 전체 높이(홈 목록 길이만큼 길어짐)로 늘어나 가운데 내용이 한참 아래에 가 있던 문제(2026-12-02) —
+   화면 높이에 맞춰 고정. 데스크톱(500px 이상)은 .app이 고정 높이라 기존 그대로 */
+@media (max-width: 499px) {
+  .ys-splash, .splash, .onboarding { position: fixed; inset: 0; width: 100%; max-width: 390px; margin: 0 auto; }
+}
+
 /* 완주 축하 화면 */
 .complete-scr { position: fixed; top: 0; left: 50%; transform: translateX(-50%) translateX(100vw); width: 100%; max-width: 390px; height: 100%; background: linear-gradient(160deg, #1a1e8a 0%, #2E33BC 50%, #4B50D4 100%); z-index: 400; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 0.35s ease; overflow: hidden; padding: 32px 24px; }
 .complete-scr.open { transform: translateX(-50%) translateX(0); }
