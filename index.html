@@ -293,6 +293,10 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
    화면 높이에 맞춰 고정. 데스크톱(500px 이상)은 .app이 고정 높이라 기존 그대로 */
 @media (max-width: 499px) {
   .ys-splash, .splash, .onboarding { position: fixed; inset: 0; width: 100%; max-width: 390px; margin: 0 auto; }
+  /* 머리글을 맨 위에 붙여 둠(sticky) — 아이폰 Safari(iOS 26)는 맨 위에 붙은 요소의 색으로 상태 표시줄 영역을 물들이고, 안 붙어 있으면 흰 흐림으로 덮어
+     「한끗루틴」·「로그인」이 뿌옇게 보였음(2026-12-02). sticky가 먹으려면 .app 이 스크롤 영역이 아니어야 해서 overflow:hidden → clip */
+  .app { overflow: clip; }
+  #mainHeader { position: sticky; top: 0; z-index: 45; }
   /* 회원가입처럼 긴 화면이 위아래로 안 밀리고 뒤 화면만 밀리던 문제(2026-12-02, 아이폰 Safari) —
      ① 보이는 높이(dvh)에 맞춰 스스로 스크롤 ② 스크롤이 뒤 화면으로 넘어가지 않게 ③ 아래 도구줄에 가려진 마지막 버튼까지 닿도록 아래 여백 ④ 위는 상태 표시줄(시계·배터리) 높이만큼 비워 로고·뒤로가기가 가려지지 않게 */
   .splash { height: 100vh; height: 100dvh; bottom: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
