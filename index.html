@@ -3066,16 +3066,16 @@ function renderRoutineGrid(type, q) {
     const me=isMine?(r.participants||[]).find(p=>p.userId===currentUser.id):null;
     const myDone=isMine && r.isFree && me ? _personalPeriod(r, me).isDone : false;
     const effDone=isDone||myDone;
-    const cardBg=effDone||isCancelled?'#fafafa':'#fff';
-    const cardBorder=effDone||isCancelled?'#e8e8e8':(isActive&&isMine)?'#2E33BC':isPending?'#FFD600':isRejectedApp?'#f4a8c0':'#e8e8e8';
+    const cardBg=isCancelled?'#fafafa':'#fff';
+    const cardBorder=isCancelled?'#e8e8e8':effDone?'#F1DDA6':(isActive&&isMine)?'#2E33BC':isPending?'#FFD600':isRejectedApp?'#f4a8c0':'#e8e8e8';
     const bw=(isActive&&isMine&&!myDone)||isPending||isRejectedApp?'1.5px':'0.5px';
-    const tc=effDone||isCancelled?'#aaa':'#111';
-    const sl0=isCancelled?'폐강':myDone?'완주':isActive?(isMine?'참여 중':(isOpenFree?'상시 모집':'진행 중')):isRecruit?(isPending?'⏳ 승인 대기':isRejectedApp?'거절됨':(isOpenFree?'상시 모집':'모집 중')):'완주';
+    const tc=isCancelled?'#aaa':'#111';
+    const sl0=isCancelled?'폐강':myDone?'🏅 완주':isActive?(isMine?'참여 중':(isOpenFree?'상시 모집':'진행 중')):isRecruit?(isPending?'⏳ 승인 대기':isRejectedApp?'거절됨':(isOpenFree?'상시 모집':'모집 중')):'🏅 완주';
     // 「모집 중」「진행 중」「상시 모집」 칩은 색·모양이 같아 헷갈린다는 피드백(2026-11-02) — 위의 구역 제목과 카드 아래 D-day가 대신 말해줌.
     // 내 상태(참여 중·승인 대기·거절됨·완주·폐강)는 구역으로 알 수 없어서 그대로 둠
     const sl=['모집 중','진행 중','상시 모집'].includes(sl0)?'':sl0;
-    const bb=isCancelled?'#f0f0f0':myDone?'#f0f0f0':isActive?(isMine?'#2E33BC':'#E6F1FB'):isRecruit?(isPending?'#FFF3CD':isRejectedApp?'#FBEAF0':'#E6F1FB'):'#f0f0f0';
-    const bc=isCancelled?'#aaa':myDone?'#aaa':isActive?(isMine?'#fff':'#185FA5'):isRecruit?(isPending?'#856404':isRejectedApp?'#993556':'#185FA5'):'#aaa';
+    const bb=isCancelled?'#f0f0f0':myDone?'#FFE08A':isActive?(isMine?'#2E33BC':'#E6F1FB'):isRecruit?(isPending?'#FFF3CD':isRejectedApp?'#FBEAF0':'#E6F1FB'):'#FFE08A';
+    const bc=isCancelled?'#aaa':myDone?'#6B4300':isActive?(isMine?'#fff':'#185FA5'):isRecruit?(isPending?'#856404':isRejectedApp?'#993556':'#185FA5'):'#6B4300';
     // D-day (자유루틴이 아직 열려있으면 D-day 대신 "상시 모집" 표시)
     const dd = isOpenFree ? null : isRecruit ? _dday(r.recruitEndDate||r.startDate) : isActive ? _dday(r.endDate) : null;
     const ddHtml = isOpenFree
@@ -3089,7 +3089,7 @@ function renderRoutineGrid(type, q) {
     const myDD = myPeriod && myPeriod.endDate ? _dday(myPeriod.endDate) : null;
     const bottom = (isActive && r.isFree && isMine)
       ? (myDone
-          ? `<div style="margin-top:9px;font-size:10px;color:#aaa;">🏅 완주 · 개인 참여 ${me.durationDays}일</div>`
+          ? `<div style="margin-top:9px;font-size:11px;font-weight:700;color:#B07200;">🏅 완주 · 개인 참여 ${me.durationDays}일</div>`
           : `<div style="display:flex;align-items:center;gap:6px;margin-top:9px;">
                <span style="font-size:10px;font-weight:700;color:#2E33BC;flex-shrink:0;">${myDD>0?`종료 D-${myDD}`:myDD===0?'마지막 날':''}</span>
                <span style="font-size:10px;flex-shrink:0;margin-left:auto;${r.todayCert?'color:#3B6D11;font-weight:700;':'color:#bbb;'}">${r.todayCert?'오늘 ✓':'오늘 전'}</span>
@@ -3104,15 +3104,15 @@ function renderRoutineGrid(type, q) {
            <div style="flex:1;height:4px;border-radius:2px;background:#f0f0f0;overflow:hidden;"><div style="height:100%;width:${capPct}%;background:#83CA00;border-radius:2px;"></div></div>
            <span style="font-size:10px;color:#888;flex-shrink:0;">${r.people}/${r.maxPeople}명</span>
          </div>`
-      : `<div style="margin-top:9px;font-size:10px;color:#aaa;">🏅 완주 · ${r.people}명 함께함</div>`;
+      : `<div style="margin-top:9px;font-size:11px;font-weight:700;color:#B07200;">🏅 ${r.people}명이 함께 완주했어요</div>`;
     const matchedNicks=q?(state.certFeed||[]).filter(c=>c.routineId===r.id&&c.name.toLowerCase().includes(q.toLowerCase())).map(c=>c.name):[];
     const nickHtml=matchedNicks.length>0?`<div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap;">${matchedNicks.map(n=>`<span style="font-size:10px;background:#E6F1FB;color:#185FA5;padding:2px 7px;border-radius:10px;">${hl(n)}</span>`).join('')}</div>`:'';
     // 참여 인원(이미지 위 오버레이)
     const peopleTxt = `${r.people}명`;
     // 대표 이미지 or 그라데이션 폴백
     const coverInner = r.coverImageUrl
-      ? `<img src="${r.coverImageUrl}" style="${effDone?'filter:grayscale(0.6);opacity:0.8;':''}">`
-      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;font-size:46px;${effDone?'filter:grayscale(0.6);opacity:0.8;':''}">${r.emoji}</div>`;
+      ? `<img src="${r.coverImageUrl}">`
+      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;font-size:46px;">${r.emoji}</div>`;
     // 「지금 모집 중」은 한 줄에 하나씩 큰 카드로 — 지금 가장 중요한 행동이 "신청"이라서(2026-12-01 요청)
     if (type==='recruit' || (_sectioned && _groupOf(r)==='open')) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
@@ -3150,7 +3150,7 @@ function renderRoutineGrid(type, q) {
       </div>
     </div>`;
     }
-    return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="border:${bw} solid ${cardBorder};opacity:${effDone?'0.8':'1'};">
+    return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="border:${bw} solid ${cardBorder};">
       <div class="rc-cover">
         ${coverInner}
         <div class="rc-scrim"></div>
@@ -3160,11 +3160,11 @@ function renderRoutineGrid(type, q) {
         ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:${cardBg};">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_partnerLogoHtml(r,20)}<span style="font-size:11px;color:${effDone?'#bbb':'#777'};font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_partnerName(r))}</span></div>
-        <div style="font-size:13px;font-weight:600;color:${tc};line-height:1.35;margin-bottom:5px;min-height:17px;">${effDone?'✓ ':''}${hl(r.title)}</div>
-        ${r.leaderName?`<div style="font-size:11px;color:${effDone?'#bbb':'#888'};margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🙋 ${r.leaderName} 끗짱</div>`:''}
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_partnerLogoHtml(r,20)}<span style="font-size:11px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_partnerName(r))}</span></div>
+        <div style="font-size:13px;font-weight:600;color:${tc};line-height:1.35;margin-bottom:5px;min-height:17px;">${hl(r.title)}</div>
+        ${r.leaderName?`<div style="font-size:11px;color:#888;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🙋 ${r.leaderName} 끗짱</div>`:''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-          <span style="font-size:11px;color:${effDone?'#ccc':'#999'};">${r.period}</span>
+          <span style="font-size:11px;color:#999;">${r.period}</span>
           ${ddHtml}
         </div>
         ${isRecruit&&r.kickoffAt?`<div style="font-size:10px;color:#FF6B00;font-weight:700;margin-top:4px;">💻 OT ${_fmtDT(r.kickoffAt)}</div>`:''}
@@ -3188,14 +3188,14 @@ function renderRoutineGrid(type, q) {
   let html = '';
   // 모집 중 구역은 비어 있어도 제목을 둠 — "지금 신청할 수 있는 게 없다"는 것도 알려줘야 함(검색 중이 아닐 때)
   if (groups.open.length || !q) {
-    html += _hd('모집 중 루틴', groups.open.length, '', true)
+    html += _hd('🌱 모집 중 루틴', groups.open.length, '', true)
       + (groups.open.length ? groups.open.join('') : `<div style="grid-column:1/-1;padding:22px 16px;text-align:center;font-size:12.5px;color:#aaa;line-height:1.6;">지금 열린 루틴이 없어요.<br>곧 새 루틴이 올라올 거예요.</div>`);
   }
-  if (groups.run.length) html += _hd('진행 중인 루틴', groups.run.length, '모집이 끝나서 새로 신청할 수는 없어요.', !html) + groups.run.join('');
+  if (groups.run.length) html += _hd('🔥 진행 중인 루틴', groups.run.length, '모집이 끝나서 새로 신청할 수는 없어요.', !html) + groups.run.join('');
   if (groups.done.length) {
     // 완료는 쌓이기만 해서 최근 4개만 보여주고 나머지는 「더보기」(완료 탭 — 검색 포함)로. 검색 중에는 다 보여줌
     const _shown = q ? groups.done : groups.done.slice(0,4);
-    html += _hd('완료된 루틴', groups.done.length, '', !html) + _shown.join('');
+    html += _hd('🏆 완료된 루틴', groups.done.length, '', !html) + _shown.join('');
     if (!q && groups.done.length > 4) html += `<button onclick="openDoneList()" style="grid-column:1/-1;margin-top:2px;padding:12px 0;border:1px solid #e0e0e0;background:#fff;border-radius:12px;font-size:13px;font-weight:700;color:#555;font-family:inherit;cursor:pointer;">완료된 루틴 더보기 ›</button>`;
   }
   grid.innerHTML = html;
@@ -6049,12 +6049,12 @@ function kFilterRoutine(type,el) {
     const lateRecruit=_isLateRecruit(r);
     const isDone=r.status==='done', isActive=r.status==='active' && !lateRecruit, isRecruit=r.status==='recruit' || lateRecruit, isCancelled=r.status==='cancelled';
     const isOpenFree=_isFreeOpen(r);
-    const cardBg=isDone||isCancelled?'#f0f0f0':'#fff';
-    const cardBorder=isDone||isCancelled?'#e0e0e0':isActive?'#2E33BC':'#e8e8e8';
+    const cardBg=isCancelled?'#f0f0f0':'#fff';
+    const cardBorder=isCancelled?'#e0e0e0':isDone?'#F1DDA6':isActive?'#2E33BC':'#e8e8e8';
     const bw=isActive?'1.5px':'0.5px';
-    const sl=isCancelled?'폐강':isActive?(isOpenFree?'상시 모집':'진행 중'):isRecruit?(isOpenFree?'상시 모집':'모집 중'):'완료';
-    const bb=isCancelled?'#e0e0e0':isActive?'#2E33BC':isRecruit?'#E6F1FB':'#e0e0e0';
-    const bc=isCancelled?'#aaa':isActive?'#fff':isRecruit?'#185FA5':'#aaa';
+    const sl=isCancelled?'폐강':isActive?(isOpenFree?'상시 모집':'진행 중'):isRecruit?(isOpenFree?'상시 모집':'모집 중'):'🏅 완료';
+    const bb=isCancelled?'#e0e0e0':isActive?'#2E33BC':isRecruit?'#E6F1FB':'#FFE08A';
+    const bc=isCancelled?'#aaa':isActive?'#fff':isRecruit?'#185FA5':'#6B4300';
     const dd = isOpenFree ? null : isRecruit ? _dday(r.recruitEndDate||r.startDate) : isActive ? _dday(r.endDate) : null;
     const ddHtml = isOpenFree
       ? `<span style="font-size:10px;font-weight:700;color:#FF006C;">상시 모집</span>`
@@ -6062,10 +6062,10 @@ function kFilterRoutine(type,el) {
       ? (dd>0?`<span style="font-size:10px;font-weight:700;color:#FF006C;">모집마감 D-${dd}</span>`:dd===0?`<span style="font-size:10px;font-weight:700;color:#FF006C;">모집마감 오늘</span>`:'')
       : (dd>0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;">종료 D-${dd}</span>`:dd===0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;">마지막 날</span>`:'');
     const coverInner = r.coverImageUrl
-      ? `<img src="${r.coverImageUrl}" style="${isDone?'filter:grayscale(0.6);opacity:0.8;':''}">`
-      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;font-size:46px;${isDone?'filter:grayscale(0.6);opacity:0.8;':''}">${r.emoji}</div>`;
+      ? `<img src="${r.coverImageUrl}">`
+      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;font-size:46px;">${r.emoji}</div>`;
     const pending=(r.applicants||[]).filter(a=>a.status==='pending').length;
-    return `<div class="routine-card" onclick="${isActive&&!isOpenFree?`openKRoutineFeed(${r.id})`:`openKRoutineDetail(${r.id})`}" style="border:${bw} solid ${cardBorder};opacity:${isDone?'0.75':'1'};">
+    return `<div class="routine-card" onclick="${isActive&&!isOpenFree?`openKRoutineFeed(${r.id})`:`openKRoutineDetail(${r.id})`}" style="border:${bw} solid ${cardBorder};">
       <div class="rc-cover">
         ${coverInner}
         <div class="rc-scrim"></div>
@@ -6075,10 +6075,10 @@ function kFilterRoutine(type,el) {
         ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:${cardBg};">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_partnerLogoHtml(r,20)}<span style="font-size:11px;color:${isDone?'#bbb':'#777'};font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_partnerName(r)}</span></div>
-        <div style="font-size:13px;font-weight:600;color:${isDone?'#aaa':'#111'};line-height:1.3;margin-bottom:5px;">${isDone?'✓ ':''}${r.title}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_partnerLogoHtml(r,20)}<span style="font-size:11px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_partnerName(r)}</span></div>
+        <div style="font-size:13px;font-weight:600;color:#111;line-height:1.3;margin-bottom:5px;">${r.title}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-          <span style="font-size:11px;color:${isDone?'#bbb':'#888'};">${r.period}</span>
+          <span style="font-size:11px;color:#888;">${r.period}</span>
           ${ddHtml}
         </div>
         ${(pending>0 || (state.loginType!=='both' && r.ledBy===currentUser?.id))?`<div style="margin-top:7px;display:flex;align-items:center;justify-content:space-between;gap:5px;">
@@ -6096,9 +6096,9 @@ function kFilterRoutine(type,el) {
   const _kg = { open:[], run:[], done:[] };
   kSorted.forEach((r,i)=>_kg[_kGroupOf(r)].push(_kCards[i]));
   let kHtml = '';
-  if (_kg.open.length) kHtml += _kHd('모집 중 루틴', _kg.open.length, '', true) + _kg.open.join('');
-  if (_kg.run.length) kHtml += _kHd('진행 중인 루틴', _kg.run.length, '', !kHtml) + _kg.run.join('');
-  if (_kg.done.length) kHtml += _kHd('완료된 루틴', _kg.done.length, '', !kHtml) + _kg.done.join('');
+  if (_kg.open.length) kHtml += _kHd('🌱 모집 중 루틴', _kg.open.length, '', true) + _kg.open.join('');
+  if (_kg.run.length) kHtml += _kHd('🔥 진행 중인 루틴', _kg.run.length, '', !kHtml) + _kg.run.join('');
+  if (_kg.done.length) kHtml += _kHd('🏆 완료된 루틴', _kg.done.length, '', !kHtml) + _kg.done.join('');
   document.getElementById('kRoutineGrid').innerHTML = kHtml;
 }
 function openKRoutineFeed(routineId) {
