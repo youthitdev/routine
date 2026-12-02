@@ -79,6 +79,32 @@
   .chart-card .chart-empty { text-align:center; color:#aaa; font-size:12px; padding:60px 0; }
   @media (max-width:900px) { .kpi-row { grid-template-columns:repeat(2,1fr); } .stats-grid { grid-template-columns:1fr; } }
   td.rt-act button { height: 28px; line-height: 1; vertical-align: middle; }
+  /* 표는 화면보다 넓으면 표 안에서만 가로로 밀어 보기 (페이지 전체가 옆으로 밀리지 않게) */
+  .tbl-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
+  .tbl-scroll > table { box-shadow:none; border-radius:0; }
+  html, body { overflow-x:hidden; }
+  .tabs { overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab-btn { flex:0 0 auto; white-space:nowrap; }
+  @media (max-width:700px) {
+    #app { padding:14px 12px 48px; }
+    header.top { flex-wrap:wrap; gap:8px; align-items:flex-start; }
+    header.top h1 { font-size:18px; }
+    header.top .me { display:block; max-width:48vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .tabs { gap:6px; margin:0 -12px 14px; padding:0 12px 2px; }
+    .tab-btn { padding:8px 13px; font-size:12.5px; }
+    .filter-bar { flex-wrap:wrap !important; overflow:visible !important; }
+    .filter-bar input[type="text"] { flex:1 1 100% !important; min-width:0; }
+    .filter-bar select { flex:1 1 calc(50% - 4px) !important; min-width:0; max-width:100%; }
+    .count-badge { margin-left:0; width:100%; }
+    thead th { padding:9px 10px; }
+    tbody td { padding:10px; font-size:12.5px; }
+    .kpi-row, .kpi-row--5 { grid-template-columns:repeat(2,1fr); gap:8px; }
+    .kpi-card { padding:12px 14px; }
+    .kpi-card .kpi-val { font-size:22px; }
+    .chart-card { padding:14px; }
+    .bulk-bar { flex-wrap:wrap; }
+  }
 </style>
 </head>
 <body>
@@ -2669,6 +2695,14 @@ async function downloadVerifyDocs() {
   const { data: { session } } = await sb.auth.getSession();
   if (session) { currentUser = session.user; await enter(); }
 })();
+</script>
+<script>
+// 모든 표를 가로 스크롤 영역으로 감쌈 — 모바일에서 표가 화면 밖으로 잘리지 않게
+document.querySelectorAll('table').forEach(t => {
+  if (t.parentElement.classList.contains('tbl-scroll')) return;
+  const w = document.createElement('div'); w.className = 'tbl-scroll';
+  t.parentNode.insertBefore(w, t); w.appendChild(t);
+});
 </script>
 </body>
 </html>
