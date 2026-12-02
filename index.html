@@ -415,7 +415,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
        「암호 채우기」 창을 띄운다. 앱을 열 때마다 뜨는 그 창이다.
        로그인이 필요하면 enterAsGuest() 대신 _guestGoLogin() 이 켠다 -->
   <div class="splash hide" id="splashScreen">
-    <button class="back-btn" onclick="backToOnboarding()" id="authBackBtn" style="position:absolute;top:calc(20px + env(safe-area-inset-top, 0px));left:20px;z-index:5;"><i class="ti ti-arrow-left" style="font-size:22px;"></i></button>
+    <button class="back-btn" onclick="backFromAuth()" id="authBackBtn" style="position:absolute;top:calc(20px + env(safe-area-inset-top, 0px));left:20px;z-index:5;"><i class="ti ti-arrow-left" style="font-size:22px;"></i></button>
     <div class="splash-logo">한끗루틴</div>
     <div class="splash-sub">오늘 하루도 한끗씩 ✦</div>
     <div class="auth-tabs">
@@ -7405,6 +7405,15 @@ function backToOnboarding() {
   document.getElementById('obNextBtn').textContent = '다음';
   document.getElementById('obSkip').style.visibility = '';
   document.getElementById('onboardingScreen').classList.remove('hide');
+}
+
+// 로그인·가입 화면의 뒤로가기 — 소개 화면(온보딩)을 이미 봤거나 건너뛴 사람은 소개 화면이 아니라
+// 직전 화면(로그인 전 홈)으로 돌아감. 소개 화면을 아직 안 본 사람만 소개 화면으로(2026-12-02 요청)
+function backFromAuth() {
+  if (!localStorage.getItem('hankkut_onboarding_done')) { backToOnboarding(); return; }
+  const main = document.getElementById('mainContent');
+  if (main.style.display === 'none') { enterAsGuest(); return; } // 홈이 아직 안 떠 있으면 로그인 전 홈을 띄움(이때 로그인 화면은 enterAsGuest가 닫음)
+  document.getElementById('splashScreen').classList.add('hide');
 }
 
 // 스플래시 — 항상 표시, 2초 후 자동 제거
