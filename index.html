@@ -1042,6 +1042,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div><div style="font-size:11px;opacity:0.75;">루틴</div><div style="font-size:16px;font-weight:600;" id="createOverlayTitle">새 루틴 만들기</div></div>
     </div>
     <div class="overlay-body">
+      <div><div class="field-label">루틴 썸네일 <span class="required" id="createPhotoRequiredMark">* 필수</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지예요.</div><div class="photo-upload" id="createPhotoUpload" onclick="document.getElementById('createPhotoInput').click()"><i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">썸네일 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div></div><input type="file" id="createPhotoInput" accept="image/*" style="display:none;" onchange="handleCreatePhoto(event)"></div>
       <div><div class="field-label">루틴 이모지 <span class="required">* 필수</span></div><div class="emoji-grid" id="emojiGrid"></div></div>
       <div><div class="field-label">루틴 이름 <span class="required">* 필수</span></div><input type="text" id="rName" placeholder="예) 아침 루틴 21일" maxlength="20" oninput="updateCreatePreview();document.getElementById('nameCount').textContent=this.value.length"><div class="char-end"><span id="nameCount">0</span>/20</div></div>
       <div><div class="field-label">파트너 기관명 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><input type="text" id="rPartner" placeholder="예) OO청소년센터" maxlength="30" oninput="updateCreatePreview()"><div class="char-end" style="color:#bbb;">함께하는 기관이 있다면 적어주세요</div></div>
@@ -1063,7 +1064,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div><div class="field-label">루틴 소개 <span class="required">* 필수</span></div><textarea id="rDesc" rows="4" placeholder="어떤 활동인지 알려주세요." maxlength="200" oninput="updateCreatePreview();document.getElementById('descCount').textContent=this.value.length"></textarea><div class="char-end"><span id="descCount">0</span>/200</div></div>
       <div><div class="field-label">인증 방법 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><textarea id="rCertGuide" rows="3" placeholder="예) 아침에 일어나자마자 물 한 잔 마시는 사진과 함께 오늘의 다짐을 적어주세요." maxlength="200" oninput="document.getElementById('certGuideCount').textContent=this.value.length"></textarea><div class="char-end"><span id="certGuideCount">0</span>/200</div></div>
       <div><div class="field-label">신청 질문 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">신청할 때 「참여 각오」 아래에서 추가로 묻는 질문이에요. 최대 5개, 답은 관리자만 볼 수 있어요.</div><div id="rQuestions"></div><button type="button" onclick="addRQuestion()" style="padding:8px 14px;background:#fff;color:#2E33BC;border:1px dashed #2E33BC;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">+ 질문 추가</button></div>
-      <div><div class="field-label">인증 예시 사진 <span class="required" id="createPhotoRequiredMark">* 필수</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">청소년들이 어떻게 인증해야 하는지 보여주는 예시 사진이에요.</div><div class="photo-upload" id="createPhotoUpload" onclick="document.getElementById('createPhotoInput').click()"><i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">예시 사진 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div></div><input type="file" id="createPhotoInput" accept="image/*" style="display:none;" onchange="handleCreatePhoto(event)"></div>
+      <div><div class="field-label">인증 예시 사진 <span class="required" id="createExPhotoRequiredMark">* 필수</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">청소년들이 어떻게 인증해야 하는지 보여주는 예시 사진이에요. 루틴 상세의 「이렇게 인증해 주세요」 아래에 나와요.</div><div class="photo-upload" id="createExPhotoUpload" onclick="document.getElementById('createExPhotoInput').click()"><i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">예시 사진 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createExPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div></div><input type="file" id="createExPhotoInput" accept="image/*" style="display:none;" onchange="handleCreateExPhoto(event)"></div>
       <div><div class="field-label">미리보기</div><div class="preview-rcard"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-size:22px;" id="pvEmoji">🌱</span><span style="font-size:15px;font-weight:600;color:white;" id="pvName">루틴 이름을 입력해주세요</span></div><div id="pvPartner" style="display:none;font-size:11px;color:rgba(255,255,255,0.9);margin-bottom:6px;"></div><div style="font-size:12px;color:rgba(255,255,255,0.75);margin-bottom:10px;" id="pvDesc">루틴 소개를 입력하면 여기에 표시돼요.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><span style="font-size:11px;padding:3px 9px;border-radius:10px;background:rgba(255,255,255,0.2);color:white;" id="pvPeriod">기간 미설정</span><span style="font-size:11px;padding:3px 9px;border-radius:10px;background:rgba(255,255,255,0.2);color:white;"><span id="pvPeople">10</span>명 모집</span></div></div></div>
       <button class="primary-btn" id="createSubmitBtn" onclick="submitCreateRoutine()">루틴 등록하기</button>
     </div>
@@ -2202,7 +2203,7 @@ async function loadRoutines() {
     }));
     return {
       id: r.id, status: effectiveStatus, title: r.title, emoji: r.emoji || '🌱',
-      coverImageUrl: r.cover_image_url || null,
+      coverImageUrl: r.cover_image_url || null, exampleImageUrl: r.example_image_url || null,
       period: _fmtPeriod(r.start_date, r.end_date), startDate: r.start_date, endDate: r.end_date,
       recruitStartDate: r.recruit_start_date || null, recruitEndDate: r.recruit_end_date || null,
       isFree: !!r.is_free, completionRatioPct: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false, pinned: !!r.pinned, cameraOnly: !!r.camera_only,
@@ -4194,8 +4195,9 @@ function openRoutineDetail(id) {
   ${(currentUser && ((r.participants||[]).some(p=>p.userId===currentUser.id) || state.loginType==='both' || _isObserver()))?_routineNoticesHtml(r.id,'0 0 14px'):''}
   <div style="font-size:13px;color:#888;margin-bottom:6px;">루틴 소개</div>
   <div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:16px;white-space:pre-wrap;">${r.desc}</div>
-  ${r.certGuide?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
-  <div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:16px;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;">${r.certGuide}</div>`:''}
+  ${(r.certGuide||r.exampleImageUrl)?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
+  ${r.certGuide?`<div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:${r.exampleImageUrl?'10':'16'}px;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;">${r.certGuide}</div>`:''}
+  ${r.exampleImageUrl?`<img src="${r.exampleImageUrl}" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;">`:''}`:''}
   ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`}</div>`:''}`;
   const isPending = (state.youth.pendingRoutines||[]).includes(r.id);
   const rejectReason = (state.youth.rejectedRoutines||{})[r.id];
@@ -6131,8 +6133,9 @@ function openKRoutineDetail(routineId) {
     </div>
     ${_routineNoticesHtml(routineId, '0 0 16px') || '<div style="font-size:12px;color:#bbb;margin-bottom:16px;">아직 공지가 없어요</div>'}` : _routineNoticesHtml(routineId, '0 0 14px')}
     <div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:16px;white-space:pre-wrap;">${r.desc}</div>
-    ${r.certGuide?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
-    <div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:16px;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;">${r.certGuide}</div>`:''}
+    ${(r.certGuide||r.exampleImageUrl)?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
+    ${r.certGuide?`<div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:${r.exampleImageUrl?'10':'16'}px;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;">${r.certGuide}</div>`:''}
+    ${r.exampleImageUrl?`<img src="${r.exampleImageUrl}" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;">`:''}`:''}
     ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`}</div>`:''}
     <div style="font-size:13px;font-weight:600;color:#111;margin-bottom:8px;">
       ${isAdmin?`신청자 목록 <span style="font-size:12px;color:#888;font-weight:400;">(${applicants.length}명 / 최대 ${r.maxPeople}명)</span>`:`참여자 목록 <span style="font-size:12px;color:#888;font-weight:400;">(${approved.length}명 / 최대 ${r.maxPeople}명)</span>`}
@@ -6210,7 +6213,7 @@ function openKCertDetail(rid,name) {
 // 루틴 만들기
 const EMOJIS=['🌱','🌿','🌳','🌞','🏃','📚','💧','🍳','🎵','✍️','🧘','🚶'];
 let selectedEmoji='🌱', createHasPhoto=false, createEligibility='all', createRoutineType='fixed';
-let editRoutineId=null, editExistingCoverUrl=null;
+let editRoutineId=null, editExistingCoverUrl=null, editExistingExampleUrl=null, createExHasPhoto=false, createExPhotoFile=null;
 function selectEligibility(v){
   createEligibility=v;
   document.getElementById('rEligAll').classList.toggle('active', v==='all');
@@ -6278,14 +6281,20 @@ function resetCreateForm() {
   document.getElementById('rCameraOnly').checked=false;
   ['nameCount','descCount','certGuideCount'].forEach(i=>document.getElementById(i).textContent='0');
   document.getElementById('durationBadge').style.display='none';
-  createHasPhoto=false; createPhotoFile=null; selectedEmoji='🌱'; editRoutineId=null; editExistingCoverUrl=null;
+  createHasPhoto=false; createPhotoFile=null; selectedEmoji='🌱'; editRoutineId=null; editExistingCoverUrl=null; editExistingExampleUrl=null; createExHasPhoto=false; createExPhotoFile=null;
   selectEligibility('all');
   selectRoutineType('fixed');
   const pu=document.getElementById('createPhotoUpload');
   pu.className='photo-upload';
-  pu.innerHTML=`<i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">예시 사진 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div>`;
+  pu.innerHTML=`<i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">썸네일 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div>`;
   pu.onclick=()=>document.getElementById('createPhotoInput').click();
   document.getElementById('createPhotoRequiredMark').style.display='';
+  const pu2=document.getElementById('createExPhotoUpload');
+  pu2.className='photo-upload';
+  pu2.innerHTML=`<i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">예시 사진 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createExPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div>`;
+  pu2.onclick=()=>document.getElementById('createExPhotoInput').click();
+  document.getElementById('createExPhotoRequiredMark').style.display='';
+  document.getElementById('createPhotoInput').value=''; document.getElementById('createExPhotoInput').value='';
   document.getElementById('createOverlayTitle').textContent='새 루틴 만들기';
   document.getElementById('createSubmitBtn').textContent='루틴 등록하기';
   renderEmojiGrid(); updateCreatePreview();
@@ -6301,10 +6310,13 @@ async function openEditRoutine(routineId) {
   resetCreateForm();
   editRoutineId = routineId;
   editExistingCoverUrl = r.coverImageUrl || null;
+  editExistingExampleUrl = r.exampleImageUrl || null;
   document.getElementById('createOverlayTitle').textContent='루틴 수정';
   document.getElementById('createSubmitBtn').textContent='수정 완료';
   document.getElementById('createPhotoRequiredMark').style.display='none';
   document.getElementById('createPhotoLockHint').textContent='변경하지 않으면 기존 사진이 유지돼요';
+  document.getElementById('createExPhotoRequiredMark').style.display='none';
+  document.getElementById('createExPhotoLockHint').textContent='변경하지 않으면 기존 사진이 유지돼요';
   selectedEmoji = r.emoji || '🌱';
   document.getElementById('rName').value = r.title || '';
   document.getElementById('rPartner').value = r.partnerOrg || '';
@@ -6336,6 +6348,12 @@ async function openEditRoutine(routineId) {
     pu.className='photo-upload has-photo';
     pu.innerHTML=`<img class="photo-prev-img" src="${editExistingCoverUrl}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
     pu.onclick=()=>document.getElementById('createPhotoInput').click();
+  }
+  if(editExistingExampleUrl) {
+    const pu2=document.getElementById('createExPhotoUpload');
+    pu2.className='photo-upload has-photo';
+    pu2.innerHTML=`<img class="photo-prev-img" src="${editExistingExampleUrl}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
+    pu2.onclick=()=>document.getElementById('createExPhotoInput').click();
   }
   await populateLeaderSelect(r.ledBy);
   updateCreatePreview();
@@ -6374,6 +6392,26 @@ async function handleCreatePhoto(e){
   el.className='photo-upload has-photo';
   el.innerHTML=`<img class="photo-prev-img" src="${resized}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
   el.onclick=()=>document.getElementById('createPhotoInput').click();
+}
+async function handleCreateExPhoto(e){
+  const f=e.target.files[0]; if(!f) return;
+  if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
+  let resized;
+  try { resized = await _resizeImageFile(f, 1280, 0.82); }
+  catch(err) { alert('사진을 불러오지 못했어요.'); e.target.value=''; return; }
+  createExHasPhoto=true;
+  createExPhotoFile=resized;
+  const el=document.getElementById('createExPhotoUpload');
+  el.className='photo-upload has-photo';
+  el.innerHTML=`<img class="photo-prev-img" src="${resized}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
+  el.onclick=()=>document.getElementById('createExPhotoInput').click();
+}
+async function _uploadRoutineImage(dataUrl, tag){
+  const blob=_dataURLtoBlob(dataUrl);
+  const path=`${currentUser.id}/${Date.now()}${tag}.jpg`;
+  const { error } = await sb.storage.from('routine-covers').upload(path, blob, { contentType: blob.type });
+  if(error) return { error };
+  return { url: sb.storage.from('routine-covers').getPublicUrl(path).data.publicUrl };
 }
 function _readCreateFormCommon(){
   const n=document.getElementById('rName').value.trim(),d=document.getElementById('rDesc').value.trim();
@@ -6416,15 +6454,16 @@ async function submitCreateRoutine(){
   const f=_readCreateFormCommon();
   const err1=_validateCreateForm(f);
   if(err1){alert(err1);return;}
-  if(!createHasPhoto||!createPhotoFile){alert('인증 예시 사진을 추가해주세요.');return;}
+  if(!createHasPhoto||!createPhotoFile){alert('루틴 썸네일을 추가해주세요.');return;}
+  if(!createExHasPhoto||!createExPhotoFile){alert('인증 예시 사진을 추가해주세요.');return;}
   if(!currentUser){alert('로그인이 필요해요.');return;}
   const btn=document.getElementById('createSubmitBtn');
   if(btn){btn.disabled=true;btn.textContent='등록 중...';}
-  const coverBlob=_dataURLtoBlob(createPhotoFile);
-  const path=`${currentUser.id}/${Date.now()}.jpg`;
-  const { error: upErr } = await sb.storage.from('routine-covers').upload(path, coverBlob, { contentType: coverBlob.type });
-  if(upErr){ alert('이미지 업로드 실패: '+upErr.message); if(btn){btn.disabled=false;btn.textContent='루틴 등록하기';} return; }
-  const coverUrl = sb.storage.from('routine-covers').getPublicUrl(path).data.publicUrl;
+  const up1=await _uploadRoutineImage(createPhotoFile,'');
+  if(up1.error){ alert('썸네일 업로드 실패: '+up1.error.message); if(btn){btn.disabled=false;btn.textContent='루틴 등록하기';} return; }
+  const up2=await _uploadRoutineImage(createExPhotoFile,'-ex');
+  if(up2.error){ alert('인증 예시 사진 업로드 실패: '+up2.error.message); if(btn){btn.disabled=false;btn.textContent='루틴 등록하기';} return; }
+  const coverUrl=up1.url, exampleUrl=up2.url;
   const { error } = await sb.from('routines').insert({
     title:f.n, emoji:selectedEmoji, description:f.d, cert_guide:f.certGuide||null, partner_org:f.partner||null,
     eligibility:createEligibility,
@@ -6433,7 +6472,7 @@ async function submitCreateRoutine(){
     meeting_link:f.meetLink||null,
     is_free:f.isFree, completion_ratio_pct:67, cert_point_amount:f.isFree?10:(f.nadaeumEnabled?parseInt(f.pointAmount):(parseInt(f.pointAmount)||10)), nadaeum_enabled:f.nadaeumEnabled,
     recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
-    status:'recruit', created_by:currentUser.id, led_by:f.leader||currentUser.id, cover_image_url:coverUrl,
+    status:'recruit', created_by:currentUser.id, led_by:f.leader||currentUser.id, cover_image_url:coverUrl, example_image_url:exampleUrl,
     ...(f.questions.length ? { application_questions:f.questions } : {}),
   });
   if(btn){btn.disabled=false;btn.textContent='루틴 등록하기';}
@@ -6449,13 +6488,16 @@ async function submitEditRoutine(){
   if(err1){alert(err1);return;}
   const btn=document.getElementById('createSubmitBtn');
   if(btn){btn.disabled=true;btn.textContent='저장 중...';}
-  let coverUrl = editExistingCoverUrl;
+  let coverUrl = editExistingCoverUrl, exampleUrl = editExistingExampleUrl;
   if(createHasPhoto && createPhotoFile){
-    const coverBlob=_dataURLtoBlob(createPhotoFile);
-    const path=`${currentUser.id}/${Date.now()}.jpg`;
-    const { error: upErr } = await sb.storage.from('routine-covers').upload(path, coverBlob, { contentType: coverBlob.type });
-    if(upErr){ alert('이미지 업로드 실패: '+upErr.message); if(btn){btn.disabled=false;btn.textContent='수정 완료';} return; }
-    coverUrl = sb.storage.from('routine-covers').getPublicUrl(path).data.publicUrl;
+    const up=await _uploadRoutineImage(createPhotoFile,'');
+    if(up.error){ alert('썸네일 업로드 실패: '+up.error.message); if(btn){btn.disabled=false;btn.textContent='수정 완료';} return; }
+    coverUrl = up.url;
+  }
+  if(createExHasPhoto && createExPhotoFile){
+    const up=await _uploadRoutineImage(createExPhotoFile,'-ex');
+    if(up.error){ alert('인증 예시 사진 업로드 실패: '+up.error.message); if(btn){btn.disabled=false;btn.textContent='수정 완료';} return; }
+    exampleUrl = up.url;
   }
   const payload = {
     title:f.n, emoji:selectedEmoji, description:f.d, cert_guide:f.certGuide||null, partner_org:f.partner||null,
@@ -6467,6 +6509,8 @@ async function submitEditRoutine(){
     recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
     cover_image_url:coverUrl,
   };
+  // 예시 사진 칸이 없던(마이그레이션 2026-12-02 전) 루틴은 새로 올릴 때만 컬럼을 건드림
+  if(exampleUrl) payload.example_image_url = exampleUrl;
   { const hadQ=((state.routines.find(x=>x.id===editRoutineId)||{}).applicationQuestions||[]).length>0;
     if(f.questions.length || hadQ) payload.application_questions = f.questions; }
   if(state.loginType==='both') payload.led_by = f.leader;

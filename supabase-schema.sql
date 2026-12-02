@@ -4070,3 +4070,11 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- =====================================================
+-- [마이그레이션 2026-12-02a] 루틴 인증 예시 사진 — 카드 썸네일(cover_image_url)과 따로 보관
+-- =====================================================
+
+-- 루틴 상세의 「이렇게 인증해 주세요」 아래에 보여줄 예시 사진 주소 (Storage는 기존 routine-covers 버킷 그대로 사용)
+-- 기존 루틴은 NULL로 두면 예시 사진 칸이 안 보임
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS example_image_url text;

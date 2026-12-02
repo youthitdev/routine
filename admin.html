@@ -181,6 +181,11 @@
     <div class="chart-card" style="margin-bottom:16px;">
       <h3 id="rtFormTitle">🌱 루틴 등록</h3>
       <div style="margin-bottom:10px;">
+        <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:4px;">루틴 썸네일 <span style="color:#c00;">*</span> <span style="font-weight:400;color:#888;font-size:11px;">— 루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지</span></div>
+        <input type="file" id="rtThumbInput" accept="image/*" onchange="handleRoutineThumbUpload(event)">
+        <div id="rtThumbPreviewWrap" style="display:none;margin-top:8px;"><img id="rtThumbPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"></div>
+      </div>
+      <div style="margin-bottom:10px;">
         <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:6px;">루틴 이모지 <span style="color:#c00;">*</span></div>
         <div id="rtEmojiGrid" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
       </div>
@@ -244,7 +249,7 @@
         <button type="button" onclick="addRtQuestion()" style="padding:7px 12px;background:#fff;color:#2E33BC;border:1px dashed #2E33BC;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">+ 질문 추가</button>
       </div>
       <div style="margin-bottom:10px;">
-        <div style="font-size:11px;color:#888;margin-bottom:4px;">인증 예시 사진 <span style="color:#c00;">*</span> — 청소년에게 어떻게 인증하면 되는지 보여주는 예시 사진</div>
+        <div style="font-size:11px;color:#888;margin-bottom:4px;">인증 예시 사진 <span style="color:#c00;">*</span> — 청소년에게 어떻게 인증하면 되는지 보여주는 예시 사진 (루틴 상세의 「이렇게 인증해 주세요」 아래에 나와요)</div>
         <input type="file" id="rtPhotoInput" accept="image/*" onchange="handleRoutinePhotoUpload(event)">
         <div id="rtPhotoPreviewWrap" style="display:none;margin-top:8px;"><img id="rtPhotoPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"></div>
       </div>
@@ -774,7 +779,7 @@ async function loadData() {
     id: r.id, title: r.title, status: r.status, startDate: r.start_date || '', endDate: r.end_date || '',
     maxPeople: r.max_people || 0, minPeople: r.min_people || null, people: approvedCountByRoutine[r.id] || 0, peopleAll: approvedAllByRoutine[r.id] || 0,
     pending: pendingCountByRoutine[r.id] || 0,
-    coverImageUrl: r.cover_image_url || null,
+    coverImageUrl: r.cover_image_url || null, exampleImageUrl: r.example_image_url || null,
     archived: !!r.archived, leaderName: nameById[r.led_by] || nameById[r.created_by] || '-',
     ledBy: r.led_by || null, emoji: r.emoji || '🌱', description: r.description || '',
     certGuide: r.cert_guide || '',
@@ -1045,7 +1050,7 @@ async function adminCancelParticipant(userId) {
 // ── 루틴 등록/수정 (index.html 청소년/끗짱 앱의 "루틴 만들기"와 동일한 필드·검증) ──
 const RT_EMOJIS = ['🌱','🌿','🌳','🌞','🏃','📚','💧','🍳','🎵','✍️','🧘','🚶'];
 let rtEmoji = '🌱';
-let rtCoverUrl = null;
+let rtCoverUrl = null, rtExampleUrl = null;
 let editRoutineAdminId = null;
 
 function renderRtEmojiGrid() {
@@ -1096,7 +1101,7 @@ function removeRtQuestion(i) { rtQuestions.splice(i, 1); renderRtQuestions(); }
 function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
-  rtEmoji = '🌱'; rtCoverUrl = null;
+  rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null;
   ['rtName','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtMeetingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('rtMaxPeople').value = 10;
   document.getElementById('rtEligibility').value = 'all';
@@ -1109,6 +1114,8 @@ function resetRoutineForm() {
   document.getElementById('rtDurationHint').textContent = '';
   document.getElementById('rtPhotoPreviewWrap').style.display = 'none';
   document.getElementById('rtPhotoInput').value = '';
+  document.getElementById('rtThumbPreviewWrap').style.display = 'none';
+  document.getElementById('rtThumbInput').value = '';
   document.getElementById('rtFormTitle').textContent = '🌱 루틴 등록';
   document.getElementById('rtSubmitBtn').textContent = '루틴 등록하기';
   document.getElementById('rtCancelEditBtn').style.display = 'none';
@@ -1121,17 +1128,33 @@ function renderRoutineCreateView() {
   else populateRtLeaderSelect(document.getElementById('rtLeader').value);
 }
 
-async function handleRoutinePhotoUpload(e) {
-  const file = e.target.files[0];
-  if (!file) return;
+async function _rtUploadImage(file, tag) {
   // 원본 파일명을 그대로 스토리지 경로에 쓰면 한글·공백·특수문자가 든 파일명(폰 사진 등)에서
   // 업로드가 실패하는 경우가 있었음 — index.html 쪽과 동일하게 확장자만 뽑아 안전한 경로로 구성
   const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-  const path = `admin_${Date.now()}.${ext}`;
+  const path = `admin_${Date.now()}${tag}.${ext}`;
   const { error } = await sb.storage.from('routine-covers').upload(path, file);
-  if (error) { alert('이미지 업로드 실패: ' + error.message); return; }
-  rtCoverUrl = sb.storage.from('routine-covers').getPublicUrl(path).data.publicUrl;
-  document.getElementById('rtPhotoPreview').src = rtCoverUrl;
+  if (error) { alert('이미지 업로드 실패: ' + error.message); return null; }
+  return sb.storage.from('routine-covers').getPublicUrl(path).data.publicUrl;
+}
+// 썸네일(카드·공유 미리보기용 대표 이미지) → cover_image_url
+async function handleRoutineThumbUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = await _rtUploadImage(file, '');
+  if (!url) return;
+  rtCoverUrl = url;
+  document.getElementById('rtThumbPreview').src = rtCoverUrl;
+  document.getElementById('rtThumbPreviewWrap').style.display = '';
+}
+// 인증 예시 사진(루틴 상세 「이렇게 인증해 주세요」 아래에 표시) → example_image_url
+async function handleRoutinePhotoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = await _rtUploadImage(file, '-ex');
+  if (!url) return;
+  rtExampleUrl = url;
+  document.getElementById('rtPhotoPreview').src = rtExampleUrl;
   document.getElementById('rtPhotoPreviewWrap').style.display = '';
 }
 
@@ -1141,6 +1164,7 @@ function editRoutineAdmin(id) {
   editRoutineAdminId = id;
   rtEmoji = r.emoji || '🌱';
   rtCoverUrl = r.coverImageUrl || null;
+  rtExampleUrl = r.exampleImageUrl || null;
   document.getElementById('rtName').value = r.title || '';
   document.getElementById('rtPartner').value = r.partnerOrg || '';
   document.getElementById('rtRecruitStart').value = r.recruitStartDate || '';
@@ -1163,8 +1187,11 @@ function editRoutineAdmin(id) {
   document.getElementById('rtPinned').checked = !!r.pinned;
   document.getElementById('rtCameraOnly').checked = !!r.cameraOnly;
   _rtToggleFreeFields();
-  if (rtCoverUrl) { document.getElementById('rtPhotoPreview').src = rtCoverUrl; document.getElementById('rtPhotoPreviewWrap').style.display = ''; }
+  if (rtCoverUrl) { document.getElementById('rtThumbPreview').src = rtCoverUrl; document.getElementById('rtThumbPreviewWrap').style.display = ''; }
+  else document.getElementById('rtThumbPreviewWrap').style.display = 'none';
+  if (rtExampleUrl) { document.getElementById('rtPhotoPreview').src = rtExampleUrl; document.getElementById('rtPhotoPreviewWrap').style.display = ''; }
   else document.getElementById('rtPhotoPreviewWrap').style.display = 'none';
+  document.getElementById('rtThumbInput').value = ''; document.getElementById('rtPhotoInput').value = '';
   _rtUpdateDuration();
   renderRtEmojiGrid();
   populateRtLeaderSelect(r.ledBy);
@@ -1211,7 +1238,9 @@ async function submitRoutineAdmin() {
   if (!isFree && nadaeumEnabled && (!pointAmount || pointAmount < 1 || pointAmount > 1000)) { alert('인증당 지급 포인트는 1~1000 사이로 입력해주세요.'); return; }
   if ((kickoff || closing) && !meetingLink) { alert('온라인 모임 일시를 정했다면 줌 링크도 입력해주세요.'); return; }
   if (!desc) { alert('루틴 소개를 입력해주세요.'); return; }
-  if (!rtCoverUrl) { alert('인증 예시 사진을 추가해주세요.'); return; }
+  if (!rtCoverUrl) { alert('루틴 썸네일을 추가해주세요.'); return; }
+  // 인증 예시 사진 칸이 생기기 전에 만든 루틴은 수정할 때 비어 있어도 저장되게 — 새로 등록할 때만 필수
+  if (!rtExampleUrl && !editRoutineAdminId) { alert('인증 예시 사진을 추가해주세요.'); return; }
 
   const payload = {
     title, emoji: rtEmoji, description: desc, cert_guide: certGuide || null, partner_org: partner || null,
@@ -1225,6 +1254,7 @@ async function submitRoutineAdmin() {
     max_people: parseInt(maxPeople), min_people: minPeople ? parseInt(minPeople) : null,
     cover_image_url: rtCoverUrl, pinned, camera_only: cameraOnly,
   };
+  if (rtExampleUrl) payload.example_image_url = rtExampleUrl;
   // 신청 질문 — 빈 칸은 버림. 질문이 없고 원래도 없던 루틴은 컬럼을 건드리지 않음(마이그레이션 2026-10-27b 전에도 저장되게)
   const questions = rtQuestions.map(q => ({ q: (q.text || '').trim(), required: !!q.required })).filter(q => q.q);
   const hadQuestions = editRoutineAdminId && ((routineRows.find(x => x.id === editRoutineAdminId) || {}).applicationQuestions || []).length > 0;
