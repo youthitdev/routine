@@ -3196,7 +3196,7 @@ function renderRoutineGrid(type, q) {
     // 완료는 쌓이기만 해서 최근 4개만 보여주고 나머지는 「더보기」(완료 탭 — 검색 포함)로. 검색 중에는 다 보여줌
     const _shown = q ? groups.done : groups.done.slice(0,4);
     html += _hd('완료된 루틴', groups.done.length, '', !html) + _shown.join('');
-    if (!q && groups.done.length > 4) html += `<button onclick="openDoneList()" style="grid-column:1/-1;margin-top:2px;padding:12px 0;border:1px solid #e0e0e0;background:#fff;border-radius:12px;font-size:13px;font-weight:700;color:#555;font-family:inherit;cursor:pointer;">완료된 루틴 더보기 (${groups.done.length - 4}개 더) ›</button>`;
+    if (!q && groups.done.length > 4) html += `<button onclick="openDoneList()" style="grid-column:1/-1;margin-top:2px;padding:12px 0;border:1px solid #e0e0e0;background:#fff;border-radius:12px;font-size:13px;font-weight:700;color:#555;font-family:inherit;cursor:pointer;">완료된 루틴 더보기 ›</button>`;
   }
   grid.innerHTML = html;
 }
