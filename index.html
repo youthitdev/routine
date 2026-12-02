@@ -3016,7 +3016,7 @@ function renderRoutineGrid(type, q) {
       const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : '#FBEAF0';
       const bigBadgeC = isMine ? '#fff' : isPending ? '#856404' : '#993556';
       return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="grid-column:1/-1;border:${bw} solid ${cardBorder};">
-      <div class="rc-cover" style="aspect-ratio:16/9;">
+      <div class="rc-cover" style="aspect-ratio:3/2;">
         ${coverInner}
         <div class="rc-scrim"></div>
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
