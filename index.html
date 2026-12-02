@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <title>한끗루틴</title>
+<script>
+// 새 주소(youthit.youthvoice.or.kr)는 보안 연결(https)에서만 로그인·알림·설치가 되므로, http로 들어오면 https로 보냄
+if (location.protocol === 'http:' && location.hostname === 'youthit.youthvoice.or.kr') location.replace('https://' + location.host + location.pathname + location.search + location.hash);
+</script>
 <meta name="description" content="학교 밖 청소년을 위한 15일 챌린지. 매일 한 끗씩, 함께 만드는 루틴">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="한끗루틴">
