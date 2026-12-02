@@ -1736,6 +1736,12 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - **외부 파트너 루틴 점검(2026-12-01)**: 루틴 검색이 제목·닉네임만 봐서 파트너 단체 이름으로는 못 찾던 것을 고침(placeholder도 「루틴·파트너 단체·닉네임 검색」). 검색어에 `(`·`[` 같은 특수문자를 치면 목록이 깨지던 기존 오류도 고침(`hl()`의 정규식 이스케이프)
 - 끗짱·관리자 루틴 탭(`kFilterRoutine`)은 사용자 요청으로 이번엔 그대로(나중에 맞춤). DB 변경 없음. 가짜 데이터로 모바일 폭 화면·승인 대기 버튼·더보기·검색 확인
 
+## 진행 중 (2026-12-02, 주소 변경: `youthit.youthvoice.or.kr/routine/`)
+
+- 결정: 유스-잇이 메인(`youthit.youthvoice.or.kr`), 한끗루틴은 `/routine/`. 전환은 2026-12-02 당일
+- **1단계(코드, 완료)**: `service-worker.js`가 자기 경로(`BASE`)를 서비스 워커 범위에서 계산 → 캐시 목록·알림 아이콘·알림 링크·열린 창 찾기가 옛 주소(`/youthit-routine/`)·새 주소(`/routine/`) 양쪽에서 동작. DB·푸시가 저장한 옛 접두어 링크(`/youthit-routine/?routine=5` 등)는 `_normUrl()`이 지금 경로로 바꿔 줌(SQL·send-push 수정 불필요). `manifest.json` `start_url`은 `./`. 캐시 이름 v7
+- 남은 것(사용자): `youthitdev.github.io` 저장소 → DNS `youthit` CNAME → Pages 도메인·HTTPS → Supabase Auth 허용 주소 → 저장소 이름 `routine`으로 변경. 남은 것(나): 옛 주소 이동용 저장소, 랜딩·설치 안내·팀 문서 링크 교체, 참여자 안내 문구
+
 ## 기술 부채 (급하지 않음)
 
 - `index.html` 단일 파일 240KB+ — 필요시 CSS/JS 분리 검토

@@ -2,7 +2,7 @@
   "name": "한끗루틴",
   "short_name": "한끗루틴",
   "description": "매일 한 끗, 루틴으로 만드는 변화",
-  "start_url": "/youthit-routine/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#2E33BC",
   "theme_color": "#2E33BC",

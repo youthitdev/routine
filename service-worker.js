@@ -1,13 +1,17 @@
-const CACHE_NAME = 'hankkut-routine-v6';
-const ASSETS = [
-  '/youthit-routine/',
-  '/youthit-routine/index.html',
-  '/youthit-routine/manifest.json',
-  '/youthit-routine/icon-192.png',
-  '/youthit-routine/icon-512.png',
-  '/youthit-routine/tabler-icons/tabler-icons.css',
-  '/youthit-routine/tabler-icons/tabler-icons-subset.woff2'
-];
+const CACHE_NAME = 'hankkut-routine-v7';
+// 앱이 놓인 경로(끝에 / 포함). 옛 주소(youthitdev.github.io/youthit-routine/)와 새 주소
+// (youthit.youthvoice.or.kr/routine/) 양쪽에서 같은 코드가 돌도록 서비스 워커 범위(scope)에서 뽑음
+const BASE = new URL(self.registration.scope).pathname;
+const ASSETS = ['', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png',
+  'tabler-icons/tabler-icons.css', 'tabler-icons/tabler-icons-subset.woff2'].map(f => BASE + f);
+// DB·푸시가 보내는 알림 링크는 옛 접두어(/youthit-routine/)로 저장돼 있어서, 지금 경로로 바꿔 줌
+const _normUrl = (u) => {
+  if (!u) return BASE;
+  for (const old of ['/youthit-routine/', '/routine/']) {
+    if (u.startsWith(old)) return BASE + u.slice(old.length);
+  }
+  return u === '/youthit-routine' || u === '/routine' ? BASE : u;
+};
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));
@@ -42,15 +46,15 @@ self.addEventListener('push', e => {
   catch { data = { title: '한끗루틴', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(data.title || '한끗루틴', {
     body: data.body || '',
-    icon: '/youthit-routine/icon-192.png',
-    badge: '/youthit-routine/icon-192.png',
-    data: { url: data.url || '/youthit-routine/' },
+    icon: BASE + 'icon-192.png',
+    badge: BASE + 'icon-192.png',
+    data: { url: _normUrl(data.url) },
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/youthit-routine/';
+  const url = _normUrl(e.notification.data && e.notification.data.url);
   // tab 외에 routine/post/cert 같은 구체적인 대상도 같이 실어서, 앱이 이미 열려있을 때도
   // "그 화면"으로 바로 들어갈 수 있게 함(QA 요청 — 예전엔 tab만 뽑아서 다 MY탭으로 갔음)
   const pick = (key) => { const m = url.match(new RegExp('[?&]' + key + '=(\\w+)')); return m ? m[1] : null; };
@@ -59,7 +63,7 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
       for (const c of list) {
-        if (c.url.includes('/youthit-routine') && 'focus' in c) {
+        if (new URL(c.url).pathname.startsWith(BASE) && 'focus' in c) {
           // 앱이 이미 열려있으면 postMessage로 이동을 알려줌 — Client.navigate()는 iOS
           // Safari 등 일부 환경에서 안정적으로 동작 안 해서(그냥 focus만 되고 화면은 그대로
           // "홈"에 남아있는 것처럼 보이던 문제), 새로고침 없이 페이지 쪽에서 직접 화면을
