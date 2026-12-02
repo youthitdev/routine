@@ -1741,6 +1741,7 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 결정: 유스-잇이 메인(`youthit.youthvoice.or.kr`), 한끗루틴은 `/routine/`. 전환은 2026-12-02 당일
 - **1단계(코드, 완료)**: `service-worker.js`가 자기 경로(`BASE`)를 서비스 워커 범위에서 계산 → 캐시 목록·알림 아이콘·알림 링크·열린 창 찾기가 옛 주소(`/youthit-routine/`)·새 주소(`/routine/`) 양쪽에서 동작. DB·푸시가 저장한 옛 접두어 링크(`/youthit-routine/?routine=5` 등)는 `_normUrl()`이 지금 경로로 바꿔 줌(SQL·send-push 수정 불필요). `manifest.json` `start_url`은 `./`. 캐시 이름 v7
 - **진행(2026-12-02)**: `youthitdev.github.io` 저장소(유스-잇 「준비 중」 페이지 + CNAME)·DNS(`youthit` CNAME)·Pages HTTPS·Supabase 허용 주소 완료, 저장소 이름 `youthit-routine`→`routine` 변경 완료(새 주소 `https://youthit.youthvoice.or.kr/routine/` 동작 확인). 옛 주소 이동용 저장소(`youthit-routine` 새로 만듦)는 진행 중. 링크 미리보기용 OG 태그·`og-image.png`(1200×630) 추가 — 처음부터 없어서 카톡 미리보기에 이미지가 안 나왔음(카카오는 미리보기를 캐시하므로 이미 보낸 링크는 카카오 도구로 새로고침 필요)
+- **링크 교체(2026-12-02)**: `landing.html` 4곳, `홈페이지` 저장소의 `routine/index.html` 1곳을 `https://youthit.youthvoice.or.kr/routine/`로 교체. 이동용 저장소 `youthit-routine`(`index.html`·`404.html`, https 고정, 뒷부분 `?routine=`·하위 파일 이름 유지) 배포·동작 확인. 앱은 http로 들어오면 https로 보냄. DB·send-push의 옛 접두어 알림 링크는 서비스 워커가 바꿔 주므로 SQL·함수 수정 불필요
 - 남은 것(사용자): `youthitdev.github.io` 저장소 → DNS `youthit` CNAME → Pages 도메인·HTTPS → Supabase Auth 허용 주소 → 저장소 이름 `routine`으로 변경. 남은 것(나): 옛 주소 이동용 저장소, 랜딩·설치 안내·팀 문서 링크 교체, 참여자 안내 문구
 
 ## 기술 부채 (급하지 않음)
