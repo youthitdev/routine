@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한끗루틴</title>
+<meta name="robots" content="noindex">
+<script>
+// 공유 링크(/routine/s/번호.html)의 미리보기 페이지가 아직 안 만들어졌거나 지워졌을 때도 링크가 죽지 않게 앱으로 보냄
+(function () {
+  var m = location.pathname.match(/\/s\/(\d+)\.html$/);
+  location.replace('/routine/' + (m ? '?routine=' + m[1] : ''));
+})();
+</script>
+</head>
+<body style="font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;text-align:center;padding:60px 20px;color:#333;">
+  <p>한끗루틴으로 이동 중이에요…</p>
+  <p><a href="/routine/" style="color:#2E33BC;font-weight:700;">바로 가기</a></p>
+</body>
+</html>

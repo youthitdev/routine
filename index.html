@@ -6995,7 +6995,9 @@ function openReportCard(routineId) {
 function closeReportCard() { closeSheet('reportCardBg'); }
 // 루틴 상세로 바로 이동하는 링크 공유 (홈 배너와는 별개로, 카톡·인스타 등 외부에 뿌릴 수 있는 실제 URL)
 async function shareRoutineLink(routineId, title) {
-  const url = `${location.origin}${location.pathname}?routine=${routineId}`;
+  // 미리보기(제목·대표 이미지)가 그 루틴 것으로 뜨도록 루틴별 공유 페이지(s/번호.html)로 공유 — 열면 바로 앱 상세로 넘어감.
+  // 아직 안 만들어졌어도 404.html이 같은 루틴 상세로 보내 줌. 만드는 방식: scripts/gen-share-pages.mjs + 자동 실행(.github/workflows/share-pages.yml, 원본은 scripts/share-pages.workflow.yml)
+  const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}s/${routineId}.html`;
   if (navigator.share) {
     // 아이폰 공유창은 text와 url을 따로 주면 「복사」가 text만 복사함(2026-12-02 제보) — 주소를 글 안에 합쳐서 한 덩어리로 넘김.
     // 카톡 등은 글 속 주소로도 링크 미리보기(OG)를 만들어 줌
