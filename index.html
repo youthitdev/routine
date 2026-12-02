@@ -3088,8 +3088,8 @@ function renderRoutineGrid(type, q) {
         <div class="rc-scrim"></div>
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};">${bigBadge}</span>`:''}
-        ${r.partnerOrg?`<span class="rc-people" style="max-width:${r.eligibility==='out_of_school'?'calc(100% - 128px)':'calc(100% - 24px)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🤝 ${hl(r.partnerOrg)}</span>`:''}
-        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
+        ${r.partnerOrg?`<span class="rc-people" style="max-width:${r.eligibility==='out_of_school'?'calc(100% - 128px)':'calc(100% - 24px)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(46,51,188,0.94);color:#fff;">🤝 ${hl(r.partnerOrg)}</span>`:''}
+        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:#fff;padding:14px 16px 16px;">
         <div style="font-size:16px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;margin-bottom:6px;">${r.pinned?'📌 ':''}${hl(r.title)}</div>
