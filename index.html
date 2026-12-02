@@ -290,6 +290,13 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
    화면 높이에 맞춰 고정. 데스크톱(500px 이상)은 .app이 고정 높이라 기존 그대로 */
 @media (max-width: 499px) {
   .ys-splash, .splash, .onboarding { position: fixed; inset: 0; width: 100%; max-width: 390px; margin: 0 auto; }
+  /* 회원가입처럼 긴 화면이 위아래로 안 밀리고 뒤 화면만 밀리던 문제(2026-12-02, 아이폰 Safari) —
+     ① 보이는 높이(dvh)에 맞춰 스스로 스크롤 ② 스크롤이 뒤 화면으로 넘어가지 않게 ③ 아래 도구줄에 가려진 마지막 버튼까지 닿도록 아래 여백 */
+  .splash { height: 100vh; height: 100dvh; bottom: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+            padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px) + 72px); }
+  /* 로그인·가입·추가 정보 입력 화면이 떠 있는 동안엔 뒤 홈 화면이 스크롤되지 않게 고정 */
+  html:has(#splashScreen:not(.hide)), body:has(#splashScreen:not(.hide)),
+  html:has(#completeProfileScreen:not([style*="none"])), body:has(#completeProfileScreen:not([style*="none"])) { overflow: hidden; overscroll-behavior: none; }
 }
 
 /* 완주 축하 화면 */
