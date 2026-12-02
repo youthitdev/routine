@@ -2246,8 +2246,12 @@ async function loadRoutines() {
       : r.status;
     // 루틴 수정 권한이 관리자로 축소돼서(2026-07-25), led_by만으로는 이 자동전환 write-back이
     // 더 이상 안 먹힘 — created_by(항상 관리자)/관리자 세션에서만 실제로 반영됨
-    if (effectiveStatus !== r.status && currentUser && (isAdmin || r.created_by === currentUser.id)) {
-      sb.from('routines').update({ status: effectiveStatus }).eq('id', r.id).then(() => {});
+    // 완료된 루틴은 상단 고정도 자동으로 해제(2026-12-02 요청) — 화면에서는 항상 풀린 것으로 보이고, DB 반영은 관리자 세션에서
+    const _autoUnpin = effectiveStatus === 'done' && !!r.pinned;
+    if ((effectiveStatus !== r.status || _autoUnpin) && currentUser && (isAdmin || r.created_by === currentUser.id)) {
+      const upd = { status: effectiveStatus };
+      if (effectiveStatus === 'done') upd.pinned = false;
+      sb.from('routines').update(upd).eq('id', r.id).then(() => {});
     }
     // participants는 "내가 이 루틴 참여자인가" 같은 멤버십 판정에도 쓰여서 끗짱도 그대로 두고,
     // 인원수·완주율·오늘 인증 현황 같은 통계/표시는 youthParticipants(청소년만, 그 루틴의 담당 끗짱은
@@ -2264,7 +2268,7 @@ async function loadRoutines() {
       coverImageUrl: r.cover_image_url || null, exampleImageUrl: r.example_image_url || null,
       period: _fmtPeriod(r.start_date, r.end_date), startDate: r.start_date, endDate: r.end_date,
       recruitStartDate: r.recruit_start_date || null, recruitEndDate: r.recruit_end_date || null,
-      isFree: !!r.is_free, completionRatioPct: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false, pinned: !!r.pinned, cameraOnly: !!r.camera_only,
+      isFree: !!r.is_free, completionRatioPct: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false, pinned: !!r.pinned && effectiveStatus !== 'done', cameraOnly: !!r.camera_only,
       people: currentUser ? approved.filter(p => isYouthId(p.user_id) && p.user_id !== r.led_by).length : (peopleCountById[r.id] || 0), maxPeople: r.max_people || 10, minPeople: r.min_people || null,
       desc: r.description || '', certGuide: r.cert_guide || '', partnerOrg: r.partner_org || null, partnerLogoUrl: r.partner_logo_url || null, partnerLogoColor: r.partner_logo_color || null,
       applicationQuestions: Array.isArray(r.application_questions) ? r.application_questions.filter(q=>q && q.q) : [],

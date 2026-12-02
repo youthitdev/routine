@@ -899,7 +899,12 @@ async function loadData() {
       : r.status === 'recruit' && r.start_date && r.start_date <= _today ? 'active'
       : r.status === 'active' && r.start_date && r.start_date > _today ? 'recruit'
       : r.status;
-    if (eff !== r.status) { sb.from('routines').update({ status: eff }).eq('id', r.id).then(() => {}); r.status = eff; }
+    // 완료된 루틴은 상단 고정도 자동으로 해제(2026-12-02 요청)
+    if (eff !== r.status || (eff === 'done' && r.pinned)) {
+      const upd = { status: eff };
+      if (eff === 'done') { upd.pinned = false; r.pinned = false; }
+      sb.from('routines').update(upd).eq('id', r.id).then(() => {}); r.status = eff;
+    }
   });
 
   routineRows = routines.map(r => ({
