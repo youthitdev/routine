@@ -78,6 +78,7 @@
   .nt-btn.danger { color:#c00; border-color:#f0c4c4; }
   .chart-card .chart-empty { text-align:center; color:#aaa; font-size:12px; padding:60px 0; }
   @media (max-width:900px) { .kpi-row { grid-template-columns:repeat(2,1fr); } .stats-grid { grid-template-columns:1fr; } }
+  td.rt-act button { height: 28px; line-height: 1; vertical-align: middle; }
 </style>
 </head>
 <body>
@@ -946,9 +947,9 @@ function renderRoutineTable() {
       <td>${r.people}/${r.maxPeople}${r.minPeople?` (최소 ${r.minPeople})`:''}${r.pending?` <span class="pill" style="background:#FFF3CD;color:#856404;">대기 ${r.pending}</span>`:''}</td>
       <td>${r.leaderName}</td>
       <td>${r.archived?'<span class="pill pill-rejected">보관됨</span>':'-'}</td>
-      <td>
+      <td class="rt-act">
         <button onclick="openRoutineParticipants(${r.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">참여자 관리</button>
-        <button onclick="openRoutineExport(${r.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">📥 내용 내려받기</button>
+        <button onclick="openRoutineExport(${r.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;" title="내용 내려받기" aria-label="내용 내려받기">📥</button>
         <button onclick="editRoutineAdmin(${r.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">수정</button>
         ${(r.status==='recruit'||r.status==='active')&&r.minPeople?`<button onclick="cancelRoutineAdmin(${r.id},'${r.title.replace(/'/g,"\\'")}')" style="padding:5px 10px;background:#fff;color:#888;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;">폐강 처리</button>`:''}
         <button onclick="toggleArchiveRoutine(${r.id},${!r.archived})" style="padding:5px 10px;background:#fff;color:#666;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;">${r.archived?'복원':'보관'}</button>
