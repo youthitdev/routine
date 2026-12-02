@@ -291,8 +291,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 @media (max-width: 499px) {
   .ys-splash, .splash, .onboarding { position: fixed; inset: 0; width: 100%; max-width: 390px; margin: 0 auto; }
   /* 회원가입처럼 긴 화면이 위아래로 안 밀리고 뒤 화면만 밀리던 문제(2026-12-02, 아이폰 Safari) —
-     ① 보이는 높이(dvh)에 맞춰 스스로 스크롤 ② 스크롤이 뒤 화면으로 넘어가지 않게 ③ 아래 도구줄에 가려진 마지막 버튼까지 닿도록 아래 여백 */
+     ① 보이는 높이(dvh)에 맞춰 스스로 스크롤 ② 스크롤이 뒤 화면으로 넘어가지 않게 ③ 아래 도구줄에 가려진 마지막 버튼까지 닿도록 아래 여백 ④ 위는 상태 표시줄(시계·배터리) 높이만큼 비워 로고·뒤로가기가 가려지지 않게 */
   .splash { height: 100vh; height: 100dvh; bottom: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+            padding-top: calc(32px + env(safe-area-inset-top, 0px));
             padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px) + 72px); }
   /* 로그인·가입·추가 정보 입력 화면이 떠 있는 동안엔 뒤 홈 화면이 스크롤되지 않게 고정 */
   html:has(#splashScreen:not(.hide)), body:has(#splashScreen:not(.hide)),
@@ -412,7 +413,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
        「암호 채우기」 창을 띄운다. 앱을 열 때마다 뜨는 그 창이다.
        로그인이 필요하면 enterAsGuest() 대신 _guestGoLogin() 이 켠다 -->
   <div class="splash hide" id="splashScreen">
-    <button class="back-btn" onclick="backToOnboarding()" style="position:absolute;top:20px;left:20px;"><i class="ti ti-arrow-left" style="font-size:22px;"></i></button>
+    <button class="back-btn" onclick="backToOnboarding()" style="position:absolute;top:calc(20px + env(safe-area-inset-top, 0px));left:20px;"><i class="ti ti-arrow-left" style="font-size:22px;"></i></button>
     <div class="splash-logo">한끗루틴</div>
     <div class="splash-sub">오늘 하루도 한끗씩 ✦</div>
     <div class="auth-tabs">
