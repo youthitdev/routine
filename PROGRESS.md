@@ -1743,6 +1743,7 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - **진행(2026-12-02)**: `youthitdev.github.io` 저장소(유스-잇 「준비 중」 페이지 + CNAME)·DNS(`youthit` CNAME)·Pages HTTPS·Supabase 허용 주소 완료, 저장소 이름 `youthit-routine`→`routine` 변경 완료(새 주소 `https://youthit.youthvoice.or.kr/routine/` 동작 확인). 옛 주소 이동용 저장소(`youthit-routine` 새로 만듦)는 진행 중. 링크 미리보기용 OG 태그·`og-image.png`(1200×630) 추가 — 처음부터 없어서 카톡 미리보기에 이미지가 안 나왔음(카카오는 미리보기를 캐시하므로 이미 보낸 링크는 카카오 도구로 새로고침 필요)
 - **링크 교체(2026-12-02)**: `landing.html` 4곳, `홈페이지` 저장소의 `routine/index.html` 1곳을 `https://youthit.youthvoice.or.kr/routine/`로 교체. 이동용 저장소 `youthit-routine`(`index.html`·`404.html`, https 고정, 뒷부분 `?routine=`·하위 파일 이름 유지) 배포·동작 확인. 앱은 http로 들어오면 https로 보냄. DB·send-push의 옛 접두어 알림 링크는 서비스 워커가 바꿔 주므로 SQL·함수 수정 불필요
 - **첫 화면 길이 수정(2026-12-02)**: 폰에서 처음 열면 소개 화면이 위아래로 길게 비어 스크롤되던 문제 — 원인은 `.onboarding`·`.splash`·`.ys-splash`가 `position:absolute; inset:0`이라 앱 전체 높이(홈 목록 길이, 폰에서 1433px)만큼 늘어난 것. 폭 499px 이하에서는 `position:fixed`(최대폭 390px, 가운데)로 화면 높이에 맞춤. 500px 이상(PC 폰틀)은 기존 그대로. 새 주소에서는 저장소가 비어 있어 누구나 소개 화면을 한 번 보게 되므로 눈에 띄었음
+- **루틴 공유 「복사」(2026-12-02)**: 아이폰 공유창에서 「복사」를 누르면 주소 없이 글(「○○ 루틴에 함께해요!」)만 복사되던 문제 — `navigator.share`에 text와 url을 따로 주면 일부 대상이 text만 쓰기 때문. 주소를 text 안에 합쳐서(`글\n주소`) 넘기도록 `shareRoutineLink` 수정. 루틴 고유 링크는 `…/routine/?routine=번호`(로그인한 사용자는 바로 상세로, 로그인 전 방문자는 목록에서 시작)
 - 남은 것(사용자): `youthitdev.github.io` 저장소 → DNS `youthit` CNAME → Pages 도메인·HTTPS → Supabase Auth 허용 주소 → 저장소 이름 `routine`으로 변경. 남은 것(나): 옛 주소 이동용 저장소, 랜딩·설치 안내·팀 문서 링크 교체, 참여자 안내 문구
 
 ## 기술 부채 (급하지 않음)

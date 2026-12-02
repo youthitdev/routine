@@ -6988,7 +6988,9 @@ function closeReportCard() { closeSheet('reportCardBg'); }
 async function shareRoutineLink(routineId, title) {
   const url = `${location.origin}${location.pathname}?routine=${routineId}`;
   if (navigator.share) {
-    try { await navigator.share({ title: `한끗루틴 - ${title}`, text: `${title} 루틴에 함께해요!`, url }); return; }
+    // 아이폰 공유창은 text와 url을 따로 주면 「복사」가 text만 복사함(2026-12-02 제보) — 주소를 글 안에 합쳐서 한 덩어리로 넘김.
+    // 카톡 등은 글 속 주소로도 링크 미리보기(OG)를 만들어 줌
+    try { await navigator.share({ title: `한끗루틴 - ${title}`, text: `${title} 루틴에 함께해요!\n${url}` }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   try {
