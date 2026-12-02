@@ -3153,8 +3153,8 @@ function renderRoutineGrid(type, q) {
         ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:${cardBg};">
-        <div style="font-size:13px;font-weight:600;color:${tc};line-height:1.35;margin-bottom:${r.partnerOrg?'3px':'5px'};min-height:17px;">${r.pinned?'📌 ':''}${effDone?'✓ ':''}${hl(r.title)}</div>
-        ${r.partnerOrg?`<div style="font-size:11px;color:${effDone?'#bbb':'#2E33BC'};font-weight:600;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🤝 ${hl(r.partnerOrg)}</div>`:''}
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_partnerLogoHtml(r,20)}<span style="font-size:11px;color:${effDone?'#bbb':'#777'};font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_partnerName(r))}</span></div>
+        <div style="font-size:13px;font-weight:600;color:${tc};line-height:1.35;margin-bottom:5px;min-height:17px;">${r.pinned?'📌 ':''}${effDone?'✓ ':''}${hl(r.title)}</div>
         ${r.leaderName?`<div style="font-size:11px;color:${effDone?'#bbb':'#888'};margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🙋 ${r.leaderName} 끗짱</div>`:''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
           <span style="font-size:11px;color:${effDone?'#ccc':'#999'};">${r.period}</span>
@@ -4261,7 +4261,7 @@ function openRoutineDetail(id) {
   document.getElementById('rdTitle').textContent=r.emoji+' '+r.title;
   let body=`${r.coverImageUrl?`<img src="${r.coverImageUrl}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;">`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
     ${r.eligibility==='out_of_school'?`<div style="font-size:12px;color:#fff;font-weight:600;background:#FF6B00;padding:4px 9px;border-radius:12px;">🎓 학교밖청소년 전용</div>`:''}
-    ${r.partnerOrg?`<div style="font-size:12px;color:#2E33BC;font-weight:600;background:#f0f1fb;padding:4px 9px;border-radius:12px;">🤝 ${r.partnerOrg}</div>`:''}
+    <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#2E33BC;font-weight:600;background:#f0f1fb;padding:3px 10px 3px 4px;border-radius:14px;">${_partnerLogoHtml(r,22)}${_partnerName(r)}</div>
     ${r.leaderName?`<div style="font-size:12px;color:#3B6D11;font-weight:600;background:#EAF3DE;padding:4px 9px;border-radius:12px;">🙋 ${r.leaderName} 끗짱</div>`:''}
     ${isOpenFree?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 상시 모집</div>`:(r.status==='recruit'||_isLateRecruit(r))?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 모집마감 ${(r.recruitEndDate||r.startDate||'').slice(2).replace(/-/g,'.')}</div>`:''}
     <div style="font-size:12px;color:#666;background:#f5f5f7;padding:4px 9px;border-radius:12px;">${(r.status==='recruit'||isOpenFree||_isLateRecruit(r))?'진행 '+r.period:r.period}</div>
@@ -6068,8 +6068,8 @@ function kFilterRoutine(type,el) {
         ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:${cardBg};">
-        <div style="font-size:13px;font-weight:600;color:${isDone?'#aaa':'#111'};line-height:1.3;margin-bottom:${r.partnerOrg?'3px':'5px'};">${r.pinned?'📌 ':''}${isDone?'✓ ':''}${r.title}</div>
-        ${r.partnerOrg?`<div style="font-size:11px;color:${isDone?'#bbb':'#2E33BC'};font-weight:600;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🤝 ${r.partnerOrg}</div>`:''}
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_partnerLogoHtml(r,20)}<span style="font-size:11px;color:${isDone?'#bbb':'#777'};font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_partnerName(r)}</span></div>
+        <div style="font-size:13px;font-weight:600;color:${isDone?'#aaa':'#111'};line-height:1.3;margin-bottom:5px;">${r.pinned?'📌 ':''}${isDone?'✓ ':''}${r.title}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
           <span style="font-size:11px;color:${isDone?'#bbb':'#888'};">${r.period}</span>
           ${ddHtml}
