@@ -2643,6 +2643,12 @@ async function enterAsGuest() {
   document.getElementById('headerLoginBtn').style.display = '';
   document.getElementById('headerNotifBtn').style.display = 'none';
   applyRole('youth');
+  // 공유 링크(?routine=번호)로 들어온 로그인 전 방문자도 그 루틴 상세를 바로 볼 수 있게(2026-12-02 요청, 보기만 — 신청은 로그인 뒤)
+  if (pendingRoutineId) {
+    const pid = pendingRoutineId; pendingRoutineId = null;
+    const gr = state.routines.find(x => x.id === pid);
+    if (gr && gr.status !== 'cancelled') openRoutineDetail(pid);
+  }
 }
 function _guestPromptHtml(msg) {
   return `<div style="padding:100px 24px 0;text-align:center;">
@@ -4214,7 +4220,7 @@ function openRoutineDetail(id) {
       ? `<div style="width:100%;padding:14px;background:#EAF3DE;border-radius:12px;font-size:14px;color:#3B6D11;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;">
           <i class="ti ti-check" style="font-size:16px;"></i> 승인됐어요! 시작일부터 인증할 수 있어요
         </div>`
-      : needsDoc
+      : (needsDoc && currentUser)
       ? `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;">🎓 학교밖청소년 전용 루틴이에요<br>MY 탭에서 확인 서류를 제출하고 승인받으면 신청할 수 있어요</div>`
       : isPending
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:14px;color:#888;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -4230,6 +4236,9 @@ function openRoutineDetail(id) {
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 아직 모집 시작 전이에요<br>모집 시작일: ${r.recruitStartDate.slice(2).replace(/-/g,'.')}</div>`
       : afterRecruitEnd
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 모집이 마감됐어요</div>`
+      : !currentUser
+      ? `<button class="primary-btn" onclick="pendingRoutineId=${r.id};_guestGoLogin()">로그인하고 참여 신청하기</button>
+         <div style="font-size:12px;color:#999;text-align:center;margin-top:8px;line-height:1.5;">${needsDoc?'🎓 학교밖청소년 전용 루틴이에요. 로그인한 뒤 MY 탭에서 확인 서류를 내면 신청할 수 있어요.<br>':''}로그인하면 바로 이 루틴으로 돌아와요</div>`
       : `<button class="primary-btn" onclick="openApplyOverlay(${r.id})">참여 신청하기</button>`
     }`;
   else if(r.status==='cancelled') body+=`
