@@ -1067,7 +1067,21 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div><div class="field-label">루틴 썸네일 <span class="required" id="createPhotoRequiredMark">* 필수</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지예요.</div><div class="photo-upload" id="createPhotoUpload" onclick="document.getElementById('createPhotoInput').click()"><i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">썸네일 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div></div><input type="file" id="createPhotoInput" accept="image/*" style="display:none;" onchange="handleCreatePhoto(event)"></div>
       <div><div class="field-label">루틴 이모지 <span class="required">* 필수</span></div><div class="emoji-grid" id="emojiGrid"></div></div>
       <div><div class="field-label">루틴 이름 <span class="required">* 필수</span></div><input type="text" id="rName" placeholder="예) 아침 루틴 21일" maxlength="20" oninput="updateCreatePreview();document.getElementById('nameCount').textContent=this.value.length"><div class="char-end"><span id="nameCount">0</span>/20</div></div>
-      <div><div class="field-label">파트너 기관명 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><input type="text" id="rPartner" placeholder="예) OO청소년센터" maxlength="30" oninput="updateCreatePreview()"><div class="char-end" style="color:#bbb;">함께하는 기관이 있다면 적어주세요</div></div>
+      <div><div class="field-label">파트너 기관명 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><input type="text" id="rPartner" placeholder="예) OO청소년센터" maxlength="30" oninput="updateCreatePreview()"><div class="char-end" style="color:#bbb;" id="rPartnerHint">함께하는 기관이 있다면 적어주세요. 비워두면 카드에 유스보이스 로고가 나와요</div></div>
+      <div id="rLogoField" style="display:none;"><div class="field-label">파트너 로고 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div id="rLogoPreview" style="width:56px;height:56px;flex:none;"></div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+              <button type="button" class="role-btn" style="flex:none;padding:8px 14px;" onclick="document.getElementById('rLogoInput').click()"><i class="ti ti-photo" style="font-size:14px;"></i> 로고 올리기</button>
+              <button type="button" class="role-btn" id="rLogoClear" style="flex:none;padding:8px 14px;display:none;" onclick="clearPartnerLogo()">지우기</button>
+            </div>
+            <div style="font-size:11px;color:#999;" id="rLogoHint"></div>
+          </div>
+        </div>
+        <div id="rHeartColors" style="display:flex;gap:9px;margin-top:10px;flex-wrap:wrap;"></div>
+        <input type="file" id="rLogoInput" accept="image/*" style="display:none" onchange="handlePartnerLogo(event)">
+      </div>
       <div id="rLeaderField" style="display:none;"><div class="field-label">담당 끗짱 <span class="required">* 필수</span></div><select id="rLeader"><option value="">담당 끗짱 선택</option></select></div>
       <div><div class="field-label">참여 대상 <span class="required">* 필수</span></div><div class="role-row"><button type="button" class="role-btn active" id="rEligAll" onclick="selectEligibility('all')">청소년 누구나</button><button type="button" class="role-btn" id="rEligOos" onclick="selectEligibility('out_of_school')">학교 밖 청소년</button></div></div>
       <div><div class="field-label">루틴 타입 <span class="required">* 필수</span></div><div class="role-row"><button type="button" class="role-btn active" id="rTypeFixed" onclick="selectRoutineType('fixed')">기획루틴</button><button type="button" class="role-btn" id="rTypeFree" onclick="selectRoutineType('free')">자유루틴 (상시모집)</button></div><div class="char-end" style="color:#bbb;" id="rTypeHint">모집 기간이 정해진 일반 루틴이에요</div></div>
@@ -2249,7 +2263,7 @@ async function loadRoutines() {
       recruitStartDate: r.recruit_start_date || null, recruitEndDate: r.recruit_end_date || null,
       isFree: !!r.is_free, completionRatioPct: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false, pinned: !!r.pinned, cameraOnly: !!r.camera_only,
       people: currentUser ? approved.filter(p => isYouthId(p.user_id) && p.user_id !== r.led_by).length : (peopleCountById[r.id] || 0), maxPeople: r.max_people || 10, minPeople: r.min_people || null,
-      desc: r.description || '', certGuide: r.cert_guide || '', partnerOrg: r.partner_org || null,
+      desc: r.description || '', certGuide: r.cert_guide || '', partnerOrg: r.partner_org || null, partnerLogoUrl: r.partner_logo_url || null, partnerLogoColor: r.partner_logo_color || null,
       applicationQuestions: Array.isArray(r.application_questions) ? r.application_questions.filter(q=>q && q.q) : [],
       eligibility: r.eligibility || 'all',
       kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || null,
@@ -3107,11 +3121,16 @@ function renderRoutineGrid(type, q) {
         <div class="rc-scrim"></div>
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};">${bigBadge}</span>`:''}
-        ${r.partnerOrg?`<span class="rc-people" style="max-width:${r.eligibility==='out_of_school'?'calc(100% - 128px)':'calc(100% - 24px)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(46,51,188,0.94);color:#fff;">🤝 ${hl(r.partnerOrg)}</span>`:''}
         ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:#fff;padding:14px 16px 16px;">
-        <div style="font-size:16px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;margin-bottom:6px;">${r.pinned?'📌 ':''}${hl(r.title)}</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+          ${_partnerLogoHtml(r,44)}
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:12px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_partnerName(r))}</div>
+            <div style="font-size:16px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;">${r.pinned?'📌 ':''}${hl(r.title)}</div>
+          </div>
+        </div>
         ${r.leaderName?`<div style="font-size:12px;color:#888;margin-bottom:6px;">🙋 ${r.leaderName} 끗짱</div>`:''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <span style="font-size:12px;color:#999;">${r.period}</span>
@@ -6270,6 +6289,7 @@ function openKCertDetail(rid,name) {
 // 루틴 만들기
 const EMOJIS=['🌱','🌿','🌳','🌞','🏃','📚','💧','🍳','🎵','✍️','🧘','🚶'];
 let selectedEmoji='🌱', createHasPhoto=false, createEligibility='all', createRoutineType='fixed';
+let createLogoUrl=null, createLogoColor=null, editExistingLogoUrl=null, editExistingLogoColor=null;
 let editRoutineId=null, editExistingCoverUrl=null, editExistingExampleUrl=null, createExHasPhoto=false, createExPhotoFile=null;
 function selectEligibility(v){
   createEligibility=v;
@@ -6339,6 +6359,7 @@ function resetCreateForm() {
   ['nameCount','descCount','certGuideCount'].forEach(i=>document.getElementById(i).textContent='0');
   document.getElementById('durationBadge').style.display='none';
   createHasPhoto=false; createPhotoFile=null; selectedEmoji='🌱'; editRoutineId=null; editExistingCoverUrl=null; editExistingExampleUrl=null; createExHasPhoto=false; createExPhotoFile=null;
+  createLogoUrl=null; createLogoColor=null; editExistingLogoUrl=null; editExistingLogoColor=null;
   selectEligibility('all');
   selectRoutineType('fixed');
   const pu=document.getElementById('createPhotoUpload');
@@ -6377,6 +6398,7 @@ async function openEditRoutine(routineId) {
   selectedEmoji = r.emoji || '🌱';
   document.getElementById('rName').value = r.title || '';
   document.getElementById('rPartner').value = r.partnerOrg || '';
+  createLogoUrl = editExistingLogoUrl = r.partnerLogoUrl || null; createLogoColor = editExistingLogoColor = r.partnerLogoColor || null;
   document.getElementById('rRecruitStart').value = r.recruitStartDate || '';
   document.getElementById('rRecruitEnd').value = r.recruitEndDate || r.startDate || '';
   document.getElementById('rStart').value = r.startDate || '';
@@ -6432,6 +6454,7 @@ function updateCreatePreview(){
   document.getElementById('pvName').textContent=n||'루틴 이름을 입력해주세요';
   const pt=document.getElementById('rPartner').value.trim(), pvPt=document.getElementById('pvPartner');
   if(pt){pvPt.style.display='';pvPt.textContent='🤝 '+pt;}else pvPt.style.display='none';
+  renderLogoField();
   document.getElementById('pvDesc').textContent=d||'루틴 소개를 입력하면 여기에 표시돼요.';
   document.getElementById('pvPeople').textContent=p||10;
   document.getElementById('pvPeriod').textContent=(s&&e&&e>=s)?`${s.replace(/-/g,'.').slice(2)} – ${e.replace(/-/g,'.').slice(2)}`:'기간 미설정';
@@ -6462,6 +6485,69 @@ async function handleCreateExPhoto(e){
   el.className='photo-upload has-photo';
   el.innerHTML=`<img class="photo-prev-img" src="${resized}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
   el.onclick=()=>document.getElementById('createExPhotoInput').click();
+}
+// ── 파트너 로고 ───────────────────────────────────────────
+// 로고 이미지가 있으면 그걸, 파트너만 있고 로고가 없으면 색을 고른 하트, 파트너가 없는 자체 루틴이면 유스보이스 로고
+const PARTNER_HEART_COLORS=['#FF006C','#E8431A','#F5A300','#83CA00','#14A88A','#2E8BFF','#2E33BC','#8E44D6'];
+const _HEART_PATH='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+function _heartColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c||'') ? c : PARTNER_HEART_COLORS[0]; }
+function _partnerName(r){ return r.partnerOrg || '유스보이스'; }
+function _partnerLogoHtml(r, size){
+  const s=size||44, box=`width:${s}px;height:${s}px;border-radius:${Math.round(s*0.27)}px;flex:none;`;
+  if(r.partnerOrg && r.partnerLogoUrl)
+    return `<div style="${box}border:0.5px solid #e5e5e5;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;"><img src="${r.partnerLogoUrl}" alt="" style="width:100%;height:100%;object-fit:contain;"></div>`;
+  if(r.partnerOrg){
+    const c=_heartColor(r.partnerLogoColor);
+    return `<div style="${box}background:${c}1f;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="${Math.round(s*0.5)}" height="${Math.round(s*0.5)}"><path d="${_HEART_PATH}" fill="${c}"/></svg></div>`;
+  }
+  return `<img src="logo-blue.svg" alt="유스보이스" style="${box}object-fit:cover;">`;
+}
+function renderLogoField(){
+  const wrap=document.getElementById('rLogoField'); if(!wrap) return;
+  const pt=document.getElementById('rPartner').value.trim();
+  wrap.style.display=pt?'':'none';
+  if(!pt) return;
+  document.getElementById('rLogoPreview').innerHTML=_partnerLogoHtml({partnerOrg:pt,partnerLogoUrl:createLogoUrl,partnerLogoColor:createLogoColor},56);
+  document.getElementById('rLogoClear').style.display=createLogoUrl?'':'none';
+  const hc=document.getElementById('rHeartColors'), cur=_heartColor(createLogoColor);
+  hc.style.display=createLogoUrl?'none':'flex';
+  hc.innerHTML=PARTNER_HEART_COLORS.map(c=>`<button type="button" onclick="pickHeartColor('${c}')" aria-label="하트 색 ${c}" style="width:30px;height:30px;border-radius:50%;background:${c};border:${c===cur?'3px solid #111':'2px solid #fff'};box-shadow:0 0 0 1px #ddd;padding:0;cursor:pointer;"></button>`).join('');
+  document.getElementById('rLogoHint').textContent=createLogoUrl?'올린 로고가 카드에 나와요':'로고가 없으면 아래에서 고른 색의 하트로 나와요';
+}
+function pickHeartColor(c){ createLogoColor=c; renderLogoField(); }
+function clearPartnerLogo(){ createLogoUrl=null; renderLogoField(); }
+function _resizeLogoFile(file, maxDim){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onerror=()=>reject(new Error('파일을 읽지 못했어요'));
+    r.onload=ev=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error('사진을 불러오지 못했어요'));
+      img.onload=()=>{
+        const { width, height }=_clampImageSize(img.width, img.height, maxDim);
+        const cv=document.createElement('canvas'); cv.width=width; cv.height=height;
+        cv.getContext('2d').drawImage(img,0,0,width,height);
+        resolve(cv.toDataURL('image/png')); // 로고는 투명 배경이 많아 PNG로 유지
+      };
+      img.src=ev.target.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+async function handlePartnerLogo(e){
+  const f=e.target.files[0]; if(!f) return;
+  if(!f.type.startsWith('image/')){ alert('이미지 파일만 올릴 수 있어요.'); e.target.value=''; return; }
+  document.getElementById('rLogoHint').textContent='올리는 중...';
+  try{
+    const dataUrl=await _resizeLogoFile(f,400);
+    const blob=_dataURLtoBlob(dataUrl);
+    const path=`${currentUser.id}/${Date.now()}-logo.png`;
+    const { error }=await sb.storage.from('routine-covers').upload(path, blob, { contentType:'image/png' });
+    if(error) throw error;
+    createLogoUrl=sb.storage.from('routine-covers').getPublicUrl(path).data.publicUrl;
+  }catch(err){ alert('로고 업로드 실패: '+(err.message||err)); }
+  e.target.value='';
+  renderLogoField();
 }
 async function _uploadRoutineImage(dataUrl, tag){
   const blob=_dataURLtoBlob(dataUrl);
@@ -6530,6 +6616,7 @@ async function submitCreateRoutine(){
     is_free:f.isFree, completion_ratio_pct:67, cert_point_amount:f.isFree?10:(f.nadaeumEnabled?parseInt(f.pointAmount):(parseInt(f.pointAmount)||10)), nadaeum_enabled:f.nadaeumEnabled,
     recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
     status:'recruit', created_by:currentUser.id, led_by:f.leader||currentUser.id, cover_image_url:coverUrl, example_image_url:exampleUrl,
+    ...(f.partner&&createLogoUrl?{partner_logo_url:createLogoUrl}:{}), ...(f.partner&&createLogoColor?{partner_logo_color:createLogoColor}:{}),
     ...(f.questions.length ? { application_questions:f.questions } : {}),
   });
   if(btn){btn.disabled=false;btn.textContent='루틴 등록하기';}
@@ -6568,6 +6655,9 @@ async function submitEditRoutine(){
   };
   // 예시 사진 칸이 없던(마이그레이션 2026-12-02 전) 루틴은 새로 올릴 때만 컬럼을 건드림
   if(exampleUrl) payload.example_image_url = exampleUrl;
+  // 파트너 로고 칸이 없던(마이그레이션 2026-12-02c 전) 루틴은 값이 있을 때만 컬럼을 건드림
+  if(createLogoUrl||editExistingLogoUrl) payload.partner_logo_url = (f.partner&&createLogoUrl)||null;
+  if(createLogoColor||editExistingLogoColor) payload.partner_logo_color = (f.partner&&createLogoColor)||null;
   { const hadQ=((state.routines.find(x=>x.id===editRoutineId)||{}).applicationQuestions||[]).length>0;
     if(f.questions.length || hadQ) payload.application_questions = f.questions; }
   if(state.loginType==='both') payload.led_by = f.leader;

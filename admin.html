@@ -232,7 +232,20 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <input type="text" id="rtName" placeholder="루틴 이름 (예: 아침 루틴 21일)" maxlength="20" style="flex:2;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-        <input type="text" id="rtPartner" placeholder="파트너 기관명 (선택)" maxlength="30" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+        <input type="text" id="rtPartner" placeholder="파트너 기관명 (선택)" maxlength="30" oninput="rtRenderLogo()" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+      </div>
+      <div style="font-size:11px;color:#999;margin:-2px 0 8px;" id="rtLogoNone">파트너 기관명을 비워두면 카드에 유스보이스 로고가 나와요.</div>
+      <div id="rtLogoRow" style="display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding:10px 12px;background:#fafafa;border:1px solid #eee;border-radius:10px;">
+        <div id="rtLogoPreview" style="width:52px;height:52px;flex:none;"></div>
+        <div>
+          <div style="display:flex;gap:6px;margin-bottom:6px;">
+            <button type="button" onclick="document.getElementById('rtLogoInput').click()" style="padding:6px 12px;border:1px solid #ccc;background:#fff;border-radius:8px;font-size:12px;cursor:pointer;">🖼️ 파트너 로고 올리기</button>
+            <button type="button" id="rtLogoClear" onclick="rtClearLogo()" style="display:none;padding:6px 12px;border:1px solid #ccc;background:#fff;border-radius:8px;font-size:12px;cursor:pointer;">지우기</button>
+          </div>
+          <div id="rtHeartColors" style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;"></div>
+          <div id="rtLogoHint" style="font-size:11px;color:#999;margin-top:4px;"></div>
+        </div>
+        <input type="file" id="rtLogoInput" accept="image/*" style="display:none" onchange="handleRoutineLogoUpload(event)">
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <select id="rtLeader" style="flex:1;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;"><option value="">담당 끗짱 선택 *</option></select>
@@ -898,7 +911,7 @@ async function loadData() {
     ledBy: r.led_by || null, emoji: r.emoji || '🌱', description: r.description || '',
     certGuide: r.cert_guide || '',
     applicationQuestions: Array.isArray(r.application_questions) ? r.application_questions.filter(q => q && q.q) : [],
-    partnerOrg: r.partner_org || null, eligibility: r.eligibility || 'all',
+    partnerOrg: r.partner_org || null, partnerLogoUrl: r.partner_logo_url || null, partnerLogoColor: r.partner_logo_color || null, eligibility: r.eligibility || 'all',
     recruitStartDate: r.recruit_start_date || '', recruitEndDate: r.recruit_end_date || '',
     kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || '',
     isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false,
@@ -1168,6 +1181,8 @@ async function adminCancelParticipant(userId) {
 const RT_EMOJIS = ['🌱','🌿','🌳','🌞','🏃','📚','💧','🍳','🎵','✍️','🧘','🚶'];
 let rtEmoji = '🌱';
 let rtCoverUrl = null, rtExampleUrl = null;
+let rtLogoUrl = null, rtLogoColor = null;
+const RT_HEART_COLORS = ['#FF006C','#E8431A','#F5A300','#83CA00','#14A88A','#2E8BFF','#2E33BC','#8E44D6'];
 let editRoutineAdminId = null;
 
 function renderRtEmojiGrid() {
@@ -1218,7 +1233,7 @@ function removeRtQuestion(i) { rtQuestions.splice(i, 1); renderRtQuestions(); }
 function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
-  rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null;
+  rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null; rtLogoUrl = null; rtLogoColor = null;
   ['rtName','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtMeetingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('rtMaxPeople').value = 10;
   document.getElementById('rtEligibility').value = 'all';
@@ -1228,6 +1243,7 @@ function resetRoutineForm() {
   document.getElementById('rtPinned').checked = false;
   document.getElementById('rtCameraOnly').checked = false;
   _rtToggleFreeFields();
+  rtRenderLogo();
   document.getElementById('rtDurationHint').textContent = '';
   document.getElementById('rtPhotoPreviewWrap').style.display = 'none';
   document.getElementById('rtPhotoInput').value = '';
@@ -1253,6 +1269,34 @@ async function _rtUploadImage(file, tag) {
   const { error } = await sb.storage.from('routine-covers').upload(path, file);
   if (error) { alert('이미지 업로드 실패: ' + error.message); return null; }
   return sb.storage.from('routine-covers').getPublicUrl(path).data.publicUrl;
+}
+// 파트너 로고 → partner_logo_url (없으면 하트 — 색은 partner_logo_color)
+const _RT_HEART_PATH = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+function rtRenderLogo() {
+  const name = document.getElementById('rtPartner').value.trim();
+  document.getElementById('rtLogoRow').style.display = name ? 'flex' : 'none';
+  document.getElementById('rtLogoNone').style.display = name ? 'none' : '';
+  if (!name) return;
+  const c = rtLogoColor || RT_HEART_COLORS[0];
+  document.getElementById('rtLogoPreview').innerHTML = rtLogoUrl
+    ? `<div style="width:52px;height:52px;border-radius:12px;border:1px solid #e5e5e5;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;"><img src="${rtLogoUrl}" style="width:100%;height:100%;object-fit:contain;"></div>`
+    : `<div style="width:52px;height:52px;border-radius:12px;background:${c}1f;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="26" height="26"><path d="${_RT_HEART_PATH}" fill="${c}"/></svg></div>`;
+  document.getElementById('rtLogoClear').style.display = rtLogoUrl ? '' : 'none';
+  const hc = document.getElementById('rtHeartColors');
+  hc.style.display = rtLogoUrl ? 'none' : 'flex';
+  hc.innerHTML = RT_HEART_COLORS.map(x => `<button type="button" onclick="rtPickHeart('${x}')" aria-label="하트 색 ${x}" style="width:24px;height:24px;border-radius:50%;background:${x};cursor:pointer;border:${x === c ? '3px solid #111' : '2px solid #fff'};box-shadow:0 0 0 1px #ddd;padding:0;"></button>`).join('');
+  document.getElementById('rtLogoHint').textContent = rtLogoUrl ? '업로드한 로고가 카드에 나와요.' : '로고가 없으면 선택한 색의 하트로 나와요.';
+}
+function rtPickHeart(c) { rtLogoColor = c; rtRenderLogo(); }
+function rtClearLogo() { rtLogoUrl = null; rtRenderLogo(); }
+async function handleRoutineLogoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = await _rtUploadImage(file, '-logo');
+  e.target.value = '';
+  if (!url) return;
+  rtLogoUrl = url;
+  rtRenderLogo();
 }
 // 썸네일(카드·공유 미리보기용 대표 이미지) → cover_image_url
 async function handleRoutineThumbUpload(e) {
@@ -1282,8 +1326,10 @@ function editRoutineAdmin(id) {
   rtEmoji = r.emoji || '🌱';
   rtCoverUrl = r.coverImageUrl || null;
   rtExampleUrl = r.exampleImageUrl || null;
+  rtLogoUrl = r.partnerLogoUrl || null; rtLogoColor = r.partnerLogoColor || null;
   document.getElementById('rtName').value = r.title || '';
   document.getElementById('rtPartner').value = r.partnerOrg || '';
+  rtRenderLogo();
   document.getElementById('rtRecruitStart').value = r.recruitStartDate || '';
   document.getElementById('rtRecruitEnd').value = r.recruitEndDate || r.startDate || '';
   document.getElementById('rtStart').value = r.startDate || '';
@@ -1372,6 +1418,10 @@ async function submitRoutineAdmin() {
     cover_image_url: rtCoverUrl, pinned, camera_only: cameraOnly,
   };
   if (rtExampleUrl) payload.example_image_url = rtExampleUrl;
+  // 파트너 로고 칸이 없던(마이그레이션 2026-12-02c 전) 루틴은 값이 있을 때만 컬럼을 건드림
+  const _prevRow = editRoutineAdminId ? (routineRows.find(x => x.id === editRoutineAdminId) || {}) : {};
+  if (rtLogoUrl || _prevRow.partnerLogoUrl) payload.partner_logo_url = rtLogoUrl || null;
+  if (rtLogoColor || _prevRow.partnerLogoColor) payload.partner_logo_color = rtLogoColor || null;
   // 신청 질문 — 빈 칸은 버림. 질문이 없고 원래도 없던 루틴은 컬럼을 건드리지 않음(마이그레이션 2026-10-27b 전에도 저장되게)
   const questions = rtQuestions.map(q => ({ q: (q.text || '').trim(), required: !!q.required })).filter(q => q.q);
   const hadQuestions = editRoutineAdminId && ((routineRows.find(x => x.id === editRoutineAdminId) || {}).applicationQuestions || []).length > 0;

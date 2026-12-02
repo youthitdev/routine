@@ -4235,3 +4235,12 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 NOTIFY pgrst, 'reload schema';
+
+-- =====================================================
+-- [마이그레이션 2026-12-02c] 파트너 로고 — 이미지(없으면 색을 고른 하트)
+-- =====================================================
+
+-- partner_logo_url: 파트너 로고 이미지 주소(Storage는 기존 routine-covers 버킷 그대로)
+-- partner_logo_color: 로고가 없을 때 하트 색(#RRGGBB). 둘 다 NULL이면 기본 분홍 하트, 파트너가 없으면 유스보이스 로고
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS partner_logo_url text;
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS partner_logo_color text;
