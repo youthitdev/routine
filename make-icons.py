@@ -170,7 +170,9 @@ if __name__ == '__main__':
             ('icon-512.png',           512, BLUE, False, 1.00),
             ('icon-192-maskable.png',  192, BLUE, True,  0.72),   # 안드로이드
             ('icon-512-maskable.png',  512, BLUE, True,  0.72),
-            ('icon-apple.png',         192, BLUE, True,  0.88)]   # 아이폰 홈 화면
+            ('icon-apple.png',         192, BLUE, True,  0.88),   # 아이폰 홈 화면
+            ('icon-admin.png',         192, PINK, False, 1.00),   # 관리자 탭 — 핑크
+            ('icon-admin-apple.png',   192, PINK, True,  0.88)]   # 관리자 아이폰 홈 화면
     for name, size, (c0, c1), bleed, k in jobs:
         write_png(name, size, render(size, c0, c1, RING(), bleed, k))
     print('끝. 탭은 모서리 투명, 홈 화면(maskable·apple)은 꽉 참.')
