@@ -3184,7 +3184,7 @@ function renderRoutineGrid(type, q) {
   let html = '';
   // 모집 중 구역은 비어 있어도 제목을 둠 — "지금 신청할 수 있는 게 없다"는 것도 알려줘야 함(검색 중이 아닐 때)
   if (groups.open.length || !q) {
-    html += _hd('지금 모집 중인 루틴', groups.open.length, '', true)
+    html += _hd('모집 중 루틴', groups.open.length, '', true)
       + (groups.open.length ? groups.open.join('') : `<div style="grid-column:1/-1;padding:22px 16px;text-align:center;font-size:12.5px;color:#aaa;line-height:1.6;">지금 열린 루틴이 없어요.<br>곧 새 루틴이 올라올 거예요.</div>`);
   }
   if (groups.run.length) html += _hd('진행 중인 루틴', groups.run.length, '모집이 끝나서 새로 신청할 수는 없어요.', !html) + groups.run.join('');
@@ -6092,7 +6092,7 @@ function kFilterRoutine(type,el) {
   const _kg = { open:[], run:[], done:[] };
   kSorted.forEach((r,i)=>_kg[_kGroupOf(r)].push(_kCards[i]));
   let kHtml = '';
-  if (_kg.open.length) kHtml += _kHd('지금 모집 중인 루틴', _kg.open.length, '', true) + _kg.open.join('');
+  if (_kg.open.length) kHtml += _kHd('모집 중 루틴', _kg.open.length, '', true) + _kg.open.join('');
   if (_kg.run.length) kHtml += _kHd('진행 중인 루틴', _kg.run.length, '', !kHtml) + _kg.run.join('');
   if (_kg.done.length) kHtml += _kHd('완료된 루틴', _kg.done.length, '', !kHtml) + _kg.done.join('');
   document.getElementById('kRoutineGrid').innerHTML = kHtml;
