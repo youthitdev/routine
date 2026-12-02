@@ -62,8 +62,12 @@ self.addEventListener('notificationclick', e => {
   const hasTarget = nav.tab || nav.routine || nav.post || nav.cert;
   e.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      // 관리자 앱(admin.html) 알림은 관리자 창을, 한끗루틴 앱 알림은 앱 창을 찾아 열어줌(둘이 같이 열려 있어도 섞이지 않게)
+      const wantsAdmin = /admin\.html/.test(url);
       for (const c of list) {
-        if (new URL(c.url).pathname.startsWith(BASE) && 'focus' in c) {
+        const cp = new URL(c.url).pathname;
+        if (cp.startsWith(BASE) && /admin\.html$/.test(cp) !== wantsAdmin) continue;
+        if (cp.startsWith(BASE) && 'focus' in c) {
           // 앱이 이미 열려있으면 postMessage로 이동을 알려줌 — Client.navigate()는 iOS
           // Safari 등 일부 환경에서 안정적으로 동작 안 해서(그냥 focus만 되고 화면은 그대로
           // "홈"에 남아있는 것처럼 보이던 문제), 새로고침 없이 페이지 쪽에서 직접 화면을

@@ -1,0 +1,14 @@
+{
+  "name": "한끗루틴 · 관리자",
+  "short_name": "루틴 관리자",
+  "description": "한끗루틴 관리자 — 회원가입·신청 알림과 참가자 관리",
+  "start_url": "./admin.html",
+  "scope": "./admin.html",
+  "display": "standalone",
+  "background_color": "#FF006C",
+  "theme_color": "#FF006C",
+  "icons": [
+    { "src": "icon-admin.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-admin-apple.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}

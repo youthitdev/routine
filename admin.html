@@ -9,6 +9,8 @@
 <!-- 아이폰은 rel="icon" 을 안 봄 — 이게 없으면 홈 화면에 「한」 글자만 붙음. 모서리를 깎지 않은 통짜 이미지(깎는 건 아이폰이 함) -->
 <link rel="apple-touch-icon" href="icon-admin-apple.png">
 <meta name="apple-mobile-web-app-title" content="한끗루틴 · 관리자">
+<link rel="manifest" href="manifest-admin.json">
+<meta name="theme-color" content="#FF006C">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -141,6 +143,7 @@
     <h1>👥 참가자 관리</h1>
     <div style="display:flex;align-items:center;gap:12px;">
       <span class="me" id="meLabel"></span>
+      <button id="adminPushBtn" onclick="toggleAdminPush()" style="display:none;"></button>
       <button onclick="doLogout()">로그아웃</button>
     </div>
   </header>
@@ -734,7 +737,80 @@ async function enter() {
   document.getElementById('app').style.display = 'block';
   document.getElementById('meLabel').textContent = currentUser.email;
   populateSidoOptions();
+  initAdminPush();
   await loadData();
+  // 알림을 눌러 들어온 경우(?tab=…) 그 탭으로 바로 이동
+  const _t = new URLSearchParams(location.search).get('tab');
+  if (_t && document.getElementById('tab' + {youth:'Youth',kkutjjang:'Kk',observer:'Obs',routine:'Routine'}[_t] + 'Btn')) switchTab(_t);
+}
+
+// ===== 푸시 알림 (이 기기에서 회원가입·루틴 신청 알림 받기) =====
+// 한끗루틴 앱과 같은 서비스 워커·VAPID 키를 쓰되, 구독을 app='admin' 으로 저장해
+// 알림을 눌렀을 때 관리자 페이지로 열리게 함(send-push 가 admin_url 이 있는 알림만 이쪽으로 보냄)
+const VAPID_PUBLIC_KEY = 'BOhhw_2_VTQbea00R2F1eTa59jzz-vRs3oi4t-pFKZmoUKYxsVwnaRIumKE07tfuOqEJFK611XSDPmsS1koAY3k';
+function _b64ToU8(b64) {
+  const pad = '='.repeat((4 - b64.length % 4) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+function _adminPushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+async function _adminPushReg() {
+  await navigator.serviceWorker.register('service-worker.js');
+  return Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
+}
+async function initAdminPush() {
+  const btn = document.getElementById('adminPushBtn');
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  btn.style.display = '';
+  if (!_adminPushSupported()) {
+    btn.textContent = '🔔 알림 안내';
+    btn.onclick = () => alert(isIOS && !standalone
+      ? '아이폰은 홈 화면에 추가한 관리자 앱에서만 알림을 켤 수 있어요.\nSafari 공유 버튼 → 「홈 화면에 추가」 후, 홈 화면의 관리자 앱을 열어 알림을 켜주세요.'
+      : '이 브라우저는 푸시 알림을 지원하지 않아요.');
+    return;
+  }
+  try {
+    const reg = await _adminPushReg();
+    const sub = reg && await reg.pushManager.getSubscription();
+    btn.textContent = sub ? '🔕 알림 끄기' : '🔔 알림 켜기';
+    btn.style.color = sub ? '#888' : '#FF006C'; btn.style.borderColor = sub ? '#ddd' : '#FF006C';
+    btn.onclick = toggleAdminPush;
+  } catch (e) { btn.style.display = 'none'; }
+  // 알림을 눌러 이미 열려 있던 관리자 앱으로 돌아올 때 해당 탭으로 이동 (service-worker.js 가 메시지로 알려줌)
+  if (window._adminSwMsgBound) return;
+  window._adminSwMsgBound = true;
+  navigator.serviceWorker.addEventListener('message', ev => {
+    const t = ev.data && ev.data.type === 'notif-navigate' && ev.data.tab;
+    if (t && ['youth', 'kkutjjang', 'observer', 'routine'].includes(t)) switchTab(t);
+  });
+}
+async function toggleAdminPush() {
+  const btn = document.getElementById('adminPushBtn');
+  btn.disabled = true;
+  try {
+    const reg = await _adminPushReg();
+    if (!reg) throw new Error('서비스 워커를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.');
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) {
+      await sb.from('push_subscriptions').delete().eq('endpoint', existing.endpoint);
+      await existing.unsubscribe();
+    } else {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { alert('알림이 허용되지 않았어요. 설정에서 이 앱의 알림을 허용한 뒤 다시 시도해주세요.'); return; }
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: _b64ToU8(VAPID_PUBLIC_KEY) });
+      const j = sub.toJSON();
+      const { error } = await sb.from('push_subscriptions').upsert({
+        user_id: currentUser.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, app: 'admin',
+      }, { onConflict: 'endpoint' });
+      if (error) { await sub.unsubscribe(); throw new Error(error.message); }
+    }
+  } catch (e) {
+    alert('알림 설정 중 문제가 생겼어요: ' + (e.message || e));
+  } finally {
+    btn.disabled = false;
+    initAdminPush();
+  }
 }
 
 function populateSidoOptions() {

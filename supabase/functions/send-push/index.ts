@@ -1,5 +1,7 @@
 // 한끗루틴 Web Push 발송 Edge Function
-// 호출: POST { user_id | user_ids | (target:'all') | (target:'routine', routine_id), title, body?, url? }
+// 호출: POST { user_id | user_ids | (target:'all') | (target:'routine', routine_id), title, body?, url?, admin_url? }
+// admin_url: 관리자 앱(admin.html, push_subscriptions.app='admin') 홈 화면으로 보낼 때 누르면 열 주소.
+//   admin_url 이 없으면 관리자 앱 구독으로는 보내지 않음(인증글·댓글 같은 알림은 한끗루틴 앱으로만)
 // 권한: 관리자 계정 JWT 또는 service_role 키만 발송 가능
 //   (anon 키는 클라이언트에 공개돼 있어, 그것만으로 발송을 허용하면
 //    누구나 임의 사용자에게 푸시를 보낼 수 있음)
@@ -61,7 +63,7 @@ Deno.serve(async (req) => {
 
   let body: {
     user_id?: string; user_ids?: string[]; target?: "all" | "routine"; routine_id?: number;
-    title?: string; body?: string; url?: string;
+    title?: string; body?: string; url?: string; admin_url?: string;
   };
   try {
     body = await req.json();
@@ -70,12 +72,12 @@ Deno.serve(async (req) => {
   }
   if (!body.title) return json(400, { error: "title은 필수예요" });
 
-  let subs: { id: number; user_id: string; endpoint: string; p256dh: string; auth: string }[] | null = null;
+  let subs: { id: number; user_id: string; endpoint: string; p256dh: string; auth: string; app?: string }[] | null = null;
   let subErr: { message: string } | null = null;
 
   if (body.target === "all") {
     ({ data: subs, error: subErr } = await supabase
-      .from("push_subscriptions").select("id,user_id,endpoint,p256dh,auth"));
+      .from("push_subscriptions").select("id,user_id,endpoint,p256dh,auth,app"));
   } else if (body.target === "routine") {
     if (!body.routine_id) return json(400, { error: "routine_id가 필요해요" });
     const { data: approved, error: rpErr } = await supabase
@@ -84,15 +86,18 @@ Deno.serve(async (req) => {
     if (rpErr) return json(500, { error: rpErr.message });
     const ids = (approved ?? []).map((p) => p.user_id);
     ({ data: subs, error: subErr } = ids.length
-      ? await supabase.from("push_subscriptions").select("id,user_id,endpoint,p256dh,auth").in("user_id", ids)
+      ? await supabase.from("push_subscriptions").select("id,user_id,endpoint,p256dh,auth,app").in("user_id", ids)
       : { data: [], error: null });
   } else {
     const targets = body.user_ids ?? (body.user_id ? [body.user_id] : null);
     if (!targets?.length) return json(400, { error: "user_id·user_ids 또는 target이 필요해요" });
     ({ data: subs, error: subErr } = await supabase
-      .from("push_subscriptions").select("id,user_id,endpoint,p256dh,auth").in("user_id", targets));
+      .from("push_subscriptions").select("id,user_id,endpoint,p256dh,auth,app").in("user_id", targets));
   }
   if (subErr) return json(500, { error: subErr.message });
+
+  // 관리자 앱 구독(app='admin')은 admin_url 이 있는 알림만 받음 — 그 주소로 보냄
+  subs = (subs ?? []).filter((s) => s.app !== "admin" || !!body.admin_url);
 
   // 관리자가 보낸 알림이 폰 배너(그 순간 못 보면 사라짐)로만 남고 앱 안 알림 내역(🔔)엔
   // 안 남는다는 피드백(QA) — 일반 트리거 알림은 notify_push()가 notifications 테이블에도
@@ -110,10 +115,10 @@ Deno.serve(async (req) => {
     );
   }
 
-  const payload = JSON.stringify({
+  const payloadFor = (app?: string) => JSON.stringify({
     title: body.title,
     body: body.body ?? "",
-    url: body.url ?? "/youthit-routine/",
+    url: app === "admin" ? body.admin_url : (body.url ?? "/youthit-routine/"),
   });
 
   let sent = 0, removed = 0, failed = 0;
@@ -121,7 +126,7 @@ Deno.serve(async (req) => {
     try {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        payload,
+        payloadFor(s.app),
       );
       sent++;
     } catch (e) {

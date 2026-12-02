@@ -4078,3 +4078,160 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- 루틴 상세의 「이렇게 인증해 주세요」 아래에 보여줄 예시 사진 주소 (Storage는 기존 routine-covers 버킷 그대로 사용)
 -- 기존 루틴은 NULL로 두면 예시 사진 칸이 안 보임
 ALTER TABLE routines ADD COLUMN IF NOT EXISTS example_image_url text;
+
+-- =====================================================
+-- [마이그레이션 2026-12-02b] 관리자 푸시 알림 확대 — 회원가입·끗짱 승인 요청·서류 제출·루틴 신청(담당 끗짱 포함)
+-- 요청: "한끗루틴, 한끗루틴관리자 홈화면 알림으로, 회원가입했거나 루틴 신청자 알림이 오면 좋겠어"
+--   · 받는 사람: 관리자 2계정(한끗루틴 앱·관리자 앱 홈 화면 양쪽) + 루틴 신청은 그 루틴 담당 끗짱에게도
+--   · 받는 일: ① 회원가입(이메일은 가입 즉시, 카카오는 추가 정보 입력을 마친 때) ② 끗짱 가입 승인 요청
+--             ③ 학교밖 확인 서류 제출 ④ 루틴 참여 신청(이미 관리자에겐 갔고, 담당 끗짱에게 추가)
+--   · 관리자 앱(admin.html)은 push_subscriptions.app = 'admin' 으로 구독 — 같은 알림이라도 눌렀을 때
+--     열 주소를 따로 지정(admin_url). admin_url 이 없는 알림(인증글·댓글 등)은 관리자 앱으로는 보내지 않음
+--   · send-push 함수도 다시 배포해야 이 구분이 적용됨(supabase functions deploy send-push)
+-- =====================================================
+ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS app text NOT NULL DEFAULT 'routine';
+
+-- notify_push: 관리자 앱용 주소(push_admin_url) 추가 — 기존 호출(3~4개 인자)은 그대로 동작
+DROP FUNCTION IF EXISTS notify_push(uuid, text, text, text);
+CREATE OR REPLACE FUNCTION notify_push(target_user uuid, push_title text, push_body text, push_url text DEFAULT NULL, push_admin_url text DEFAULT NULL)
+RETURNS void AS $$
+DECLARE
+  sr_key text;
+BEGIN
+  INSERT INTO notifications(user_id, title, body, link) VALUES (target_user, push_title, push_body, push_url);
+  SELECT decrypted_secret INTO sr_key FROM vault.decrypted_secrets WHERE name = 'sr_key_for_push';
+  IF sr_key IS NULL THEN RETURN; END IF;
+  PERFORM net.http_post(
+    url := 'https://ynqvhsffoesjzefitafv.supabase.co/functions/v1/send-push',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || sr_key),
+    body := jsonb_build_object('user_id', target_user, 'title', push_title, 'body', push_body,
+                               'url', coalesce(push_url, '/youthit-routine/?tab=my'),
+                               'admin_url', push_admin_url)
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION notify_push(uuid, text, text, text, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION notify_push(uuid, text, text, text, text) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION notify_push(uuid, text, text, text, text) FROM anon;
+
+-- notify_admins: 관리자 앱용 주소(a_admin_url) 추가
+DROP FUNCTION IF EXISTS notify_admins(text, text, text, uuid[]);
+CREATE OR REPLACE FUNCTION notify_admins(a_title text, a_body text, a_url text, skip_ids uuid[] DEFAULT '{}', a_admin_url text DEFAULT NULL)
+RETURNS void AS $$
+DECLARE aid uuid;
+BEGIN
+  FOR aid IN SELECT admin_user_ids() LOOP
+    IF NOT coalesce(aid = ANY(skip_ids), false) THEN
+      BEGIN
+        PERFORM notify_push(aid, a_title, a_body, a_url, a_admin_url);
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING 'notify_admins 실패(무시): %', SQLERRM;
+      END;
+    END IF;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM anon;
+
+-- ① 회원가입 / ② 끗짱 가입 승인 요청 — 이메일 가입은 INSERT 때 이미 동의 시각이 있고,
+--    카카오 가입은 추가 정보 입력(동의 체크 포함)을 마칠 때 privacy_agreed_at 이 채워짐 → 그 순간 한 번만 알림
+CREATE OR REPLACE FUNCTION on_profile_signup_notify_admins() RETURNS TRIGGER AS $$
+DECLARE role_label text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.privacy_agreed_at IS NULL THEN RETURN NEW; END IF;
+  ELSE
+    IF OLD.privacy_agreed_at IS NOT NULL OR NEW.privacy_agreed_at IS NULL THEN RETURN NEW; END IF;
+  END IF;
+  role_label := CASE NEW.role WHEN 'kkutjjang' THEN '끗짱' WHEN 'observer' THEN '참관' ELSE '청소년' END;
+  IF NEW.role = 'kkutjjang' AND NEW.kkutjjang_status = 'pending' THEN
+    PERFORM notify_admins(
+      '🙋 끗짱 가입 승인 요청',
+      coalesce(NEW.name, '누군가') || '님이 끗짱으로 가입했어요 (승인 대기)',
+      '/routine/', ARRAY[NEW.id], '/routine/admin.html?tab=kkutjjang'
+    );
+  ELSE
+    PERFORM notify_admins(
+      '🎉 새 회원이 가입했어요',
+      coalesce(NEW.name, '누군가') || '님 (' || role_label || ')',
+      '/routine/', ARRAY[NEW.id], '/routine/admin.html?tab=' || CASE NEW.role WHEN 'kkutjjang' THEN 'kkutjjang' WHEN 'observer' THEN 'observer' ELSE 'youth' END
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_profile_signup_notify_admins ON profiles;
+CREATE TRIGGER trg_profile_signup_notify_admins AFTER INSERT OR UPDATE OF privacy_agreed_at ON profiles
+  FOR EACH ROW EXECUTE FUNCTION on_profile_signup_notify_admins();
+
+-- ② 끗짱 승인 요청 — 반려된 뒤 다시 신청해 pending 이 되는 경우(처음 가입은 위 트리거가 알림)
+CREATE OR REPLACE FUNCTION on_kkutjjang_reapply_notify_admins() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.kkutjjang_status = 'pending' AND OLD.kkutjjang_status IS DISTINCT FROM 'pending' AND OLD.privacy_agreed_at IS NOT NULL THEN
+    PERFORM notify_admins(
+      '🙋 끗짱 가입 승인 요청',
+      coalesce(NEW.name, '누군가') || '님이 끗짱 승인을 다시 요청했어요',
+      '/routine/', ARRAY[NEW.id], '/routine/admin.html?tab=kkutjjang'
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_kkutjjang_reapply_notify_admins ON profiles;
+CREATE TRIGGER trg_kkutjjang_reapply_notify_admins AFTER UPDATE OF kkutjjang_status ON profiles
+  FOR EACH ROW EXECUTE FUNCTION on_kkutjjang_reapply_notify_admins();
+
+-- ③ 학교밖 확인 서류 제출(심사 대기) — 반려 후 다시 올린 경우 포함
+CREATE OR REPLACE FUNCTION on_verify_doc_notify_admins() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.verify_status = 'pending' AND OLD.verify_status IS DISTINCT FROM 'pending' THEN
+    PERFORM notify_admins(
+      '📄 학교밖 확인 서류가 올라왔어요',
+      coalesce(NEW.name, '누군가') || '님이 서류를 제출했어요 (심사 대기)',
+      '/routine/', ARRAY[NEW.id], '/routine/admin.html?tab=youth'
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_verify_doc_notify_admins ON profiles;
+CREATE TRIGGER trg_verify_doc_notify_admins AFTER UPDATE OF verify_status ON profiles
+  FOR EACH ROW EXECUTE FUNCTION on_verify_doc_notify_admins();
+
+-- ④ 루틴 참여 신청 — 관리자(앱·관리자 앱 모두) + 그 루틴 담당 끗짱(led_by, 없으면 created_by)
+--    담당 끗짱이 관리자이면 관리자 알림으로 이미 받으므로 따로 보내지 않음
+CREATE OR REPLACE FUNCTION on_participant_apply_notify_admins() RETURNS TRIGGER AS $$
+DECLARE who text; r_title text; leader uuid;
+BEGIN
+  IF NEW.status <> 'pending' THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.status IS NOT DISTINCT FROM 'pending' THEN RETURN NEW; END IF;
+  END IF;
+  SELECT name INTO who FROM profiles WHERE id = NEW.user_id;
+  SELECT title, coalesce(led_by, created_by) INTO r_title, leader FROM routines WHERE id = NEW.routine_id;
+  PERFORM notify_admins(
+    '🙋 루틴 참여 신청',
+    coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '"에 신청했어요 (승인 대기)',
+    '/youthit-routine/?tab=routine',
+    ARRAY[NEW.user_id],
+    '/routine/admin.html?tab=routine'
+  );
+  IF leader IS NOT NULL AND leader <> NEW.user_id AND NOT EXISTS (SELECT 1 FROM admin_user_ids() a WHERE a = leader) THEN
+    BEGIN
+      PERFORM notify_push(
+        leader,
+        '🙋 새 신청자가 있어요',
+        coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '"에 신청했어요 (승인 대기)',
+        '/routine/?routine=' || NEW.routine_id
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '담당 끗짱 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+NOTIFY pgrst, 'reload schema';
