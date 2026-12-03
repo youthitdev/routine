@@ -1,0 +1,159 @@
+// 한끗루틴 카카오 알림톡 발송 Edge Function (발송 업체: 솔라피 Solapi)
+// 호출: POST { kind: 'participation_approved', user_id, routine_id } | { kind: 'verify_approved', user_id }
+//   - 루틴 참여 승인 / 학교밖청소년 서류 승인 때만 DB 트리거가 호출함(supabase-schema.sql 2026-12-03a)
+//   - 알림톡을 못 받는 번호(카카오톡 미사용 등)는 솔라피가 같은 내용을 문자(SMS/LMS)로 대신 보냄
+// 권한: 관리자 계정 JWT 또는 service_role 키만 발송 가능(send-push와 동일)
+// 필요한 비밀값(supabase secrets set): SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_PF_ID(카카오 채널 연동 ID),
+//   SOLAPI_SENDER(등록된 발신번호, 숫자만), SOLAPI_TPL_PARTICIPATION, SOLAPI_TPL_VERIFY(승인된 템플릿 ID)
+// 비밀값이 없으면 아무것도 보내지 않고 로그만 남김(설정 전에 DB 트리거가 먼저 켜져 있어도 안전)
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const ADMINS = ["dev@youthvoice.or.kr", "yv@youthvoice.or.kr"];
+const APP_URL = "https://youthit.youthvoice.or.kr/routine/";
+
+const supabase = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+);
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+function json(status: number, data: unknown): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders },
+  });
+}
+
+async function isServiceKey(token: string): Promise<boolean> {
+  if (!token) return false;
+  if (token === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) return true;
+  try {
+    const probe = createClient(Deno.env.get("SUPABASE_URL")!, token);
+    const { error } = await probe.auth.admin.listUsers({ page: 1, perPage: 1 });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+async function hmacHex(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function solapiAuth(apiKey: string, apiSecret: string): Promise<string> {
+  const date = new Date().toISOString();
+  const salt = crypto.randomUUID().replace(/-/g, "");
+  const signature = await hmacHex(apiSecret, date + salt);
+  return `HMAC-SHA256 apiKey=${apiKey}, date=${date}, salt=${salt}, signature=${signature}`;
+}
+
+// 날짜를 한국 시간 기준으로 보기 좋게
+const KST = "Asia/Seoul";
+function fmtDate(d: string | null): string {
+  if (!d) return "";
+  const dt = new Date(d.length <= 10 ? d + "T00:00:00+09:00" : d);
+  const p = new Intl.DateTimeFormat("ko-KR", { timeZone: KST, month: "numeric", day: "numeric", weekday: "short" }).format(dt);
+  return p; // 예) 12월 9일 (수)
+}
+function fmtDateTime(d: string | null): string {
+  if (!d) return "";
+  const dt = new Date(d);
+  const day = fmtDate(d);
+  const t = new Intl.DateTimeFormat("ko-KR", { timeZone: KST, hour: "2-digit", minute: "2-digit", hour12: false }).format(dt);
+  return `${day} ${t}`;
+}
+
+async function log(user_id: string, kind: string, key: string, status: string, detail: string, toTail = "") {
+  // 전화번호는 뒤 4자리만 남김(개인정보 최소화)
+  await supabase.from("alimtalk_log").insert({ user_id, kind, key, status, detail: detail.slice(0, 500), to_tail: toTail });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "POST만 지원해요" });
+
+  const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
+  if (!(await isServiceKey(token))) {
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user || !ADMINS.includes(user.email ?? "")) {
+      return json(403, { error: "관리자만 발송할 수 있어요" });
+    }
+  }
+
+  let body: { kind?: string; user_id?: string; routine_id?: number };
+  try { body = await req.json(); } catch { return json(400, { error: "JSON 본문이 필요해요" }); }
+  const { kind, user_id } = body;
+  if (!user_id || (kind !== "participation_approved" && kind !== "verify_approved")) {
+    return json(400, { error: "kind(participation_approved|verify_approved)와 user_id가 필요해요" });
+  }
+
+  const env = (k: string) => Deno.env.get(k) ?? "";
+  const apiKey = env("SOLAPI_API_KEY"), apiSecret = env("SOLAPI_API_SECRET"), pfId = env("SOLAPI_PF_ID");
+  const sender = env("SOLAPI_SENDER").replace(/\D/g, "");
+  const templateId = kind === "participation_approved" ? env("SOLAPI_TPL_PARTICIPATION") : env("SOLAPI_TPL_VERIFY");
+  const key = kind === "participation_approved" ? `routine:${body.routine_id ?? ""}` : "verify";
+  if (!apiKey || !apiSecret || !pfId || !sender || !templateId) {
+    await log(user_id, kind, key, "skipped", "비밀값(SOLAPI_*)이 아직 설정되지 않음");
+    return json(200, { ok: false, skipped: "not_configured" });
+  }
+
+  // 같은 사람에게 같은 알림을 두 번 보내지 않음(승인 → 되돌림 → 재승인 등)
+  const { data: dup } = await supabase.from("alimtalk_log").select("id")
+    .eq("user_id", user_id).eq("kind", kind).eq("key", key).eq("status", "sent").limit(1);
+  if (dup && dup.length) return json(200, { ok: false, skipped: "already_sent" });
+
+  const { data: prof } = await supabase.from("profiles").select("name,real_name,phone").eq("id", user_id).single();
+  const phone = (prof?.phone ?? "").replace(/\D/g, "");
+  if (!/^01\d{8,9}$/.test(phone)) {
+    await log(user_id, kind, key, "skipped", "전화번호가 없거나 휴대폰 번호 형식이 아님");
+    return json(200, { ok: false, skipped: "no_phone" });
+  }
+  const tail = phone.slice(-4);
+  const name = prof?.real_name || prof?.name || "회원";
+
+  let variables: Record<string, string>;
+  let text: string; // 알림톡 실패 시 대체 문자 내용
+  if (kind === "participation_approved") {
+    if (!body.routine_id) return json(400, { error: "routine_id가 필요해요" });
+    const { data: r } = await supabase.from("routines")
+      .select("title,start_date,end_date,kickoff_at,is_free").eq("id", body.routine_id).single();
+    if (!r) { await log(user_id, kind, key, "failed", "루틴을 찾지 못함", tail); return json(404, { error: "루틴 없음" }); }
+    const period = r.is_free ? "참여 승인일부터 개인별 진행" : `${fmtDate(r.start_date)} ~ ${fmtDate(r.end_date)}`;
+    const ot = r.kickoff_at ? fmtDateTime(r.kickoff_at) : "별도 안내 예정";
+    variables = {
+      "#{이름}": name, "#{루틴명}": r.title, "#{기간}": period, "#{OT}": ot, "#{루틴번호}": String(body.routine_id),
+    };
+    text = `[한끗루틴] ${name}님, 「${r.title}」 참여가 승인되었습니다.\n진행 기간: ${period}\n오리엔테이션: ${ot}\n${APP_URL}?routine=${body.routine_id}`;
+  } else {
+    variables = { "#{이름}": name };
+    text = `[한끗루틴] ${name}님, 학교밖청소년 서류 확인이 완료되었습니다. 학교밖청소년 전용 루틴에도 참여할 수 있어요.\n${APP_URL}`;
+  }
+
+  const message = {
+    to: phone, from: sender, text, type: "ATA",
+    kakaoOptions: { pfId, templateId, variables, disableSms: false }, // 알림톡 실패 시 문자로 대체 발송
+  };
+  try {
+    const res = await fetch("https://api.solapi.com/messages/v4/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: await solapiAuth(apiKey, apiSecret) },
+      body: JSON.stringify({ message }),
+    });
+    const out = await res.text();
+    if (!res.ok) {
+      await log(user_id, kind, key, "failed", `HTTP ${res.status} ${out}`, tail);
+      return json(502, { ok: false, error: out });
+    }
+    await log(user_id, kind, key, "sent", out, tail);
+    return json(200, { ok: true });
+  } catch (e) {
+    await log(user_id, kind, key, "failed", String(e), tail);
+    return json(500, { ok: false, error: String(e) });
+  }
+});

@@ -4244,3 +4244,68 @@ NOTIFY pgrst, 'reload schema';
 -- partner_logo_color: 로고가 없을 때 하트 색(#RRGGBB). 둘 다 NULL이면 기본 분홍 하트, 파트너가 없으면 유스보이스 로고
 ALTER TABLE routines ADD COLUMN IF NOT EXISTS partner_logo_url text;
 ALTER TABLE routines ADD COLUMN IF NOT EXISTS partner_logo_color text;
+
+-- =====================================================
+-- [마이그레이션 2026-12-03a] 카카오 알림톡 — 루틴 참여 승인 · 학교밖청소년 서류 승인
+-- Edge Function send-alimtalk(솔라피)를 호출. 기존 푸시 알림 트리거와는 별개로 추가(푸시는 그대로 감).
+-- 함수·비밀값이 준비되기 전에 켜져 있어도 send-alimtalk가 "설정 안 됨"으로 건너뛰니 안전함.
+-- =====================================================
+
+-- 발송 기록(중복 발송 방지 + 문제 추적). 전화번호는 뒤 4자리만 저장. 정책이 없어 앱에서는 못 읽고, 관리자는 SQL로 확인
+CREATE TABLE IF NOT EXISTS alimtalk_log (
+  id         bigserial PRIMARY KEY,
+  user_id    uuid,
+  kind       text NOT NULL,
+  key        text NOT NULL DEFAULT '',
+  status     text NOT NULL,
+  detail     text,
+  to_tail    text,
+  created_at timestamptz DEFAULT now()
+);
+ALTER TABLE alimtalk_log ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS alimtalk_log_dedupe_idx ON alimtalk_log (user_id, kind, key, status);
+
+CREATE OR REPLACE FUNCTION notify_alimtalk(target_user uuid, alim_kind text, alim_routine_id bigint DEFAULT NULL)
+RETURNS void AS $$
+DECLARE sr_key text;
+BEGIN
+  SELECT decrypted_secret INTO sr_key FROM vault.decrypted_secrets WHERE name = 'sr_key_for_push';
+  IF sr_key IS NULL THEN RETURN; END IF;
+  PERFORM net.http_post(
+    url := 'https://ynqvhsffoesjzefitafv.supabase.co/functions/v1/send-alimtalk',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || sr_key),
+    body := jsonb_build_object('user_id', target_user, 'kind', alim_kind, 'routine_id', alim_routine_id)
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint) FROM anon;
+
+-- 루틴 참여 승인 (신청 → 승인으로 바뀔 때만)
+CREATE OR REPLACE FUNCTION on_participant_approved_alimtalk()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.status = 'approved' AND NEW.status IS DISTINCT FROM OLD.status THEN
+    PERFORM notify_alimtalk(NEW.user_id, 'participation_approved', NEW.routine_id);
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_participant_approved_alimtalk ON routine_participants;
+CREATE TRIGGER trg_participant_approved_alimtalk AFTER UPDATE OF status ON routine_participants
+  FOR EACH ROW EXECUTE FUNCTION on_participant_approved_alimtalk();
+
+-- 학교밖청소년 서류 승인
+CREATE OR REPLACE FUNCTION on_verify_approved_alimtalk()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.verify_status = 'approved' AND NEW.verify_status IS DISTINCT FROM OLD.verify_status THEN
+    PERFORM notify_alimtalk(NEW.id, 'verify_approved', NULL);
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_verify_approved_alimtalk ON profiles;
+CREATE TRIGGER trg_verify_approved_alimtalk AFTER UPDATE OF verify_status ON profiles
+  FOR EACH ROW EXECUTE FUNCTION on_verify_approved_alimtalk();
