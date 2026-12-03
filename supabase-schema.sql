@@ -4265,7 +4265,8 @@ CREATE TABLE IF NOT EXISTS alimtalk_log (
 ALTER TABLE alimtalk_log ENABLE ROW LEVEL SECURITY;
 CREATE INDEX IF NOT EXISTS alimtalk_log_dedupe_idx ON alimtalk_log (user_id, kind, key, status);
 
-CREATE OR REPLACE FUNCTION notify_alimtalk(target_user uuid, alim_kind text, alim_routine_id bigint DEFAULT NULL)
+DROP FUNCTION IF EXISTS notify_alimtalk(uuid, text, bigint);
+CREATE OR REPLACE FUNCTION notify_alimtalk(target_user uuid, alim_kind text, alim_routine_id bigint DEFAULT NULL, alim_meeting text DEFAULT NULL)
 RETURNS void AS $$
 DECLARE sr_key text;
 BEGIN
@@ -4274,13 +4275,13 @@ BEGIN
   PERFORM net.http_post(
     url := 'https://ynqvhsffoesjzefitafv.supabase.co/functions/v1/send-alimtalk',
     headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || sr_key),
-    body := jsonb_build_object('user_id', target_user, 'kind', alim_kind, 'routine_id', alim_routine_id)
+    body := jsonb_build_object('user_id', target_user, 'kind', alim_kind, 'routine_id', alim_routine_id, 'meeting', alim_meeting)
   );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
-REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint) FROM authenticated;
-REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint) FROM anon;
+REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint, text) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION notify_alimtalk(uuid, text, bigint, text) FROM anon;
 
 -- 루틴 참여 승인 (신청 → 승인으로 바뀔 때만)
 CREATE OR REPLACE FUNCTION on_participant_approved_alimtalk()
@@ -4309,3 +4310,54 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 DROP TRIGGER IF EXISTS trg_verify_approved_alimtalk ON profiles;
 CREATE TRIGGER trg_verify_approved_alimtalk AFTER UPDATE OF verify_status ON profiles
   FOR EACH ROW EXECUTE FUNCTION on_verify_approved_alimtalk();
+
+-- =====================================================
+-- [마이그레이션 2026-12-03b] OT·공유회 당일 오전 9시(한국 시간) 알림톡 — 줌 링크가 입력된 루틴만
+-- 매일 UTC 00:00(= 한국 09:00)에 실행. 오늘이 OT(kickoff_at)·공유회(closing_at)인 루틴의 승인된 참여자(담당 끗짱 제외)에게
+-- 알림톡(meeting_day), 담당 끗짱에게는 앱 푸시. 같은 루틴·같은 모임은 send-alimtalk가 한 번만 보냄.
+-- 버튼은 앱의 루틴 화면으로 연결(앱이 모임 24시간 전부터 「줌 열기」를 보여줌). 저녁 리마인드를 켜려면 두 번째 cron을 추가
+-- =====================================================
+CREATE OR REPLACE FUNCTION send_meeting_day_notices()
+RETURNS void AS $$
+DECLARE
+  r record;
+  m record;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  mtype text;
+  at_ts timestamptz;
+  label text;
+BEGIN
+  FOR r IN
+    SELECT id, title, led_by, kickoff_at, closing_at
+    FROM routines
+    WHERE coalesce(archived, false) = false
+      AND status IN ('recruit', 'active')
+      AND coalesce(meeting_link, '') <> ''
+      AND ((kickoff_at AT TIME ZONE 'Asia/Seoul')::date = today OR (closing_at AT TIME ZONE 'Asia/Seoul')::date = today)
+  LOOP
+    FOREACH mtype IN ARRAY ARRAY['kickoff', 'closing'] LOOP
+      at_ts := CASE mtype WHEN 'kickoff' THEN r.kickoff_at ELSE r.closing_at END;
+      CONTINUE WHEN at_ts IS NULL OR (at_ts AT TIME ZONE 'Asia/Seoul')::date <> today;
+      label := CASE mtype WHEN 'kickoff' THEN '오리엔테이션' ELSE '공유회' END;
+      FOR m IN
+        SELECT user_id FROM routine_participants
+        WHERE routine_id = r.id AND status = 'approved' AND user_id IS DISTINCT FROM r.led_by
+      LOOP
+        PERFORM notify_alimtalk(m.user_id, 'meeting_day', r.id, mtype);
+      END LOOP;
+      IF r.led_by IS NOT NULL THEN
+        PERFORM notify_push(r.led_by, '오늘 ' || label || '이 있어요',
+          '"' || r.title || '" ' || to_char(at_ts AT TIME ZONE 'Asia/Seoul', 'HH24:MI') || ' — 참여자에게 알림톡을 보냈어요.',
+          '/routine/?routine=' || r.id);
+      END IF;
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM anon;
+
+SELECT cron.unschedule('hankkut-meeting-day')
+ WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-meeting-day');
+SELECT cron.schedule('hankkut-meeting-day', '0 0 * * *', 'SELECT send_meeting_day_notices()');
