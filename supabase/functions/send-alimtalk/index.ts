@@ -58,15 +58,14 @@ const KST = "Asia/Seoul";
 function fmtDate(d: string | null): string {
   if (!d) return "";
   const dt = new Date(d.length <= 10 ? d + "T00:00:00+09:00" : d);
-  const p = new Intl.DateTimeFormat("ko-KR", { timeZone: KST, month: "numeric", day: "numeric", weekday: "short" }).format(dt);
-  return p; // 예) 12월 9일 (수)
+  const parts = new Intl.DateTimeFormat("ko-KR", { timeZone: KST, month: "numeric", day: "numeric", weekday: "short" }).formatToParts(dt);
+  const g = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${g("month")}/${g("day")}(${g("weekday")})`; // 예) 12/9(수)
 }
 function fmtDateTime(d: string | null): string {
   if (!d) return "";
-  const dt = new Date(d);
-  const day = fmtDate(d);
-  const t = new Intl.DateTimeFormat("ko-KR", { timeZone: KST, hour: "2-digit", minute: "2-digit", hour12: false }).format(dt);
-  return `${day} ${t}`;
+  const t = new Intl.DateTimeFormat("ko-KR", { timeZone: KST, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(d));
+  return `${fmtDate(d)} ${t}`;
 }
 
 async function log(user_id: string, kind: string, key: string, status: string, detail: string, toTail = "") {
