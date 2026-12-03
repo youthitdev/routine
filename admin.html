@@ -219,6 +219,10 @@
   </div>
 
   <div id="routineCreateView" style="display:none;">
+    <div style="margin-bottom:12px;">
+      <button type="button" id="rtToggleBtn" onclick="toggleRtForm()" style="padding:10px 18px;background:#2E33BC;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">＋ 루틴 등록</button>
+    </div>
+    <div id="rtFormWrap" style="display:none;">
     <div class="chart-card" style="margin-bottom:16px;">
       <h3 id="rtFormTitle">🌱 루틴 등록</h3>
       <div style="margin-bottom:10px;">
@@ -311,6 +315,7 @@
         <button id="rtSubmitBtn" onclick="submitRoutineAdmin()" style="padding:9px 16px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">루틴 등록하기</button>
         <button id="rtCancelEditBtn" onclick="cancelEditRoutineAdmin()" style="display:none;padding:9px 16px;background:#fff;color:#666;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">수정 취소</button>
       </div>
+    </div>
     </div>
   </div>
 
@@ -1259,10 +1264,12 @@ function resetRoutineForm() {
   document.getElementById('rtCancelEditBtn').style.display = 'none';
   populateRtLeaderSelect();
   renderRtEmojiGrid();
+  setRtForm(false);
 }
 
 function renderRoutineCreateView() {
-  if (!editRoutineAdminId) resetRoutineForm();
+  const _open = document.getElementById('rtFormWrap').style.display !== 'none';
+  if (!editRoutineAdminId && !_open) resetRoutineForm();
   else populateRtLeaderSelect(document.getElementById('rtLeader').value);
 }
 
@@ -1367,9 +1374,29 @@ function editRoutineAdmin(id) {
   document.getElementById('rtSubmitBtn').textContent = '수정 완료';
   document.getElementById('rtCancelEditBtn').style.display = '';
   switchTab('routine');
+  setRtForm(true);
   document.getElementById('rtFormTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function cancelEditRoutineAdmin() { resetRoutineForm(); }
+// 루틴 탭은 목록이 먼저 보이고, 「＋ 루틴 등록」을 눌러야 등록 폼이 펼쳐짐(2026-12-03 요청). 수정할 때도 자동으로 펼침
+function setRtForm(open) {
+  document.getElementById('rtFormWrap').style.display = open ? 'block' : 'none';
+  const b = document.getElementById('rtToggleBtn');
+  b.textContent = open ? '✕ 닫기' : '＋ 루틴 등록';
+  b.style.background = open ? '#fff' : '#2E33BC';
+  b.style.color = open ? '#666' : '#fff';
+  b.style.border = open ? '1px solid #ddd' : 'none';
+}
+function toggleRtForm() {
+  const open = document.getElementById('rtFormWrap').style.display !== 'none';
+  if (open) {
+    if (editRoutineAdminId) resetRoutineForm(); // 수정 중에 닫으면 수정 취소
+    else setRtForm(false);
+  } else {
+    setRtForm(true);
+    document.getElementById('rtFormTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
 
 async function submitRoutineAdmin() {
   const title = document.getElementById('rtName').value.trim();
