@@ -1039,7 +1039,8 @@ function _filteredRoutines() {
 }
 
 function sortRows(rows) {
-  if (!sortKey) return rows;
+  // 열 제목을 누르기 전(새로고침 직후 포함) 기본 정렬: 가입일 최신순 — 청소년·끗짱·참관 목록(2026-12-03 요청)
+  if (!sortKey) return [...rows].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   return [...rows].sort((a, b) => {
     const av = a[sortKey], bv = b[sortKey];
     // 나다움처럼 숫자인 컬럼은 문자열 비교(localeCompare)하면 "9" > "80"처럼 틀리게
