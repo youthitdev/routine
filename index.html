@@ -768,6 +768,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <div class="menu-card">
             <div class="menu-item" onclick="openBadgeSheet()"><div class="menu-left"><div class="menu-icon" style="background:#FFF8E1;"><i class="ti ti-award" style="font-size:15px;color:#B8860B;"></i></div>배지</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item" onclick="openNotifSetting()"><div class="menu-left"><div class="menu-icon" style="background:#E6F1FB;"><i class="ti ti-bell" style="font-size:15px;color:#185FA5;"></i></div>알림 설정</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
+            <div class="menu-item" onclick="hardRefreshApp()"><div class="menu-left"><div class="menu-icon" style="background:#f0f1fb;font-size:14px;line-height:1;">🔄</div>새로고침 (최신 버전 받기)</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item install-menu-item" onclick="openInstallGuide()"><div class="menu-left"><div class="menu-icon" style="background:#f0f1fb;"><i class="ti ti-device-mobile" style="font-size:15px;color:#2E33BC;"></i></div>홈 화면에 앱 설치하기</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item" onclick="openSheet('accountSheetBg')"><div class="menu-left"><div class="menu-icon" style="background:#EAF3DE;"><i class="ti ti-lock" style="font-size:15px;color:#3B6D11;"></i></div>계정 설정</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item" onclick="window.open('http://pf.kakao.com/_kTGuxj','_blank')"><div class="menu-left"><div class="menu-icon" style="background:#FBEAF0;"><i class="ti ti-help" style="font-size:15px;color:#993556;"></i></div>문의하기</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
@@ -903,6 +904,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 
           <div class="menu-card">
             <div class="menu-item" onclick="openNotifSetting()"><div class="menu-left"><div class="menu-icon" style="background:#E6F1FB;"><i class="ti ti-bell" style="font-size:15px;color:#185FA5;"></i></div>알림 설정</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
+            <div class="menu-item" onclick="hardRefreshApp()"><div class="menu-left"><div class="menu-icon" style="background:#f0f1fb;font-size:14px;line-height:1;">🔄</div>새로고침 (최신 버전 받기)</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item install-menu-item" onclick="openInstallGuide()"><div class="menu-left"><div class="menu-icon" style="background:#f0f1fb;"><i class="ti ti-device-mobile" style="font-size:15px;color:#2E33BC;"></i></div>홈 화면에 앱 설치하기</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item" onclick="openSheet('accountSheetBg')"><div class="menu-left"><div class="menu-icon" style="background:#EAF3DE;"><i class="ti ti-lock" style="font-size:15px;color:#3B6D11;"></i></div>계정 설정</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item" onclick="openOverlay('inquiryOverlay')"><div class="menu-left"><div class="menu-icon" style="background:#FBEAF0;"><i class="ti ti-help" style="font-size:15px;color:#993556;"></i></div>문의하기</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
@@ -7616,6 +7618,63 @@ async function refetchOnResume() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refetchOnResume(); });
 window.addEventListener('focus', refetchOnResume);
+
+// 새로고침 — 홈 화면 앱엔 브라우저의 새로고침이 없어서 직접 제공(2026-12-04).
+// hardRefreshApp: 서비스워커 업데이트 확인 + index.html을 HTTP 캐시 무시하고 다시 받은 뒤 다시 불러옴
+// (GitHub Pages 캐시 때문에 그냥 reload만 하면 옛 버전이 한동안 남을 수 있음)
+let _hardRefreshing = false;
+async function hardRefreshApp() {
+  if (_hardRefreshing) return;
+  _hardRefreshing = true;
+  _showPtr('loading');
+  try {
+    const tasks = [fetch(location.pathname, { cache: 'reload' }).catch(() => {})];
+    if ('serviceWorker' in navigator) tasks.push(navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}));
+    await Promise.race([Promise.all(tasks), new Promise(res => setTimeout(res, 5000))]);
+  } catch (e) {}
+  location.reload();
+}
+// 아래로 당겨서 새로고침 — 홈 화면 앱(standalone)에서만. 맨 위에서 아래로 70px 이상 당겼다 놓으면 실행
+function _showPtr(mode, dist) {
+  let el = document.getElementById('ptrBar');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'ptrBar';
+    el.style.cssText = 'position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:900;background:#2E33BC;color:#fff;font-size:12px;font-weight:600;padding:8px 16px;border-radius:0 0 16px 16px;box-shadow:0 2px 10px rgba(0,0,0,0.2);pointer-events:none;transition:transform 0.2s;white-space:nowrap;';
+    document.body.appendChild(el);
+  }
+  if (mode === 'hide') { el.style.transform = 'translate(-50%,-60px)'; return; }
+  el.textContent = mode === 'loading' ? '🔄 새로고침 중...' : (mode === 'ready' ? '↑ 놓으면 새로고침' : '↓ 당겨서 새로고침');
+  el.style.transition = mode === 'loading' ? 'transform 0.2s' : 'none';
+  el.style.transform = 'translate(-50%,' + (mode === 'loading' ? 0 : Math.min(dist || 0, 80) - 60) + 'px)';
+}
+(function initPullToRefresh() {
+  if (!_isStandalone()) return;
+  const main = document.getElementById('mainContent');
+  if (!main) return;
+  let startY = 0, startX = 0, active = false, dist = 0;
+  main.addEventListener('touchstart', (e) => {
+    active = false; dist = 0;
+    if (_hardRefreshing || main.scrollTop > 0 || e.touches.length !== 1) return;
+    // 가로로 넘기는 영역(배너 등)이나 입력창에서 시작한 건 제외
+    if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+    startY = e.touches[0].clientY; startX = e.touches[0].clientX; active = true;
+  }, { passive: true });
+  main.addEventListener('touchmove', (e) => {
+    if (!active) return;
+    const dy = e.touches[0].clientY - startY, dx = Math.abs(e.touches[0].clientX - startX);
+    if (dy <= 0 || dx > dy || main.scrollTop > 0) { if (dy <= 0) { active = false; _showPtr('hide'); } return; }
+    dist = dy * 0.5;
+    _showPtr(dist >= 40 ? 'ready' : 'pull', dist);
+  }, { passive: true });
+  const end = () => {
+    if (!active) return;
+    active = false;
+    if (dist >= 40) hardRefreshApp(); else _showPtr('hide');
+  };
+  main.addEventListener('touchend', end, { passive: true });
+  main.addEventListener('touchcancel', () => { active = false; _showPtr('hide'); }, { passive: true });
+})();
 </script>
 <script>
 if('serviceWorker' in navigator) {
