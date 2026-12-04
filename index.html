@@ -508,7 +508,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         서비스는 만 14세 이상만 가입 및 이용할 수 있습니다. 가입 시 입력한 생년월일을 기준으로 만 14세 미만으로 확인되는 경우 가입이 제한됩니다.</p>
         <p><b>3. 수집하는 개인정보의 항목</b><br>
         · 필수 항목: 닉네임, 실명, 생년월일, 이메일 주소, 비밀번호, 휴대폰번호, 거주지역(시/도, 시/군/구), 회원 유형(청소년/끗짱), 청소년의 재학 상태<br>
-        · 학교밖청소년으로 가입한 경우: 재학상태 증빙서류(정원외관리증명서·검정고시합격증 등) 파일<br>
+        · 청소년 확인 서류(루틴 신청 시 제출): 재학생은 학생증·재학증명서·청소년증, 학교밖청소년은 재학상태 증빙서류(정원외관리증명서·검정고시합격증 등) 파일<br>
         · 서비스 이용 과정에서 생성되는 항목: 루틴 참여 신청 시 각오·소감, 루틴 인증 사진 및 소감, 커뮤니티 게시물·댓글, 푸시 알림 발송을 위한 브라우저 구독 정보(알림 endpoint 및 암호화 키)<br>
         · 선택 항목: 마케팅 및 광고성 정보 수신에 동의한 회원의 이메일 주소 및 푸시 알림 구독 정보<br>
         · 서비스 이용 과정에서 자동 생성되는 항목: 서비스 이용 기록, 접속 로그</p>
@@ -1353,6 +1353,15 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     </div>
   </div>
 
+  <!-- 바텀시트: 루틴 신청 전 청소년 인증서류 안내 -->
+  <div class="sheet-bg" id="verifyGuideBg" onclick="closeSheet('verifyGuideBg')">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:12px;">📄 청소년 인증서류</div>
+      <div id="verifyGuideBody"></div>
+    </div>
+  </div>
+
   <div class="sheet-bg" id="notifSettingBg" onclick="closeSheet('notifSettingBg')">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="sheet-handle"></div>
@@ -1797,6 +1806,7 @@ async function loadProfileAndEnter() {
   state.youth.nadaeum = profile.nadaeum || 0;
   state.youth.certDates = profile.cert_dates || [];
   state.youth.verifyStatus = profile.verify_status || 'none';
+  state.youth.verifyRequired = !!profile.verify_required; // 2026-12-04 이후 가입한 청소년은 루틴 신청 전에 청소년 인증서류 필수(기존 가입자는 면제)
   state.youth.verifyDocUrl = profile.verify_doc_url || null;
   state.youth.verifyRejectReason = profile.verify_reject_reason || '';
   state.youth.realName = profile.real_name || '';
@@ -2818,9 +2828,10 @@ function switchTab(tab) {
 // MY탭에 올 때마다 인증 상태를 서버에서 다시 확인 — 로그인 이후 관리자가 승인/반려했으면 재로그인 없이도 최신화
 async function refreshVerifyStatus() {
   if(!currentUser) return;
-  const { data } = await sb.from('profiles').select('verify_status,verify_reject_reason').eq('id',currentUser.id).single();
+  const { data } = await sb.from('profiles').select('verify_status,verify_reject_reason,verify_required').eq('id',currentUser.id).single();
   if(data) {
     state.youth.verifyStatus = data.verify_status || 'none';
+    state.youth.verifyRequired = !!data.verify_required;
     state.youth.verifyRejectReason = data.verify_reject_reason || '';
   }
 }
@@ -4290,7 +4301,7 @@ function openRoutineDetail(id) {
   // 시작일이 아직 안 돼서 status가 'recruit'인 채로 남아있어도, 이미 승인된
   // 참여자라면 신청하기 버튼이 아니라 승인 완료 안내가 보여야 함
   const isApprovedMine = currentUser && (r.participants||[]).some(p=>p.userId===currentUser.id);
-  const needsDoc = r.eligibility==='out_of_school' && state.youth.verifyStatus!=='approved';
+  const needsDoc = _verifyNeeded(r);
   const _today = _todayStr();
   const beforeRecruitStart = r.recruitStartDate && _today < r.recruitStartDate;
   const afterRecruitEnd = r.recruitEndDate && _today > r.recruitEndDate;
@@ -4309,7 +4320,10 @@ function openRoutineDetail(id) {
           <i class="ti ti-check" style="font-size:16px;"></i> 승인됐어요! 시작일부터 인증할 수 있어요
         </div>`
       : (needsDoc && currentUser)
-      ? `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;">🎓 학교밖청소년 전용 루틴이에요<br>MY 탭에서 확인 서류를 제출하고 승인받으면 신청할 수 있어요</div>`
+      ? (state.youth.verifyStatus==='pending'
+        ? `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;">⏳ 서류를 검토 중이에요<br>승인되면 알림으로 알려드려요. 그때 신청할 수 있어요</div>`
+        : `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;margin-bottom:10px;">${state.youth.verifyStatus==='rejected'?'⚠️ 제출한 서류가 반려됐어요. 다시 제출해주세요<br>':''}${r.eligibility==='out_of_school'?'🎓 학교밖청소년 전용 루틴이에요<br>':''}루틴을 신청하려면 <b>청소년 인증서류 제출</b>이 필요해요</div>
+        <button class="primary-btn" onclick="openVerifyGuide(${r.id})">📄 인증서류 제출하기</button>`)
       : isPending
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:14px;color:#888;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;">
           <i class="ti ti-clock" style="font-size:16px;color:#aaa;"></i> 승인 대기 중이에요
@@ -4369,6 +4383,8 @@ function selectApplyDuration(n){
 function openApplyOverlay(id){
   if(!currentUser){alert('로그인이 필요해요.');return;}
   if(_isObserver()){alert('참관 계정은 루틴에 참여 신청할 수 없어요.');return;}
+  const _rv=state.routines.find(x=>x.id===id);
+  if(_rv && _verifyNeeded(_rv)){ openVerifyGuide(id); return; }
   applyRoutineId=id;
   document.getElementById('applyNote').value='';
   const r=state.routines.find(x=>x.id===id);
@@ -4386,8 +4402,8 @@ async function submitApplyRoutine(){
   const note=document.getElementById('applyNote').value.trim();
   if(!note||note.length<10){alert('참여 각오를 10자 이상 적어주세요.');return;}
   const r=state.routines.find(x=>x.id===id);
-  if(r && r.eligibility==='out_of_school' && state.youth.verifyStatus!=='approved'){
-    alert('학교밖청소년 확인서 승인 후 루틴에 참여할 수 있어요.\nMY 탭에서 서류를 제출해주세요.');
+  if(r && _verifyNeeded(r)){
+    alert('청소년 인증서류가 승인된 뒤에 루틴을 신청할 수 있어요.\n서류를 제출해주세요.');
     return;
   }
   if(r && r.isFree && !applyDuration){ alert('참여 기간을 선택해주세요.'); return; }
@@ -5494,12 +5510,17 @@ function renderVerifyCard() {
         <li>제적증명서</li>
         <li>기타 학교 밖 청소년 증빙 서류</li>
       </ul>`
-    : `<div style="font-size:11px;color:#888;margin-top:4px;">청소년증 또는 학생증을 제출해주세요</div>`;
+    : `<ul style="margin:8px 0 0;padding-left:18px;font-size:11px;color:#888;line-height:1.7;">
+        <li>학생증(이름·학교가 보이는 면)</li>
+        <li>재학증명서</li>
+        <li>청소년증</li>
+      </ul>`;
   el.innerHTML = `<div style="background:${isRejected?'#FBEAF0':'#f5f5f7'};border:0.5px solid ${isRejected?'#f4a8c0':'#e8e8e8'};border-radius:16px;padding:14px 16px;">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:${isRejected?'8px':'10px'};">
       <div style="font-size:20px;">${isRejected?'⚠️':'📄'}</div>
       <div style="flex:1;">
         <div style="font-size:13px;font-weight:600;color:#111;">${isRejected?'서류 반려됨 — 다시 제출해주세요':(isOutOfSchool?'학교 밖 청소년 확인 서류를 제출해주세요':'청소년 확인 서류를 제출해주세요')}</div>
+        ${!isRejected && state.youth.verifyRequired?`<div style="font-size:11px;color:#2E33BC;margin-top:2px;">루틴을 신청하려면 꼭 필요해요</div>`:''}
         ${isRejected && state.youth.verifyRejectReason?`<div style="font-size:11px;color:#993556;background:rgba(255,255,255,0.6);border-radius:8px;padding:6px 8px;margin-top:4px;white-space:pre-wrap;">반려 사유: ${state.youth.verifyRejectReason}</div>`:''}
         ${docListHtml}
       </div>
@@ -5524,6 +5545,37 @@ async function handleVerifyDoc(e) {
   state.youth.verifyDocUrl = path;
   save();
   renderVerifyCard();
+  // 루틴 화면에서 안내 시트로 올린 경우 — 시트를 닫고 그 루틴 화면을 "검토 중"으로 갱신
+  if(document.getElementById('verifyGuideBg').classList.contains('open')) closeSheet('verifyGuideBg');
+  if(_verifyGuideRoutineId){ const _rid=_verifyGuideRoutineId; _verifyGuideRoutineId=null; try{ openRoutineDetail(_rid); }catch(e){} }
+  alert('서류를 제출했어요!\n확인 후 승인되면 알림으로 알려드려요. 승인되면 루틴을 신청할 수 있어요.');
+}
+// 루틴 신청 전 청소년 인증서류 안내(2026-12-04) — 필요한 서류를 안내하고 바로 올리게 함
+let _verifyGuideRoutineId = null;
+function _verifyNeeded(r) {
+  if(!currentUser || !r) return false;
+  if(state.youth.verifyStatus==='approved') return false;
+  return r.eligibility==='out_of_school' || !!state.youth.verifyRequired;
+}
+function openVerifyGuide(routineId) {
+  _verifyGuideRoutineId = routineId || null;
+  const oos = state.youth.schoolStatus === 'out_of_school' || state.youth.schoolStatus === 'alternative';
+  const docs = oos
+    ? ['정원외관리증명서','검정고시 합격증서 사본 또는 합격증명서','대안학교 재학증명서','제적증명서','기타 학교 밖 청소년 증빙 서류']
+    : ['학생증(이름·학교가 보이는 면)','재학증명서','청소년증'];
+  const st = state.youth.verifyStatus || 'none';
+  const rejected = st==='rejected';
+  document.getElementById('verifyGuideBody').innerHTML = st==='pending'
+    ? `<div style="background:#FFF8E1;border-radius:12px;padding:14px;font-size:13px;color:#856404;line-height:1.6;text-align:center;">⏳ 서류를 검토 중이에요<br>승인되면 알림으로 알려드려요</div>`
+    : `<div style="font-size:13px;color:#333;line-height:1.7;margin-bottom:10px;">루틴을 신청하려면 <b>${oos?'학교 밖 청소년':'청소년'} 인증서류</b>를 먼저 제출해야 해요. 확인 후 승인되면 바로 신청할 수 있어요.</div>
+      ${rejected&&state.youth.verifyRejectReason?`<div style="font-size:12px;color:#993556;background:#FBEAF0;border-radius:10px;padding:8px 10px;margin-bottom:10px;white-space:pre-wrap;">반려 사유: ${state.youth.verifyRejectReason}</div>`:''}
+      <div style="background:#f5f5f7;border-radius:12px;padding:12px 14px;margin-bottom:10px;">
+        <div style="font-size:12px;font-weight:700;color:#444;margin-bottom:4px;">제출할 수 있는 서류</div>
+        <ul style="margin:0;padding-left:18px;font-size:12px;color:#666;line-height:1.8;">${docs.map(d=>`<li>${d}</li>`).join('')}</ul>
+      </div>
+      <div style="font-size:11px;color:#999;line-height:1.6;margin-bottom:14px;">사진이나 PDF로 올려주세요. 글자가 또렷하게 보여야 해요. 서류는 확인 용도로만 쓰고 다른 사람에게 보이지 않아요.</div>
+      <button class="primary-btn" onclick="document.getElementById('verifyDocInput').click()">📄 서류 올리기</button>`;
+  openSheet('verifyGuideBg');
 }
 
 // 프로필 사진 업로드 — 청소년/끗짱 공용(#myAvatar·#kAvatar가 같은 input을 공유,

@@ -7,7 +7,7 @@
 //   - 알림톡을 못 받는 번호(카카오톡 미사용 등)는 솔라피가 같은 내용을 문자(SMS/LMS)로 대신 보냄
 // 권한: 관리자 계정 JWT 또는 service_role 키만 발송 가능(send-push와 동일)
 // 필요한 비밀값(supabase secrets set): SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_PF_ID(카카오 채널 연동 ID),
-//   SOLAPI_SENDER(등록된 발신번호, 숫자만), SOLAPI_TPL_PARTICIPATION, SOLAPI_TPL_VERIFY, SOLAPI_TPL_MEETING(승인된 템플릿 ID)
+//   SOLAPI_SENDER(등록된 발신번호, 숫자만), SOLAPI_TPL_PARTICIPATION, SOLAPI_TPL_VERIFY, SOLAPI_TPL_VERIFY_STUDENT(재학생 서류 승인), SOLAPI_TPL_MEETING(승인된 템플릿 ID)
 // 비밀값이 없으면 아무것도 보내지 않고 로그만 남김(설정 전에 DB 트리거가 먼저 켜져 있어도 안전)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -101,8 +101,15 @@ Deno.serve(async (req) => {
   const env = (k: string) => Deno.env.get(k) ?? "";
   const apiKey = env("SOLAPI_API_KEY"), apiSecret = env("SOLAPI_API_SECRET"), pfId = env("SOLAPI_PF_ID");
   const sender = env("SOLAPI_SENDER").replace(/\D/g, "");
+  // 서류 승인은 재학 상태에 따라 템플릿이 다름 — 재학생(enrolled)은 「청소년 인증 승인」, 그 외(학교밖·대안학교)는 「학교밖 승인」
+  let isStudent = false;
+  if (kind === "verify_approved") {
+    const { data: sp } = await supabase.from("profiles").select("school_status").eq("id", user_id).single();
+    isStudent = sp?.school_status === "enrolled";
+  }
   const templateId = kind === "participation_approved" ? env("SOLAPI_TPL_PARTICIPATION")
-    : kind === "meeting_day" ? env("SOLAPI_TPL_MEETING") : env("SOLAPI_TPL_VERIFY");
+    : kind === "meeting_day" ? env("SOLAPI_TPL_MEETING")
+    : isStudent ? env("SOLAPI_TPL_VERIFY_STUDENT") : env("SOLAPI_TPL_VERIFY");
   const key = kind === "participation_approved" ? `routine:${body.routine_id ?? ""}`
     : kind === "meeting_day" ? `meeting:${body.routine_id}:${body.meeting}` : "verify";
   if (!apiKey || !apiSecret || !pfId || !sender || !templateId) {
@@ -147,7 +154,9 @@ Deno.serve(async (req) => {
     text = `[한끗루틴] ${name}님, 오늘 「${r.title}」 ${label}이 있어요.\n일시: ${fmtDateTime(at)}\n한끗루틴에서 「줌 열기」를 눌러 입장하세요.\n${APP_URL}?routine=${body.routine_id}`;
   } else {
     variables = { "#{이름}": name };
-    text = `[한끗루틴] ${name}님, 학교밖청소년 서류 확인이 완료되었습니다. 학교밖청소년 전용 루틴에도 참여할 수 있어요.\n${APP_URL}`;
+    text = isStudent
+      ? `[한끗루틴] ${name}님, 청소년 인증서류 확인이 완료되었습니다. 이제 루틴을 신청할 수 있어요.\n${APP_URL}`
+      : `[한끗루틴] ${name}님, 학교밖청소년 서류 확인이 완료되었습니다. 학교밖청소년 전용 루틴에도 참여할 수 있어요.\n${APP_URL}`;
   }
 
   const message = {

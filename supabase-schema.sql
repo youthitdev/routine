@@ -4361,3 +4361,87 @@ REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM anon;
 SELECT cron.unschedule('hankkut-meeting-day')
  WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-meeting-day');
 SELECT cron.schedule('hankkut-meeting-day', '0 0 * * *', 'SELECT send_meeting_day_notices()');
+
+-- =====================================================
+-- [마이그레이션 2026-12-04a] 청소년 인증서류 필수 — 이 날짜 이후 가입한 청소년부터, 루틴 신청 전에 서류 승인 필요
+-- · profiles.verify_required: 기존 가입자는 false(면제), 이후 새 가입자는 기본값 true. 본인은 못 바꿈(관리자만)
+-- · 루틴 신청(INSERT) 가드: verify_required 인 청소년이 서류 승인(approved) 전이면 신청 거부 — 앱 화면과 별개로 서버에서도 막음
+-- · 서류 승인 푸시·관리자 알림 문구를 재학생도 포함하도록 일반화 (알림톡은 send-alimtalk가 재학 상태로 템플릿을 고름)
+-- =====================================================
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS verify_required boolean NOT NULL DEFAULT false;
+ALTER TABLE profiles ALTER COLUMN verify_required SET DEFAULT true;
+
+CREATE OR REPLACE FUNCTION guard_verify_required() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.verify_required IS DISTINCT FROM OLD.verify_required AND NOT is_admin() THEN
+    NEW.verify_required := OLD.verify_required;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_guard_verify_required ON profiles;
+CREATE TRIGGER trg_guard_verify_required BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION guard_verify_required();
+
+CREATE OR REPLACE FUNCTION guard_participant_apply() RETURNS TRIGGER AS $$
+DECLARE
+  u_role text; u_verify text; u_required boolean; r_elig text; r_start date; r_end date;
+  r_is_free boolean; r_status text;
+BEGIN
+  SELECT role, verify_status, verify_required INTO u_role, u_verify, u_required FROM profiles WHERE id = NEW.user_id;
+  IF u_role IN ('kkutjjang', 'observer') THEN
+    RAISE EXCEPTION '끗짱·참관 계정은 루틴에 참여 신청할 수 없어요';
+  END IF;
+  IF u_role = 'youth' AND COALESCE(u_required, false) AND COALESCE(u_verify, 'none') <> 'approved' AND NOT is_admin() THEN
+    RAISE EXCEPTION '청소년 인증서류가 승인된 뒤에 신청할 수 있어요';
+  END IF;
+  SELECT eligibility, recruit_start_date, recruit_end_date, is_free, status
+    INTO r_elig, r_start, r_end, r_is_free, r_status FROM routines WHERE id = NEW.routine_id;
+  IF r_elig = 'out_of_school' AND COALESCE(u_verify,'none') <> 'approved' THEN
+    RAISE EXCEPTION '학교밖청소년 확인서 승인 후 신청할 수 있어요';
+  END IF;
+  IF r_is_free THEN
+    IF r_status IN ('done','cancelled') THEN
+      RAISE EXCEPTION '이 루틴은 더 이상 신청할 수 없어요';
+    END IF;
+    IF NEW.duration_days IS NULL OR NEW.duration_days NOT IN (5,15,30,66,100) THEN
+      RAISE EXCEPTION '참여 기간을 선택해주세요';
+    END IF;
+  ELSE
+    IF r_start IS NOT NULL AND CURRENT_DATE < r_start THEN
+      RAISE EXCEPTION '아직 모집 시작 전이에요';
+    END IF;
+    IF r_end IS NOT NULL AND CURRENT_DATE > r_end THEN
+      RAISE EXCEPTION '모집이 마감됐어요';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION on_verify_status_notify()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.verify_status IS DISTINCT FROM OLD.verify_status AND NEW.verify_status = 'approved' THEN
+    IF NEW.school_status = 'enrolled' THEN
+      PERFORM notify_push(NEW.id, '청소년 인증 완료! ✅', '서류 심사가 승인됐어요. 이제 루틴을 신청할 수 있어요.');
+    ELSE
+      PERFORM notify_push(NEW.id, '학교밖청소년 인증 완료! ✅', '서류 심사가 승인됐어요. 학교밖청소년 전용 루틴에도 참여할 수 있어요.');
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION on_verify_doc_notify_admins() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.verify_status = 'pending' AND OLD.verify_status IS DISTINCT FROM 'pending' THEN
+    PERFORM notify_admins(
+      '📄 청소년 확인 서류가 올라왔어요',
+      coalesce(NEW.name, '누군가') || '님(' || CASE NEW.school_status WHEN 'enrolled' THEN '재학생' WHEN 'alternative' THEN '대안학교' WHEN 'out_of_school' THEN '학교밖' ELSE '재학상태 미입력' END || ')이 서류를 제출했어요 (심사 대기)',
+      '/routine/', ARRAY[NEW.id], '/routine/admin.html?tab=youth'
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
