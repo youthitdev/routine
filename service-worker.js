@@ -44,12 +44,16 @@ self.addEventListener('push', e => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; }
   catch { data = { title: '한끗루틴', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(data.title || '한끗루틴', {
+  // 홈 화면 아이콘 숫자 배지(서버가 안 읽은 알림 수를 실어 보냄) — 앱이 닫혀 있어도 갱신됨
+  const setBadge = (typeof data.badge === 'number' && self.navigator && 'setAppBadge' in self.navigator)
+    ? (data.badge > 0 ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()).catch(() => {})
+    : Promise.resolve();
+  e.waitUntil(Promise.all([setBadge, self.registration.showNotification(data.title || '한끗루틴', {
     body: data.body || '',
     icon: BASE + 'icon-192.png',
     badge: BASE + 'icon-192.png',
     data: { url: _normUrl(data.url) },
-  }));
+  })]));
 });
 
 self.addEventListener('notificationclick', e => {

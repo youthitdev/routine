@@ -115,10 +115,20 @@ Deno.serve(async (req) => {
     );
   }
 
-  const payloadFor = (app?: string) => JSON.stringify({
+  // 홈 화면 아이콘 숫자 배지 — 사용자별 "안 읽은 알림 수"(방금 넣은 알림 포함)를 푸시에 실어 보냄.
+  // 서비스워커가 setAppBadge로 표시. 관리자 앱(app='admin')은 알림 내역함이 없어 배지를 붙이지 않음
+  const unreadByUser = new Map<string, number>();
+  await Promise.all(uniqueUserIds.map(async (uid) => {
+    const { count } = await supabase.from("notifications")
+      .select("id", { count: "exact", head: true }).eq("user_id", uid).eq("read", false);
+    unreadByUser.set(uid, count ?? 0);
+  }));
+
+  const payloadFor = (app?: string, uid?: string) => JSON.stringify({
     title: body.title,
     body: body.body ?? "",
     url: app === "admin" ? body.admin_url : (body.url ?? "/youthit-routine/"),
+    badge: app === "admin" || !uid ? undefined : unreadByUser.get(uid),
   });
 
   let sent = 0, removed = 0, failed = 0;
@@ -126,7 +136,7 @@ Deno.serve(async (req) => {
     try {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        payloadFor(s.app),
+        payloadFor(s.app, s.user_id),
       );
       sent++;
     } catch (e) {

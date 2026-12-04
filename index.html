@@ -1867,7 +1867,7 @@ function showKkutjjangPending(status, reason, role) {
   el.style.display = 'flex';
 }
 async function kkPendingLogout() {
-  await sb.auth.signOut();
+  await sb.auth.signOut(); _setAppBadge(0);
 }
 
 async function doLogin() {
@@ -2077,7 +2077,7 @@ async function submitCompleteProfile() {
 
 async function doLogout() {
   if (!confirm('로그아웃할까요?')) return;
-  await sb.auth.signOut();
+  await sb.auth.signOut(); _setAppBadge(0);
 }
 
 const DEFAULT = {
@@ -5589,6 +5589,7 @@ async function openNotifHistory() {
       <div style="font-size:10.5px;color:#bbb;margin-top:4px;">${timeAgo(new Date(n.created_at).getTime())}</div>
     </div>`).join('') : '<div style="text-align:center;padding:32px 16px;"><div style="font-size:28px;margin-bottom:8px;">🔔</div><div style="font-size:13px;color:#aaa;">아직 알림이 없어요</div></div>';
   document.getElementById('notifUnreadDot').style.display='none';
+  _setAppBadge(0);
   if(rows.some(n=>!n.read)) sb.from('notifications').update({read:true}).eq('user_id',currentUser.id).eq('read',false).then(()=>{});
 }
 // 알림 내역함에서도 푸시와 동일한 목적지로 이동(빈도 높은 4종 — 루틴/인증/게시글) —
@@ -5610,6 +5611,14 @@ async function refreshNotifUnreadDot() {
   if(!currentUser) return;
   const { count } = await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',currentUser.id).eq('read',false);
   document.getElementById('notifUnreadDot').style.display = count>0 ? '' : 'none';
+  _setAppBadge(count||0);
+}
+// 홈 화면 아이콘 숫자 배지 = 안 읽은 알림 수 (지원 안 하는 브라우저는 조용히 건너뜀)
+function _setAppBadge(n) {
+  try {
+    if(!('setAppBadge' in navigator)) return;
+    (n>0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(()=>{});
+  } catch(e) {}
 }
 async function loadReminderHour() {
   const wrap = document.getElementById('reminderWrap');
@@ -5817,7 +5826,7 @@ async function deleteAccount() {
   }
   alert('탈퇴가 완료됐어요. 그동안 함께해줘서 고마워요!');
   localStorage.clear();
-  try { await sb.auth.signOut(); } catch (e) {}
+  try { await sb.auth.signOut(); } catch (e) {} _setAppBadge(0);
   location.reload();
 }
 
