@@ -6434,7 +6434,7 @@ function openKCertDetail(rid,name) {
 const EMOJIS=['🌱','🌿','🌳','🌞','🏃','📚','💧','🍳','🎵','✍️','🧘','🚶'];
 let selectedEmoji='🌱', createHasPhoto=false, createEligibility='all', createRoutineType='fixed';
 let createLogoUrl=null, createLogoColor=null, editExistingLogoUrl=null, editExistingLogoColor=null;
-let editRoutineId=null, editExistingCoverUrl=null, editExistingExampleUrl=null, createExHasPhoto=false, createExPhotoFile=null;
+let editRoutineId=null, editExistingCoverUrl=null, editExistingExampleUrl=null, editExampleCleared=false, createExHasPhoto=false, createExPhotoFile=null;
 function selectEligibility(v){
   createEligibility=v;
   document.getElementById('rEligAll').classList.toggle('active', v==='all');
@@ -6504,7 +6504,7 @@ function resetCreateForm() {
   document.getElementById('rCameraOnly').checked=false;
   ['nameCount','descCount','certGuideCount'].forEach(i=>document.getElementById(i).textContent='0');
   document.getElementById('durationBadge').style.display='none';
-  createHasPhoto=false; createPhotoFile=null; selectedEmoji='🌱'; editRoutineId=null; editExistingCoverUrl=null; editExistingExampleUrl=null; createExHasPhoto=false; createExPhotoFile=null;
+  createHasPhoto=false; createPhotoFile=null; selectedEmoji='🌱'; editRoutineId=null; editExistingCoverUrl=null; editExistingExampleUrl=null; editExampleCleared=false; createExHasPhoto=false; createExPhotoFile=null;
   createLogoUrl=null; createLogoColor=null; editExistingLogoUrl=null; editExistingLogoColor=null;
   selectEligibility('all');
   selectRoutineType('fixed');
@@ -6534,7 +6534,7 @@ async function openEditRoutine(routineId) {
   resetCreateForm();
   editRoutineId = routineId;
   editExistingCoverUrl = r.coverImageUrl || null;
-  editExistingExampleUrl = r.exampleImageUrl || null;
+  editExistingExampleUrl = r.exampleImageUrl || null; editExampleCleared = false;
   document.getElementById('createOverlayTitle').textContent='루틴 수정';
   document.getElementById('createSubmitBtn').textContent='수정 완료';
   document.getElementById('createPhotoRequiredMark').style.display='none';
@@ -6575,13 +6575,13 @@ async function openEditRoutine(routineId) {
   if(editExistingCoverUrl) {
     const pu=document.getElementById('createPhotoUpload');
     pu.className='photo-upload has-photo';
-    pu.innerHTML=`<img class="photo-prev-img" src="${editExistingCoverUrl}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
+    pu.innerHTML=`<img class="photo-prev-img" src="${editExistingCoverUrl}">${_photoXHtml('clearCreatePhoto')}<div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
     pu.onclick=()=>document.getElementById('createPhotoInput').click();
   }
   if(editExistingExampleUrl) {
     const pu2=document.getElementById('createExPhotoUpload');
     pu2.className='photo-upload has-photo';
-    pu2.innerHTML=`<img class="photo-prev-img" src="${editExistingExampleUrl}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
+    pu2.innerHTML=`<img class="photo-prev-img" src="${editExistingExampleUrl}">${_photoXHtml('clearCreateExPhoto')}<div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
     pu2.onclick=()=>document.getElementById('createExPhotoInput').click();
   }
   await populateLeaderSelect(r.ledBy);
@@ -6611,6 +6611,25 @@ function updateCreatePreview(){
   document.getElementById('pvPeriod').textContent=(s&&e&&e>=s)?`${s.replace(/-/g,'.').slice(2)} – ${e.replace(/-/g,'.').slice(2)}`:'기간 미설정';
 }
 let createPhotoFile=null;
+// 업로드한 사진 칸 오른쪽 위 ✕ — 화면에서만 지우고 저장할 때 반영(스토리지 파일은 그대로)
+function _photoXHtml(fn){ return `<button type="button" onclick="event.stopPropagation();${fn}()" aria-label="이미지 삭제" title="이미지 삭제" style="position:absolute;top:8px;right:8px;width:26px;height:26px;padding:0;border:none;border-radius:50%;background:rgba(0,0,0,0.62);color:#fff;font-size:13px;line-height:26px;cursor:pointer;">✕</button>`; }
+function _resetPhotoBox(boxId, inputId, label, hintId, hintText){
+  const el=document.getElementById(boxId);
+  el.className='photo-upload';
+  el.innerHTML=`<i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">${label}</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="${hintId}"><i class="ti ti-lock" style="font-size:11px;"></i>${hintText}</div>`;
+  el.onclick=()=>document.getElementById(inputId).click();
+  document.getElementById(inputId).value='';
+}
+function clearCreatePhoto(){
+  createHasPhoto=false; createPhotoFile=null; editExistingCoverUrl=null;
+  _resetPhotoBox('createPhotoUpload','createPhotoInput','썸네일 추가','createPhotoLockHint','사진 없이 등록 불가');
+}
+function clearCreateExPhoto(){
+  createExHasPhoto=false; createExPhotoFile=null;
+  if(editExistingExampleUrl) editExampleCleared=true;
+  editExistingExampleUrl=null;
+  _resetPhotoBox('createExPhotoUpload','createExPhotoInput','예시 사진 추가','createExPhotoLockHint',editRoutineId?'없어도 저장할 수 있어요':'사진 없이 등록 불가');
+}
 async function handleCreatePhoto(e){
   const f=e.target.files[0]; if(!f) return;
   if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
@@ -6621,7 +6640,7 @@ async function handleCreatePhoto(e){
   createPhotoFile=resized;
   const el=document.getElementById('createPhotoUpload');
   el.className='photo-upload has-photo';
-  el.innerHTML=`<img class="photo-prev-img" src="${resized}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
+  el.innerHTML=`<img class="photo-prev-img" src="${resized}">${_photoXHtml('clearCreatePhoto')}<div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
   el.onclick=()=>document.getElementById('createPhotoInput').click();
 }
 async function handleCreateExPhoto(e){
@@ -6630,11 +6649,11 @@ async function handleCreateExPhoto(e){
   let resized;
   try { resized = await _resizeImageFile(f, 1280, 0.82); }
   catch(err) { alert('사진을 불러오지 못했어요.'); e.target.value=''; return; }
-  createExHasPhoto=true;
+  createExHasPhoto=true; editExampleCleared=false;
   createExPhotoFile=resized;
   const el=document.getElementById('createExPhotoUpload');
   el.className='photo-upload has-photo';
-  el.innerHTML=`<img class="photo-prev-img" src="${resized}"><div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
+  el.innerHTML=`<img class="photo-prev-img" src="${resized}">${_photoXHtml('clearCreateExPhoto')}<div style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 10px;font-size:11px;color:white;">변경</div>`;
   el.onclick=()=>document.getElementById('createExPhotoInput').click();
 }
 // ── 파트너 로고 ───────────────────────────────────────────
@@ -6794,6 +6813,7 @@ async function submitEditRoutine(){
   const f=_readCreateFormCommon();
   const err1=_validateCreateForm(f);
   if(err1){alert(err1);return;}
+  if(!(createHasPhoto&&createPhotoFile) && !editExistingCoverUrl){alert('루틴 썸네일을 추가해주세요.');return;}
   const btn=document.getElementById('createSubmitBtn');
   if(btn){btn.disabled=true;btn.textContent='저장 중...';}
   let coverUrl = editExistingCoverUrl, exampleUrl = editExistingExampleUrl;
@@ -6819,6 +6839,7 @@ async function submitEditRoutine(){
   };
   // 예시 사진 칸이 없던(마이그레이션 2026-12-02 전) 루틴은 새로 올릴 때만 컬럼을 건드림
   if(exampleUrl) payload.example_image_url = exampleUrl;
+  else if(editExampleCleared) payload.example_image_url = null;  // 수정 중 ✕로 지운 경우만 비움
   // 후원 기관 칸이 없던(마이그레이션 2026-12-07g 전) 루틴은 값이 있을 때만 컬럼을 건드림
   { const _prevSp=(state.routines.find(x=>x.id===editRoutineId)||{}).sponsorOrg;
     if(f.sponsor||_prevSp) payload.sponsor_org = f.sponsor||null; }
