@@ -241,9 +241,9 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <input type="text" id="rtName" placeholder="루틴 이름 (예: 아침 루틴 21일)" maxlength="20" style="flex:2;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-        <input type="text" id="rtPartner" placeholder="파트너 기관명 (선택)" maxlength="30" oninput="rtRenderLogo()" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+        <input type="text" id="rtSponsor" placeholder="후원 기관명 (선택)" maxlength="30" oninput="rtRenderLogo()" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
       </div>
-      <div style="font-size:11px;color:#999;margin:-2px 0 8px;" id="rtLogoNone">파트너 기관명을 비워두면 카드에 유스보이스 로고가 나와요.</div>
+      <div style="font-size:11px;color:#999;margin:-2px 0 8px;" id="rtLogoNone">후원 기관명을 비워두면 카드에 유스보이스 로고가 나와요.</div>
       <div id="rtLogoRow" style="display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding:10px 12px;background:#fafafa;border:1px solid #eee;border-radius:10px;">
         <div id="rtLogoPreview" style="width:52px;height:52px;flex:none;"></div>
         <div>
@@ -255,6 +255,10 @@
           <div id="rtLogoHint" style="font-size:11px;color:#999;margin-top:4px;"></div>
         </div>
         <input type="file" id="rtLogoInput" accept="image/*" style="display:none" onchange="handleRoutineLogoUpload(event)">
+      </div>
+      <div style="margin-bottom:8px;">
+        <input type="text" id="rtPartner" placeholder="파트너 기관명 (선택, 글자만)" maxlength="30" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+        <div style="font-size:11px;color:#999;margin-top:3px;">파트너 기관은 로고 없이 카드의 끗짱 아래에 💗 기관명으로 나와요.</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <select id="rtLeader" style="flex:1;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;"><option value="">담당 끗짱 선택 *</option></select>
@@ -982,7 +986,7 @@ async function loadData() {
     ledBy: r.led_by || null, emoji: r.emoji || '🌱', description: r.description || '',
     certGuide: r.cert_guide || '',
     applicationQuestions: Array.isArray(r.application_questions) ? r.application_questions.filter(q => q && q.q) : [],
-    partnerOrg: r.partner_org || null, partnerLogoUrl: r.partner_logo_url || null, partnerLogoColor: r.partner_logo_color || null, eligibility: r.eligibility || 'all',
+    partnerOrg: r.partner_org || null, sponsorOrg: r.sponsor_org || null, sponsorLogoUrl: r.sponsor_logo_url || null, sponsorLogoColor: r.sponsor_logo_color || null, eligibility: r.eligibility || 'all',
     recruitStartDate: r.recruit_start_date || '', recruitEndDate: r.recruit_end_date || '',
     kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || '', kickoffLink: r.kickoff_link || '', closingLink: r.closing_link || '',
     isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false,
@@ -1352,7 +1356,7 @@ function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
   rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null; rtLogoUrl = null; rtLogoColor = null;
-  ['rtName','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtKickoffLink','rtClosingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
+  ['rtName','rtSponsor','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtKickoffLink','rtClosingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('rtKickoffTime').value = '20:00'; document.getElementById('rtClosingTime').value = '20:00';
   ['rtKickoff','rtClosing'].forEach(id => { document.getElementById(id + 'None').checked = false; rtMeetNoneToggle(id); });
   document.getElementById('rtMaxPeople').value = 10;
@@ -1392,10 +1396,10 @@ async function _rtUploadImage(file, tag) {
   if (error) { alert('이미지 업로드 실패: ' + error.message); return null; }
   return sb.storage.from('routine-covers').getPublicUrl(path).data.publicUrl;
 }
-// 파트너 로고 → partner_logo_url (없으면 하트 — 색은 partner_logo_color)
+// 후원 기관 로고 → sponsor_logo_url (없으면 하트 — 색은 sponsor_logo_color). 파트너 기관은 글자만(partner_org)
 const _RT_HEART_PATH = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
 function rtRenderLogo() {
-  const name = document.getElementById('rtPartner').value.trim();
+  const name = document.getElementById('rtSponsor').value.trim();
   document.getElementById('rtLogoRow').style.display = name ? 'flex' : 'none';
   document.getElementById('rtLogoNone').style.display = name ? 'none' : '';
   if (!name) return;
@@ -1448,9 +1452,10 @@ function editRoutineAdmin(id) {
   rtEmoji = r.emoji || '🌱';
   rtCoverUrl = r.coverImageUrl || null;
   rtExampleUrl = r.exampleImageUrl || null;
-  rtLogoUrl = r.partnerLogoUrl || null; rtLogoColor = r.partnerLogoColor || null;
+  rtLogoUrl = r.sponsorLogoUrl || null; rtLogoColor = r.sponsorLogoColor || null;
   document.getElementById('rtName').value = r.title || '';
   document.getElementById('rtPartner').value = r.partnerOrg || '';
+  document.getElementById('rtSponsor').value = r.sponsorOrg || '';
   rtRenderLogo();
   document.getElementById('rtRecruitStart').value = r.recruitStartDate || '';
   document.getElementById('rtRecruitEnd').value = r.recruitEndDate || r.startDate || '';
@@ -1516,6 +1521,7 @@ async function submitRoutineAdmin() {
   const desc = document.getElementById('rtDesc').value.trim();
   const certGuide = document.getElementById('rtCertGuide').value.trim();
   const partner = document.getElementById('rtPartner').value.trim();
+  const sponsor = document.getElementById('rtSponsor').value.trim();
   const leader = document.getElementById('rtLeader').value;
   const eligibility = document.getElementById('rtEligibility').value;
   const isFree = document.getElementById('rtType').value === 'free';
@@ -1568,10 +1574,11 @@ async function submitRoutineAdmin() {
     cover_image_url: rtCoverUrl, pinned, camera_only: cameraOnly,
   };
   if (rtExampleUrl) payload.example_image_url = rtExampleUrl;
-  // 파트너 로고 칸이 없던(마이그레이션 2026-12-02c 전) 루틴은 값이 있을 때만 컬럼을 건드림
+  // 후원 기관 칸이 없던(마이그레이션 2026-12-07g 전) 루틴은 값이 있을 때만 컬럼을 건드림
   const _prevRow = editRoutineAdminId ? (routineRows.find(x => x.id === editRoutineAdminId) || {}) : {};
-  if (rtLogoUrl || _prevRow.partnerLogoUrl) payload.partner_logo_url = rtLogoUrl || null;
-  if (rtLogoColor || _prevRow.partnerLogoColor) payload.partner_logo_color = rtLogoColor || null;
+  if (sponsor || _prevRow.sponsorOrg) payload.sponsor_org = sponsor || null;
+  if (rtLogoUrl || _prevRow.sponsorLogoUrl) payload.sponsor_logo_url = sponsor ? (rtLogoUrl || null) : null;
+  if (rtLogoColor || _prevRow.sponsorLogoColor) payload.sponsor_logo_color = sponsor ? (rtLogoColor || null) : null;
   // 신청 질문 — 빈 칸은 버림. 질문이 없고 원래도 없던 루틴은 컬럼을 건드리지 않음(마이그레이션 2026-10-27b 전에도 저장되게)
   const questions = rtQuestions.map(q => ({ q: (q.text || '').trim(), required: !!q.required })).filter(q => q.q);
   const hadQuestions = editRoutineAdminId && ((routineRows.find(x => x.id === editRoutineAdminId) || {}).applicationQuestions || []).length > 0;
@@ -1854,7 +1861,7 @@ function buildResultReportHtml(r, members, certs, interactions, reviews) {
   const rate = rows.length ? Math.round(done / rows.length * 100) : 0;
   const totalCert = rows.reduce((a, m) => a + m.n, 0);
   const avgTalk = rows.length ? Math.round(interactions / rows.length) : 0;
-  const org = r.partnerOrg ? ` X ${_rrEsc(r.partnerOrg)}` : '';
+  const org = (r.partnerOrg ? ` X ${_rrEsc(r.partnerOrg)}` : '') + (r.sponsorOrg ? ` (후원 ${_rrEsc(r.sponsorOrg)})` : '');
   const sm = new Date(r.startDate + 'T00:00:00');
   const monthTxt = isNaN(sm) ? '' : `${sm.getMonth()+1}월 `;
   const ym = isNaN(sm) ? '' : `${sm.getFullYear()}. ${String(sm.getMonth()+1).padStart(2,'0')}.`;

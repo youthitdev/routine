@@ -4685,3 +4685,11 @@ CREATE TABLE IF NOT EXISTS admin_delete_log (
   forced       boolean NOT NULL DEFAULT false
 );
 ALTER TABLE admin_delete_log ENABLE ROW LEVEL SECURITY;
+
+-- ============================================================
+-- 마이그레이션 2026-12-07g: 후원 기관(이름+로고) 추가 — 카드 위쪽은 후원 기관, 비우면 유스보이스 로고
+--   파트너 기관(partner_org)은 로고 없이 글자만(끗짱 아래 💗). partner_logo_*는 더 이상 화면에 안 쓰지만 데이터는 그대로 둠
+-- ============================================================
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS sponsor_org text;
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS sponsor_logo_url text;
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS sponsor_logo_color text;
