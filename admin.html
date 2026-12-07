@@ -86,6 +86,7 @@
   @media (max-width:900px) { .kpi-row { grid-template-columns:repeat(2,1fr); } .stats-grid { grid-template-columns:1fr; } }
   td.rt-act button { height: 28px; line-height: 1; vertical-align: middle; }
   /* 표는 화면보다 넓으면 표 안에서만 가로로 밀어 보기 (페이지 전체가 옆으로 밀리지 않게) */
+  .dz-over { outline:2px dashed #2E33BC; outline-offset:2px; background:#f0f1fb !important; border-radius:10px; }
   .tbl-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
   .tbl-scroll > table { box-shadow:none; border-radius:0; overflow:visible; } /* overflow:hidden이면 열 고정(sticky)이 안 먹음 */
   html, body { overflow-x:hidden; }
@@ -231,7 +232,7 @@
     <div class="chart-card" style="margin-bottom:16px;">
       <h3 id="rtFormTitle">🌱 루틴 등록</h3>
       <div style="margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:4px;">루틴 썸네일 <span style="color:#c00;">*</span> <span style="font-weight:400;color:#888;font-size:11px;">— 루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지</span></div>
+        <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:4px;">루틴 썸네일 <span style="color:#c00;">*</span> <span style="font-weight:400;color:#888;font-size:11px;">— 루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지 · 파일을 끌어다 놓아도 돼요</span></div>
         <input type="file" id="rtThumbInput" accept="image/*" onchange="handleRoutineThumbUpload(event)">
         <div id="rtThumbPreviewWrap" style="display:none;margin-top:8px;"><img id="rtThumbPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"></div>
       </div>
@@ -335,7 +336,7 @@
         <button type="button" onclick="addRtQuestion()" style="padding:7px 12px;background:#fff;color:#2E33BC;border:1px dashed #2E33BC;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">+ 질문 추가</button>
       </div>
       <div style="margin-bottom:10px;">
-        <div style="font-size:11px;color:#888;margin-bottom:4px;">인증 예시 사진 <span style="color:#c00;">*</span> — 청소년에게 어떻게 인증하면 되는지 보여주는 예시 사진 (루틴 상세의 「이렇게 인증해 주세요」 아래에 나와요)</div>
+        <div style="font-size:11px;color:#888;margin-bottom:4px;">인증 예시 사진 <span style="color:#c00;">*</span> — 청소년에게 어떻게 인증하면 되는지 보여주는 예시 사진 (루틴 상세의 「이렇게 인증해 주세요」 아래에 나와요) · 파일을 끌어다 놓아도 돼요</div>
         <input type="file" id="rtPhotoInput" accept="image/*" onchange="handleRoutinePhotoUpload(event)">
         <div id="rtPhotoPreviewWrap" style="display:none;margin-top:8px;"><img id="rtPhotoPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"></div>
       </div>
@@ -1352,6 +1353,35 @@ function addRtQuestion() {
   if (ins.length) ins[ins.length - 1].focus();
 }
 function removeRtQuestion(i) { rtQuestions.splice(i, 1); renderRtQuestions(); }
+
+// 이미지 업로드 칸에 파일 끌어다 놓기(2026-12-07) — 놓은 파일을 기존 파일 선택 입력에 넣고 change를 발생시켜 기존 업로드 처리를 그대로 탐
+function _initDropZones() {
+  ['rtThumbInput', 'rtPhotoInput', 'rtLogoInput', 'rwImageFile', 'bnImageFile'].forEach(id => {
+    const input = document.getElementById(id);
+    const zone = input && input.parentElement;
+    if (!zone) return;
+    let depth = 0;
+    const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    zone.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); depth++; zone.classList.add('dz-over'); });
+    zone.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+    zone.addEventListener('dragleave', e => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) zone.classList.remove('dz-over'); });
+    zone.addEventListener('drop', e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); e.stopPropagation(); depth = 0; zone.classList.remove('dz-over');
+      const f = e.dataTransfer.files[0];
+      if (!f) return;
+      if (!f.type.startsWith('image/')) { alert('이미지 파일만 올릴 수 있어요.'); return; }
+      const dt = new DataTransfer(); dt.items.add(f);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+  // 칸 밖에 잘못 놓아도 브라우저가 그 파일을 열어 관리자 화면이 사라지지 않게 막음
+  ['dragover', 'drop'].forEach(t => window.addEventListener(t, e => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
+  }));
+}
+_initDropZones();
 function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
