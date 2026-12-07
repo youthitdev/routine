@@ -1112,7 +1112,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div id="rPointFieldWrap"><label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:10px;"><input type="checkbox" id="rNadaeumEnabled" checked onchange="onNadaeumToggle()" style="width:16px;height:16px;">✨ 나다움 포인트 지급 <span style="font-size:11px;color:#aaa;">(별도로 보상을 주는 루틴이면 끄세요)</span></label><div class="field-label">인증당 지급 포인트 <span style="font-size:11px;color:#aaa;font-weight:400;">선택, 기본 10N</span></div><div style="display:flex;align-items:center;gap:10px;"><input type="number" id="rPointAmount" min="1" max="1000" value="10" style="width:80px;text-align:center;"><span style="font-size:12px;color:#888;">N — 인증 1회마다 지급되는 나다움 포인트예요</span></div></div>
       <div><div class="field-label">루틴 소개 <span class="required">* 필수</span></div><textarea id="rDesc" rows="4" placeholder="어떤 활동인지 알려주세요." maxlength="200" oninput="updateCreatePreview();document.getElementById('descCount').textContent=this.value.length"></textarea><div class="char-end"><span id="descCount">0</span>/200</div></div>
       <div><div class="field-label">인증 방법 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><textarea id="rCertGuide" rows="3" placeholder="예) 아침에 일어나자마자 물 한 잔 마시는 사진과 함께 오늘의 다짐을 적어주세요." maxlength="200" oninput="document.getElementById('certGuideCount').textContent=this.value.length"></textarea><div class="char-end"><span id="certGuideCount">0</span>/200</div></div>
-      <div><div class="field-label">신청 질문 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">신청할 때 「참여 각오」 아래에서 추가로 묻는 질문이에요. 최대 5개, 답은 관리자만 볼 수 있어요.</div><div id="rQuestions"></div><button type="button" onclick="addRQuestion()" style="padding:8px 14px;background:#fff;color:#2E33BC;border:1px dashed #2E33BC;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">+ 질문 추가</button></div>
+      <div><div class="field-label">신청 질문 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">신청할 때 「참여 각오」 아래에서 추가로 묻는 질문이에요. 최대 5개, 답은 관리자만 볼 수 있어요. OT·공유회 일정이 있으면 「일정 확인」 질문(일정을 그대로 따라 적기)이 자동으로 들어가니 따로 쓰지 않아도 돼요.</div><div id="rQuestions"></div><button type="button" onclick="addRQuestion()" style="padding:8px 14px;background:#fff;color:#2E33BC;border:1px dashed #2E33BC;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">+ 질문 추가</button></div>
       <div><div class="field-label">인증 예시 사진 <span class="required" id="createExPhotoRequiredMark">* 필수</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">청소년들이 어떻게 인증해야 하는지 보여주는 예시 사진이에요. 루틴 상세의 「이렇게 인증해 주세요」 아래에 나와요.</div><div class="photo-upload" id="createExPhotoUpload" onclick="document.getElementById('createExPhotoInput').click()"><i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">예시 사진 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createExPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div></div><input type="file" id="createExPhotoInput" accept="image/*" style="display:none;" onchange="handleCreateExPhoto(event)"></div>
       <div><div class="field-label">미리보기</div><div class="preview-rcard"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-size:22px;" id="pvEmoji">🌱</span><span style="font-size:15px;font-weight:600;color:white;" id="pvName">루틴 이름을 입력해주세요</span></div><div id="pvPartner" style="display:none;font-size:11px;color:rgba(255,255,255,0.9);margin-bottom:6px;"></div><div style="font-size:12px;color:rgba(255,255,255,0.75);margin-bottom:10px;" id="pvDesc">루틴 소개를 입력하면 여기에 표시돼요.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><span style="font-size:11px;padding:3px 9px;border-radius:10px;background:rgba(255,255,255,0.2);color:white;" id="pvPeriod">기간 미설정</span><span style="font-size:11px;padding:3px 9px;border-radius:10px;background:rgba(255,255,255,0.2);color:white;"><span id="pvPeople">10</span>명 모집</span></div></div></div>
       <button class="primary-btn" id="createSubmitBtn" onclick="submitCreateRoutine()">루틴 등록하기</button>
@@ -4430,6 +4430,17 @@ function selectApplyDuration(n){
   applyDuration = n;
   document.querySelectorAll('#applyDurationRow .role-btn').forEach(b=>b.classList.toggle('active', parseInt(b.textContent)===n));
 }
+// OT·공유회 일정 확인 질문(자동) — 일정이 입력돼 있고 아직 안 지난 것만. 신청자가 일정 문구를 그대로 따라 적어야 신청됨(2026-12-07)
+function _applyAutoQs(r){
+  const out=[]; if(!r || r.isFree) return out;
+  const now=Date.now(), wds=['일','월','화','수','목','금','토'];
+  const when=iso=>{ const d=new Date(iso), h=d.getHours(), m=d.getMinutes();
+    return `${d.getMonth()+1}/${d.getDate()}(${wds[d.getDay()]}) ${h<12?'오전':'오후'} ${h%12||12}시${m?` ${m}분`:''}`; };
+  [['OT',r.kickoffAt],['공유회',r.closingAt]].forEach(([label,iso])=>{
+    if(iso && new Date(iso).getTime()>now){ const ans=when(iso); out.push({label, ans, q:`${label} 일정 확인: ${ans}`}); }
+  });
+  return out;
+}
 function openApplyOverlay(id){
   if(!currentUser){alert('로그인이 필요해요.');return;}
   if(_isObserver()){alert('참관 계정은 루틴에 참여 신청할 수 없어요.');return;}
@@ -4444,7 +4455,12 @@ function openApplyOverlay(id){
   // 관리자가 이 루틴에 추가한 신청 질문(단답)
   document.getElementById('applyQuestionsWrap').innerHTML = ((r&&r.applicationQuestions)||[]).map((q,i)=>`
     <div><div class="field-label">${_escHtml(q.q)} ${q.required!==false?'<span class="required">* 필수</span>':'<span style="font-size:11px;color:#aaa;font-weight:400;">선택</span>'}</div>
-    <textarea id="applyQ_${i}" rows="2" maxlength="200" placeholder="짧게 적어주세요."></textarea></div>`).join('');
+    <textarea id="applyQ_${i}" rows="2" maxlength="200" placeholder="짧게 적어주세요."></textarea></div>`).join('')
+    + _applyAutoQs(r).map((a,i)=>`
+    <div><div class="field-label">${a.label} 일정 확인 <span class="required">* 필수</span></div>
+    <div style="display:flex;align-items:center;gap:8px;background:#f0f1fb;border-radius:10px;padding:10px 12px;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;color:#fff;background:#2E33BC;border-radius:6px;padding:1px 7px;flex:none;">${a.label}</span><span style="font-size:15px;font-weight:800;color:#2E33BC;">${a.ans}</span></div>
+    <div style="font-size:12px;color:#888;margin-bottom:6px;">확인하셨다면 위 일정을 그대로 따라 적어주세요. (「${a.label}」 글자는 빼고 날짜·요일·시간만)</div>
+    <input type="text" id="applyAuto_${i}" maxlength="30" placeholder="위 일정을 그대로 따라 적어주세요" autocomplete="off"></div>`).join('');
   openOverlay('applyRoutineOverlay');
 }
 async function submitApplyRoutine(){
@@ -4464,6 +4480,13 @@ async function submitApplyRoutine(){
     const a = (document.getElementById('applyQ_'+i)||{value:''}).value.trim();
     if(qs[i].required!==false && !a){ alert(`「${qs[i].q}」에 답해주세요.`); return; }
     answers.push({ q:qs[i].q, a });
+  }
+  // OT·공유회 일정 확인(자동 질문) — 띄어쓰기만 무시하고 일정 문구와 똑같이 적어야 신청됨
+  const _autos=_applyAutoQs(r), _norm=t=>String(t||'').replace(/\s+/g,'');
+  for(let i=0;i<_autos.length;i++){
+    const a=(document.getElementById('applyAuto_'+i)||{value:''}).value.trim();
+    if(_norm(a)!==_norm(_autos[i].ans)){ alert(`「${_autos[i].label} 일정 확인」에 위 일정을 그대로 따라 적어주세요.\n→ ${_autos[i].ans}`); return; }
+    answers.push({ q:_autos[i].q, a });
   }
   const _today = _todayStr();
   if(r && !r.isFree && r.recruitStartDate && _today < r.recruitStartDate){ alert('아직 모집 시작 전이에요.'); return; }
