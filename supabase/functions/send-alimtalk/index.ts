@@ -12,7 +12,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ADMINS = ["dev@youthvoice.or.kr", "yv@youthvoice.or.kr"];
-const APP_URL = "https://youthit.youthvoice.or.kr/routine/";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -143,7 +142,7 @@ Deno.serve(async (req) => {
     variables = {
       "#{이름}": name, "#{루틴명}": r.title, "#{기간}": period, "#{OT}": ot, "#{루틴번호}": String(body.routine_id),
     };
-    text = `[한끗루틴] ${name}님, 「${r.title}」 참여가 승인되었습니다.\n진행 기간: ${period}\n오리엔테이션: ${ot}\n${APP_URL}?routine=${body.routine_id}`;
+    text = `[한끗루틴] ${name}님, 루틴 참여가 승인됐어요! 기간과 오티 일정은 앱에서 확인해 주세요.`;
   } else if (kind === "meeting_day") {
     const { data: r } = await supabase.from("routines")
       .select("title,kickoff_at,closing_at").eq("id", body.routine_id!).single();
@@ -151,12 +150,12 @@ Deno.serve(async (req) => {
     if (!r || !at) { await log(user_id, kind, key, "failed", "루틴 또는 모임 일시를 찾지 못함", tail); return json(404, { error: "모임 없음" }); }
     const label = body.meeting === "kickoff" ? "오리엔테이션" : "공유회";
     variables = { "#{이름}": name, "#{루틴명}": r.title, "#{모임}": label, "#{일시}": fmtDateTime(at), "#{루틴번호}": String(body.routine_id) };
-    text = `[한끗루틴] ${name}님, 오늘 「${r.title}」 ${label}이 있어요.\n일시: ${fmtDateTime(at)}\n한끗루틴에서 「줌 열기」를 눌러 입장하세요.\n${APP_URL}?routine=${body.routine_id}`;
+    text = `[한끗루틴] ${name}님, 오늘 오티·공유회예요! 앱의 「줌 열기」로 입장해 주세요.`;
   } else {
     variables = { "#{이름}": name };
     text = isStudent
-      ? `[한끗루틴] ${name}님, 청소년 인증서류 확인이 완료되었습니다. 이제 루틴을 신청할 수 있어요.\n${APP_URL}`
-      : `[한끗루틴] ${name}님, 학교밖청소년 서류 확인이 완료되었습니다. 학교밖청소년 전용 루틴에도 참여할 수 있어요.\n${APP_URL}`;
+      ? `[한끗루틴] ${name}님, 청소년 인증 완료! 이제 원하는 루틴을 신청할 수 있어요.`
+      : `[한끗루틴] ${name}님, 서류 확인 완료! 학교밖청소년 전용 루틴에도 참여할 수 있어요.`;
   }
 
   const message = {
