@@ -1059,21 +1059,38 @@ function switchTab(tab) {
 
 // 가입 미완료 표시(이름 옆)
 function _incompleteBadge(r) {
-  return r.incomplete ? ' <span class="pill" style="background:#FFF3CD;color:#856404;font-weight:600;white-space:nowrap;" title="카카오 로그인만 하고 추가 정보 입력을 끝내지 않았어요. 앱에는 들어오지 못한 상태예요">⚠️ 가입 미완료</span> <button onclick="deleteIncompleteUser(\'' + r.id + '\')" style="padding:2px 8px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button>' : '';
+  return r.incomplete ? ' <span class="pill" style="background:#FFF3CD;color:#856404;font-weight:600;white-space:nowrap;" title="카카오 로그인만 하고 추가 정보 입력을 끝내지 않았어요. 앱에는 들어오지 못한 상태예요">⚠️ 가입 미완료</span>' : '';
 }
-async function deleteIncompleteUser(id) {
+// 관리자 계정 삭제(2026-12-07) — 가입 미완료 계정뿐 아니라 모든 계정. 활동 기록이 있으면 함께 지워진다는 확인을 한 번 더 받음
+function _userDeleteCounts(id) {
+  const participants = rawParticipants.filter(p => p.user_id === id).length;
+  const certs = rawCerts.filter(c => c.user_id === id).length;
+  return { participants, certs };
+}
+async function deleteUserAdmin(id) {
   const r = [...youthRows, ...kkRows, ...obsRows].find(x => x.id === id);
   if (!r) return;
   const label = (r.realName || r.name || '이름 없음');
-  if (!confirm(`가입 미완료 계정 「${label}」을(를) 삭제할까요?\n\n· 카카오 로그인만 하고 추가 정보 입력을 끝내지 않은 계정이에요.\n· 루틴 신청·인증 기록이 있는 계정은 삭제되지 않아요.`)) return;
+  const leads = routineRows.filter(x => x.ledBy === id);
+  if (leads.length) {
+    alert(`「${label}」 계정은 담당 끗짱인 루틴이 있어서 삭제할 수 없어요.\n\n${leads.map(x => '· ' + x.title).join('\n')}\n\n루틴의 담당 끗짱을 먼저 바꿔 주세요.`);
+    return;
+  }
+  const { participants, certs } = _userDeleteCounts(id);
+  const hasActivity = participants > 0 || certs > 0;
+  const first = hasActivity
+    ? `「${label}」 계정을 삭제할까요?\n\n이 계정에는 활동 기록이 있어요.\n· 루틴 신청 ${participants}건\n· 인증 ${certs}건\n\n삭제하면 이 기록(인증글·댓글·좋아요·나다움 포함)도 모두 함께 사라지고, 루틴의 완주율과 결과보고서 숫자가 바뀔 수 있어요.\n그래도 활동 기록까지 모두 삭제할까요?`
+    : `「${label}」 계정을 삭제할까요?\n\n활동 기록(루틴 신청·인증)은 없는 계정이에요. 업로드한 증빙서류도 함께 지워져요.`;
+  if (!confirm(first)) return;
   if (!confirm(`정말로 「${label}」 계정을 삭제하시겠어요?\n\n삭제하면 되돌릴 수 없어요. (본인이 다시 카카오로 로그인하면 새 계정으로 가입 절차를 처음부터 진행해요)`)) return;
-  const { data, error } = await sb.functions.invoke('admin-delete-user', { body: { user_id: id } });
+  const { data, error } = await sb.functions.invoke('admin-delete-user', { body: { user_id: id, force: hasActivity } });
   let msg = '';
   if (error) {
     try { msg = (await error.context.json()).error; } catch (_e) { msg = error.message; }
   } else if (data && data.error) msg = data.error;
   if (msg) { alert('삭제하지 못했어요: ' + msg); return; }
   alert('삭제했어요.');
+  selectedIds.delete(id);
   await loadData();
 }
 function _filteredYouth() {
@@ -2642,6 +2659,7 @@ function renderYouthTable() {
     <th onclick="toggleSort('nadaeum')">나다움</th>
     <th onclick="toggleSort('createdAt')">가입일</th>
     <th title="운영진 체험·테스트용 계정을 루틴 참여인원·완주율 통계에서 뺍니다">통계</th>
+    <th>삭제</th>
   </tr>`;
   document.getElementById('tableBody').innerHTML = rows.length ? rows.map(r => `
     <tr>
@@ -2661,7 +2679,8 @@ function renderYouthTable() {
       <td>${r.excludeStats
         ? `<button onclick="toggleStatsExclude('${r.id}')" style="padding:4px 9px;background:#FFF3CD;color:#856404;border:1px solid #f1dfa0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">통계 제외 중</button>`
         : `<button onclick="toggleStatsExclude('${r.id}')" style="padding:4px 9px;background:#fff;color:#888;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">제외하기</button>`}</td>
-    </tr>`).join('') : `<tr class="empty-row"><td colspan="14">조건에 맞는 청소년이 없어요</td></tr>`;
+      <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
+    </tr>`).join('') : `<tr class="empty-row"><td colspan="15">조건에 맞는 청소년이 없어요</td></tr>`;
   renderBulkBar();
 }
 
@@ -2694,6 +2713,7 @@ function renderKkTable() {
     <th onclick="toggleSort('status')">승인상태</th>
     <th onclick="toggleSort('createdAt')">가입일</th>
     <th title="학교밖센터 담당자 등은 끗짱으로 가입한 뒤 여기서 참관으로 지정합니다">역할</th>
+    <th>삭제</th>
   </tr>`;
   document.getElementById('tableBody').innerHTML = rows.length ? rows.map(r => `
     <tr>
@@ -2706,7 +2726,8 @@ function renderKkTable() {
       <td><span class="pill ${STATUS_CLASS[r.status]||'pill-none'}">${STATUS_LABEL[r.status]||'-'}</span></td>
       <td>${(r.createdAt||'').slice(0,10)}</td>
       <td><button onclick="convertRole('${r.id}','observer')" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">참관으로 지정</button></td>
-    </tr>`).join('') : `<tr class="empty-row"><td colspan="9">조건에 맞는 끗짱이 없어요</td></tr>`;
+      <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
+    </tr>`).join('') : `<tr class="empty-row"><td colspan="10">조건에 맞는 끗짱이 없어요</td></tr>`;
   renderBulkBar();
 }
 
@@ -2723,6 +2744,7 @@ function renderObsTable() {
     <th>볼 수 있는 루틴</th>
     <th onclick="toggleSort('createdAt')">가입일</th>
     <th>역할</th>
+    <th>삭제</th>
   </tr>`;
   document.getElementById('tableBody').innerHTML = rows.length ? rows.map(r => `
     <tr>
@@ -2736,7 +2758,8 @@ function renderObsTable() {
         <button onclick="openObsRoutineModal('${r.id}')" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">루틴 지정</button></div></td>
       <td>${(r.createdAt||'').slice(0,10)}</td>
       <td><button onclick="convertRole('${r.id}','kkutjjang')" style="padding:4px 9px;background:#fff;color:#888;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">끗짱으로 변경</button></td>
-    </tr>`).join('') : `<tr class="empty-row"><td colspan="9">조건에 맞는 참관 계정이 없어요 — 끗짱 탭에서 「참관으로 지정」하면 여기로 와요</td></tr>`;
+      <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
+    </tr>`).join('') : `<tr class="empty-row"><td colspan="10">조건에 맞는 참관 계정이 없어요 — 끗짱 탭에서 「참관으로 지정」하면 여기로 와요</td></tr>`;
   renderBulkBar();
 }
 // 학교밖센터 담당자 등은 끗짱으로 가입한 뒤 관리자가 참관으로 바꿔 지정함(가입 화면을 단순하게 유지).

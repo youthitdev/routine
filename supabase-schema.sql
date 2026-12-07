@@ -4668,3 +4668,20 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- [마이그레이션 2026-12-07f] 관리자 계정 삭제 기록(admin_delete_log)
+-- · 관리자가 admin.html에서 계정을 삭제할 때마다(Edge Function admin-delete-user) 한 줄 남김
+-- · 이름·연락처 등 개인정보는 저장하지 않음 — 삭제한 관리자 이메일, 삭제된 계정의 역할, 함께 지워진 기록 건수만
+-- · RLS를 켜고 정책을 만들지 않음 → 앱/관리자 화면에서는 읽을 수 없고 service role(Edge Function)과 SQL Editor에서만 접근
+CREATE TABLE IF NOT EXISTS admin_delete_log (
+  id           bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  deleted_at   timestamptz NOT NULL DEFAULT now(),
+  admin_email  text,
+  target_role  text,
+  participants int NOT NULL DEFAULT 0,
+  certs        int NOT NULL DEFAULT 0,
+  comments     int NOT NULL DEFAULT 0,
+  posts        int NOT NULL DEFAULT 0,
+  forced       boolean NOT NULL DEFAULT false
+);
+ALTER TABLE admin_delete_log ENABLE ROW LEVEL SECURITY;

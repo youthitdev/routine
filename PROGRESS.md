@@ -1829,10 +1829,11 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 통계: 청소년·끗짱 인원 KPI, 지역·재학 상태 차트에서 가입 미완료 제외(KPI 보조 문구에 「가입 미완료 N명 제외」)
 - 데이터는 그대로(삭제 안 함)
 
-### 관리자: 가입 미완료 계정 삭제 버튼 (2026-12-07)
-- `admin.html` — 「⚠️ 가입 미완료」 배지 옆에 빨간 「삭제」 버튼(청소년·끗짱·참관 목록 공통). 누르면 확인창 2번(1차: 어떤 계정인지 안내, 2차: 되돌릴 수 없다는 경고) → `admin-delete-user` 호출 → 목록 새로고침. 서버가 거절하면 사유를 알림창으로 표시
-- 새 Edge Function `supabase/functions/admin-delete-user` — 관리자 JWT만 허용. 관리자·본인 계정 불가, 필수 정보가 다 채워진 정상 계정 불가, 루틴 신청/인증/인솔/참관 기록이 있으면 거절. 통과하면 스토리지(`verify-docs`, `cert-photos`)의 해당 폴더 파일 삭제 후 `auth.admin.deleteUser`(DB는 CASCADE)
-- 배포 필요: `supabase functions deploy admin-delete-user --project-ref ynqvhsffoesjzefitafv`
+### 관리자: 모든 계정 삭제(확인 2단계 + 활동 기록 있으면 추가 경고) (2026-12-07)
+- `admin.html` — 청소년·끗짱·참관 목록 맨 오른쪽 「삭제」 열(가입 미완료 배지 옆 버튼은 이 열로 통합). 확인 창 2번: 1차에 삭제되는 기록(루틴 신청 N건·인증 N건)을 숫자로 안내, 활동 기록이 있으면 「활동 기록까지 모두 삭제할까요?」로 경고(이때만 `force:true` 전송), 2차는 되돌릴 수 없다는 경고. 담당 끗짱인 루틴이 있는 계정은 삭제 불가 안내
+- `supabase/functions/admin-delete-user` 확장 — 관리자 JWT만. 관리자·본인 불가, 담당 끗짱(led_by) 루틴 있으면 불가(force여도), 신청·인증 기록은 force일 때만 삭제. 삭제 기록 저장 실패 시 삭제하지 않음 → 스토리지(`verify-docs`,`cert-photos`) 정리 → `auth.admin.deleteUser`(DB는 CASCADE, 후기·편지는 글만 남음)
+- 마이그레이션 2026-12-07f `admin_delete_log` — 삭제 시각·삭제한 관리자 이메일·삭제된 계정 역할·지워진 기록 건수·force 여부만 저장(이름·연락처 없음). RLS만 켜고 정책 없음 → SQL Editor/service role에서만 조회: `select * from admin_delete_log order by deleted_at desc;`
+- 배포: SQL(2026-12-07f) 실행 → `supabase functions deploy admin-delete-user --project-ref ynqvhsffoesjzefitafv`
 
 ### 관리자: 루틴 결과보고서 만들기 (2026-12-07)
 - `admin.html` 루틴 목록 — 종료(done)된 기획루틴 행에 「📄 결과보고서」 버튼. 누르면 기존 협업센터 결과보고서와 같은 양식의 문서가 새 창으로 열림(인쇄/PDF 저장 버튼 포함). DB 변경·SQL 없음(읽기만)
