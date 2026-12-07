@@ -54,7 +54,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST만 지원해요" });
 
   const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
-  if (!(await isServiceKey(token))) {
+  const fromService = await isServiceKey(token); // 트리거(notify_push)가 부른 경우 true, 관리자 화면이 직접 부른 경우 false
+  if (!fromService) {
     const { data: { user }, error } = await supabase.auth.getUser(token);
     if (error || !user || !ADMINS.includes(user.email ?? "")) {
       return json(403, { error: "관리자만 발송할 수 있어요" });
@@ -103,8 +104,12 @@ Deno.serve(async (req) => {
   // 안 남는다는 피드백(QA) — 일반 트리거 알림은 notify_push()가 notifications 테이블에도
   // 같이 남기는데, 이 함수는 관리자가 직접 호출하는 경로라 그게 빠져있었음. service role로
   // RLS 없이 직접 insert(사용자당 구독 기기가 여러 대일 수 있어 user_id로 중복 제거)
+  // 트리거 알림(service 키 + user_id 한 명)은 notify_push()가 이미 notifications에 한 줄 남겼으므로 여기서 또 넣지 않음
+  // (예전엔 둘 다 넣어서 앱 알림 내역에 같은 알림이 두 번씩 보였음). 예약 발송(target all/routine)과
+  // 관리자 화면에서 직접 보낸 알림은 notify_push를 거치지 않으니 여기서 남김
+  const alreadyRecorded = fromService && !!body.user_id && !body.target;
   const uniqueUserIds = [...new Set((subs ?? []).map((s) => s.user_id))];
-  if (uniqueUserIds.length) {
+  if (!alreadyRecorded && uniqueUserIds.length) {
     await supabase.from("notifications").insert(
       uniqueUserIds.map((uid) => ({
         user_id: uid,
