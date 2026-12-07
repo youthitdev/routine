@@ -292,24 +292,31 @@
         </div>
       </div>
       <div style="margin-bottom:8px;">
-        <div style="font-size:11px;color:#888;margin-bottom:4px;">온라인 모임 (줌, 선택) — 첫날 OT·마지막날 공유회 (시간은 기본 오후 8시, 바꿀 수 있어요)</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <div style="flex:1;min-width:230px;">
-            <div style="font-size:12px;font-weight:600;color:#2E33BC;margin-bottom:4px;">🚀 OT (첫날)</div>
-            <div style="display:flex;gap:6px;">
-            <input type="date" id="rtKickoff" style="flex:1;min-width:0;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-            <input type="time" id="rtKickoffTime" value="20:00" style="width:130px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+        <div style="font-size:11px;color:#888;margin-bottom:6px;">온라인 모임 (줌) — OT·공유회 각각 날짜·시간·줌 링크를 입력하거나 「없음」을 체크해요 (시간은 기본 오후 8시)</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <div id="rtKickoffBox" style="flex:1;min-width:250px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+              <span style="font-size:12px;font-weight:600;color:#2E33BC;">🚀 OT (첫날)</span>
+              <label style="font-size:12px;color:#555;display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="rtKickoffNone" onchange="rtMeetNoneToggle('rtKickoff')"> 없음</label>
             </div>
+            <div style="display:flex;gap:6px;">
+              <input type="date" id="rtKickoff" style="flex:1;min-width:0;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+              <input type="time" id="rtKickoffTime" value="20:00" style="width:130px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+            </div>
+            <input type="url" id="rtKickoffLink" placeholder="OT 줌 링크 (예: https://zoom.us/j/...)" style="width:100%;margin-top:6px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;box-sizing:border-box;">
           </div>
-          <div style="flex:1;min-width:230px;">
-            <div style="font-size:12px;font-weight:600;color:#2E33BC;margin-bottom:4px;">🎉 공유회 (마지막날)</div>
-            <div style="display:flex;gap:6px;">
-            <input type="date" id="rtClosing" style="flex:1;min-width:0;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-            <input type="time" id="rtClosingTime" value="20:00" style="width:130px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          <div id="rtClosingBox" style="flex:1;min-width:250px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+              <span style="font-size:12px;font-weight:600;color:#2E33BC;">🎉 공유회 (마지막날)</span>
+              <label style="font-size:12px;color:#555;display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="rtClosingNone" onchange="rtMeetNoneToggle('rtClosing')"> 없음</label>
             </div>
+            <div style="display:flex;gap:6px;">
+              <input type="date" id="rtClosing" style="flex:1;min-width:0;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+              <input type="time" id="rtClosingTime" value="20:00" style="width:130px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+            </div>
+            <input type="url" id="rtClosingLink" placeholder="공유회 줌 링크 (예: https://zoom.us/j/...)" style="width:100%;margin-top:6px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;box-sizing:border-box;">
           </div>
         </div>
-        <input type="url" id="rtMeetingLink" placeholder="줌 링크 (예: https://zoom.us/j/...)" style="width:100%;margin-top:8px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;box-sizing:border-box;">
       </div>
       <textarea id="rtDesc" placeholder="루틴 소개 — 어떤 활동인지 알려주세요." maxlength="200" rows="3" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px;font-family:inherit;"></textarea>
       <textarea id="rtCertGuide" placeholder="인증 방법 (선택) — 예) 아침에 일어나자마자 물 한 잔 마시는 사진과 함께 오늘의 다짐을 적어주세요." maxlength="200" rows="2" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px;font-family:inherit;"></textarea>
@@ -705,6 +712,16 @@ function _dtLocalStr(iso) {
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
 
+// OT·공유회 「없음」 체크 — 체크하면 날짜·시간·줌 링크 칸을 잠그고 비움
+function rtMeetNoneToggle(id) {
+  const none = document.getElementById(id + 'None').checked;
+  ['', 'Time', 'Link'].forEach(suf => {
+    const el = document.getElementById(id + suf);
+    el.disabled = none;
+    if (none) el.value = suf === 'Time' ? '20:00' : '';
+  });
+  document.getElementById(id + 'Box').style.opacity = none ? '0.5' : '';
+}
 // OT·클로징은 날짜(date)와 시간(time)을 따로 받음 — 시간은 기본 오후 8시(20:00)
 function _dtFill(dateId, iso) {
   const v = _dtLocalStr(iso);
@@ -947,7 +964,7 @@ async function loadData() {
     applicationQuestions: Array.isArray(r.application_questions) ? r.application_questions.filter(q => q && q.q) : [],
     partnerOrg: r.partner_org || null, partnerLogoUrl: r.partner_logo_url || null, partnerLogoColor: r.partner_logo_color || null, eligibility: r.eligibility || 'all',
     recruitStartDate: r.recruit_start_date || '', recruitEndDate: r.recruit_end_date || '',
-    kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || '',
+    kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || '', kickoffLink: r.kickoff_link || '', closingLink: r.closing_link || '',
     isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false,
     pinned: !!r.pinned, cameraOnly: !!r.camera_only,
   }));
@@ -1271,8 +1288,9 @@ function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
   rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null; rtLogoUrl = null; rtLogoColor = null;
-  ['rtName','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtMeetingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
+  ['rtName','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtKickoffLink','rtClosingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('rtKickoffTime').value = '20:00'; document.getElementById('rtClosingTime').value = '20:00';
+  ['rtKickoff','rtClosing'].forEach(id => { document.getElementById(id + 'None').checked = false; rtMeetNoneToggle(id); });
   document.getElementById('rtMaxPeople').value = 10;
   document.getElementById('rtEligibility').value = 'all';
   document.getElementById('rtType').value = 'fixed';
@@ -1378,7 +1396,10 @@ function editRoutineAdmin(id) {
   document.getElementById('rtMinPeople').value = r.minPeople || '';
   _dtFill('rtKickoff', r.kickoffAt);
   _dtFill('rtClosing', r.closingAt);
-  document.getElementById('rtMeetingLink').value = r.meetingLink || '';
+  document.getElementById('rtKickoffLink').value = r.kickoffLink || r.meetingLink || '';
+  document.getElementById('rtClosingLink').value = r.closingLink || r.meetingLink || '';
+  // 저장된 일시가 없던 모임은 「없음」으로 표시
+  ['rtKickoff','rtClosing'].forEach(id => { document.getElementById(id + 'None').checked = !document.getElementById(id).value; rtMeetNoneToggle(id); });
   document.getElementById('rtDesc').value = r.description || '';
   document.getElementById('rtCertGuide').value = r.certGuide || '';
   rtQuestions = (r.applicationQuestions || []).map(q => ({ text: q.q || '', required: q.required !== false }));
@@ -1444,7 +1465,9 @@ async function submitRoutineAdmin() {
   const nadaeumEnabled = document.getElementById('rtNadaeumEnabled').checked;
   const kickoff = _dtJoin('rtKickoff');
   const closing = _dtJoin('rtClosing');
-  const meetingLink = document.getElementById('rtMeetingLink').value.trim();
+  const kickoffNone = document.getElementById('rtKickoffNone').checked, closingNone = document.getElementById('rtClosingNone').checked;
+  const kickoffLink = kickoffNone ? '' : document.getElementById('rtKickoffLink').value.trim();
+  const closingLink = closingNone ? '' : document.getElementById('rtClosingLink').value.trim();
   const pinned = document.getElementById('rtPinned').checked;
   const cameraOnly = document.getElementById('rtCameraOnly').checked;
 
@@ -1459,7 +1482,10 @@ async function submitRoutineAdmin() {
   if (!maxPeople || maxPeople < 1) { alert('최대 참여 인원을 입력해주세요.'); return; }
   if (minPeople && (parseInt(minPeople) < 1 || parseInt(minPeople) > parseInt(maxPeople))) { alert('최소 인원은 1명 이상, 최대 인원 이하로 입력해주세요.'); return; }
   if (!isFree && nadaeumEnabled && (!pointAmount || pointAmount < 1 || pointAmount > 1000)) { alert('인증당 지급 포인트는 1~1000 사이로 입력해주세요.'); return; }
-  if ((kickoff || closing) && !meetingLink) { alert('온라인 모임 일시를 정했다면 줌 링크도 입력해주세요.'); return; }
+  if (!isFree && !kickoffNone && !kickoff) { alert('OT 날짜를 입력하거나 「없음」을 체크해주세요.'); return; }
+  if (!isFree && !closingNone && !closing) { alert('공유회 날짜를 입력하거나 「없음」을 체크해주세요.'); return; }
+  if (kickoff && !kickoffLink) { alert('OT 줌 링크를 입력해주세요.'); return; }
+  if (closing && !closingLink) { alert('공유회 줌 링크를 입력해주세요.'); return; }
   if (!desc) { alert('루틴 소개를 입력해주세요.'); return; }
   if (!rtCoverUrl) { alert('루틴 썸네일을 추가해주세요.'); return; }
   // 인증 예시 사진 칸이 생기기 전에 만든 루틴은 수정할 때 비어 있어도 저장되게 — 새로 등록할 때만 필수
@@ -1470,7 +1496,7 @@ async function submitRoutineAdmin() {
     eligibility, led_by: leader,
     kickoff_at: kickoff ? new Date(kickoff).toISOString() : null,
     closing_at: closing ? new Date(closing).toISOString() : null,
-    meeting_link: meetingLink || null,
+    meeting_link: kickoffLink || closingLink || null, kickoff_link: kickoffLink || null, closing_link: closingLink || null,
     is_free: isFree, completion_ratio_pct: 67, cert_point_amount: isFree ? 10 : (nadaeumEnabled ? parseInt(pointAmount) : (parseInt(pointAmount) || 10)), nadaeum_enabled: nadaeumEnabled,
     recruit_start_date: isFree ? null : recruitStart, recruit_end_date: isFree ? null : recruitEnd,
     start_date: isFree ? null : start, end_date: isFree ? null : end,

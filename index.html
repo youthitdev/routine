@@ -1089,10 +1089,18 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div><div class="field-label">루틴 타입 <span class="required">* 필수</span></div><div class="role-row"><button type="button" class="role-btn active" id="rTypeFixed" onclick="selectRoutineType('fixed')">기획루틴</button><button type="button" class="role-btn" id="rTypeFree" onclick="selectRoutineType('free')">자유루틴 (상시모집)</button></div><div class="char-end" style="color:#bbb;" id="rTypeHint">모집 기간이 정해진 일반 루틴이에요</div></div>
       <div id="rRecruitFieldWrap"><div class="field-label">모집 기간 <span class="required">* 필수</span></div><div class="date-row"><div class="date-item"><label>시작일</label><input type="date" id="rRecruitStart" onchange="updateCreatePreview()"></div><div class="date-item"><label>마감일</label><input type="date" id="rRecruitEnd" onchange="updateCreatePreview()"></div></div><div class="char-end" style="color:#bbb;">이 기간에만 참여 신청을 받아요 (마감일을 진행 시작일과 같게 하면 1일차 당일에도 신청받아요)</div></div>
       <div id="rDurationFieldWrap"><div class="field-label">진행 기간 <span class="required">* 필수</span></div><div class="date-row"><div class="date-item"><label>시작일</label><input type="date" id="rStart" onchange="updateDuration();updateCreatePreview()"></div><div class="date-item"><label>종료일</label><input type="date" id="rEnd" onchange="updateDuration();updateCreatePreview()"></div></div><div id="durationBadge" style="display:none;margin-top:6px;font-size:12px;color:#185FA5;background:#E6F1FB;padding:5px 10px;border-radius:12px;display:inline-flex;align-items:center;gap:5px;"><i class="ti ti-calendar" style="font-size:12px;"></i><span id="durationText"></span></div></div>
-      <div><div class="field-label">온라인 모임 (줌) <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div>
-        <div style="font-size:11px;color:#888;margin-bottom:6px;">첫날 OT와 마지막날 공유회 일시를 정해주세요. 시간은 기본 오후 8시예요(바꿀 수 있어요).</div>
-        <div class="date-row"><div class="date-item"><label>OT (첫날)</label><input type="date" id="rKickoff"><input type="time" id="rKickoffTime" value="20:00"></div><div class="date-item"><label>공유회 (마지막날)</label><input type="date" id="rClosing"><input type="time" id="rClosingTime" value="20:00"></div></div>
-        <input type="url" id="rMeetingLink" placeholder="줌 링크 (예: https://zoom.us/j/...)" style="margin-top:8px;">
+      <div><div class="field-label">온라인 모임 (줌) <span class="required">* 필수</span></div>
+        <div style="font-size:11px;color:#888;margin-bottom:8px;">OT와 공유회 각각 일시·줌 링크를 입력하거나 「없음」을 체크해주세요. 시간은 기본 오후 8시예요(바꿀 수 있어요).</div>
+        <div id="rKickoffBox" style="margin-bottom:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;"><label style="font-size:12px;color:#555;font-weight:600;">OT (첫날)</label><label style="font-size:12px;color:#555;display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="rKickoffNone" onchange="_meetNoneToggle('rKickoff')" style="width:16px;height:16px;"> 없음</label></div>
+          <div class="date-row"><input type="date" id="rKickoff"><input type="time" id="rKickoffTime" value="20:00"></div>
+          <input type="url" id="rKickoffLink" placeholder="OT 줌 링크 (예: https://zoom.us/j/...)" style="margin-top:6px;">
+        </div>
+        <div id="rClosingBox" style="margin-bottom:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;"><label style="font-size:12px;color:#555;font-weight:600;">공유회 (마지막날)</label><label style="font-size:12px;color:#555;display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="rClosingNone" onchange="_meetNoneToggle('rClosing')" style="width:16px;height:16px;"> 없음</label></div>
+          <div class="date-row"><input type="date" id="rClosing"><input type="time" id="rClosingTime" value="20:00"></div>
+          <input type="url" id="rClosingLink" placeholder="공유회 줌 링크 (예: https://zoom.us/j/...)" style="margin-top:6px;">
+        </div>
       </div>
       <div><div class="field-label">최대 참여 인원 <span class="required">* 필수</span></div><div style="display:flex;align-items:center;gap:10px;"><input type="number" id="rPeople" min="1" max="50" value="10" style="width:80px;text-align:center;" oninput="updateCreatePreview()"><span style="font-size:12px;color:#888;">명 (최대 50명)</span></div></div>
       <div><div class="field-label">최소 참여 인원 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><div style="display:flex;align-items:center;gap:10px;"><input type="number" id="rMinPeople" min="1" max="50" placeholder="미설정" style="width:80px;text-align:center;"><span style="font-size:12px;color:#888;">명 미달 시 "폐강 처리" 버튼으로 폐강할 수 있어요</span></div></div>
@@ -2285,7 +2293,7 @@ async function loadRoutines() {
       desc: r.description || '', certGuide: r.cert_guide || '', partnerOrg: r.partner_org || null, partnerLogoUrl: r.partner_logo_url || null, partnerLogoColor: r.partner_logo_color || null,
       applicationQuestions: Array.isArray(r.application_questions) ? r.application_questions.filter(q=>q && q.q) : [],
       eligibility: r.eligibility || 'all',
-      kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || null,
+      kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || null, kickoffLink: r.kickoff_link || null, closingLink: r.closing_link || null,
       certCount: rCerts.length, avgRate: 0, createdBy: r.created_by, ledBy: r.led_by || null,
       leaderName: r.led_by ? (nameById[r.led_by] || '미지정') : null,
       progress: _computeProgress(r),
@@ -2949,7 +2957,7 @@ function renderRoutineBanners() {
   const nowTs = Date.now();
   const banners = [];
   myRoutines.forEach(r=>{
-    [['kickoffAt','🚀','OT'],['closingAt','🎉','공유회']].forEach(([field,icon,label])=>{
+    [['kickoffAt','🚀','OT','kickoff'],['closingAt','🎉','공유회','closing']].forEach(([field,icon,label,which])=>{
       const iso=r[field]; if(!iso) return;
       const diff=new Date(iso).getTime()-nowTs;
       if(_isToday(iso) && diff > -90*60000) { // 오늘, 종료 90분 전까지만 노출 (사전 D-day 배너는 번잡해서 제거)
@@ -2959,7 +2967,7 @@ function renderRoutineBanners() {
             <div style="font-size:14px;font-weight:700;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">오늘 ${label}! ${_fmtDT(iso).split(' ')[1]}에 만나요</div>
             <div style="font-size:11px;color:rgba(255,255,255,0.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji} ${r.title}</div>
           </div>
-          ${r.meetingLink?`<a href="${r.meetingLink}" target="_blank" style="flex-shrink:0;padding:9px 14px;background:white;color:#FF006C;border-radius:12px;font-size:12px;font-weight:700;text-decoration:none;">줌 참여</a>`:''}
+          ${_meetLink(r,which)?`<a href="${_meetLink(r,which)}" target="_blank" style="flex-shrink:0;padding:9px 14px;background:white;color:#FF006C;border-radius:12px;font-size:12px;font-weight:700;text-decoration:none;">줌 참여</a>`:''}
         </div>`);
       }
     });
@@ -3160,7 +3168,7 @@ function renderRoutineGrid(type, q) {
           ${ddHtml.replace('font-size:10px','font-size:12px')}
         </div>
         ${isRecruit&&r.kickoffAt?`<div style="font-size:11px;color:#FF6B00;font-weight:700;margin-top:6px;">💻 OT ${_fmtDT(r.kickoffAt)}</div>`:''}
-        ${isMine&&r.meetingLink&&_zoomLinkVisible(r.kickoffAt,r.closingAt)?`<a href="${r.meetingLink}" target="_blank" onclick="event.stopPropagation();" style="display:inline-block;margin-top:8px;padding:6px 12px;background:#FF006C;color:#fff;border-radius:10px;font-size:11px;font-weight:700;text-decoration:none;">🎥 줌 열기</a>`:''}
+        ${isMine&&_zoomNow(r)?`<a href="${_zoomNow(r)}" target="_blank" onclick="event.stopPropagation();" style="display:inline-block;margin-top:8px;padding:6px 12px;background:#FF006C;color:#fff;border-radius:10px;font-size:11px;font-weight:700;text-decoration:none;">🎥 줌 열기</a>`:''}
         ${bottom}${nickHtml}
         <div style="margin-top:12px;text-align:center;padding:11px 0;border-radius:12px;font-size:14px;font-weight:800;background:${cta.bg};color:${cta.c};">${cta.t}</div>
       </div>
@@ -3184,7 +3192,7 @@ function renderRoutineGrid(type, q) {
           ${ddHtml}
         </div>
         ${isRecruit&&r.kickoffAt?`<div style="font-size:10px;color:#FF6B00;font-weight:700;margin-top:4px;">💻 OT ${_fmtDT(r.kickoffAt)}</div>`:''}
-        ${isMine&&r.meetingLink&&_zoomLinkVisible(r.kickoffAt,r.closingAt)?`<a href="${r.meetingLink}" target="_blank" onclick="event.stopPropagation();" style="display:inline-block;margin-top:6px;padding:5px 10px;background:#FF006C;color:#fff;border-radius:10px;font-size:10px;font-weight:700;text-decoration:none;">🎥 줌 열기</a>`:''}
+        ${isMine&&_zoomNow(r)?`<a href="${_zoomNow(r)}" target="_blank" onclick="event.stopPropagation();" style="display:inline-block;margin-top:6px;padding:5px 10px;background:#FF006C;color:#fff;border-radius:10px;font-size:10px;font-weight:700;text-decoration:none;">🎥 줌 열기</a>`:''}
         ${bottom}${nickHtml}
       </div>
     </div>`;
@@ -3254,6 +3262,26 @@ function _weekGridHtml(routineId) {
 function _todayStr(d) {
   d = d || new Date();
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+// OT·공유회 「없음」 체크 — 체크하면 날짜·시간·줌 링크 칸을 잠그고 비움
+function _meetNoneToggle(id) {
+  const none = document.getElementById(id + 'None').checked;
+  ['', 'Time', 'Link'].forEach(suf => {
+    const el = document.getElementById(id + suf);
+    el.disabled = none;
+    if (none) el.value = suf === 'Time' ? '20:00' : '';
+  });
+  document.getElementById(id + 'Box').style.opacity = none ? '0.5' : '';
+}
+// 모임별 줌 링크(예전에 하나로 저장된 링크는 둘 다에 쓰임)
+function _meetLink(r, which) { return (which === 'kickoff' ? r.kickoffLink : r.closingLink) || r.meetingLink || null; }
+// 지금(모임 24시간 전~1시간 후)에 열어야 할 줌 링크 — OT·공유회 중 해당 시간대인 쪽
+function _zoomNow(r) {
+  const now = Date.now();
+  const within = (iso) => { if (!iso) return false; const t = new Date(iso).getTime(); return now >= t - 24*60*60000 && now <= t + 60*60000; };
+  if (within(r.kickoffAt) && _meetLink(r, 'kickoff')) return _meetLink(r, 'kickoff');
+  if (within(r.closingAt) && _meetLink(r, 'closing')) return _meetLink(r, 'closing');
+  return null;
 }
 // OT·클로징은 날짜(date)와 시간(time)을 따로 받음 — 시간은 기본 오후 8시(20:00)
 function _dtFill(dateId, iso) {
@@ -4322,8 +4350,8 @@ function openRoutineDetail(id) {
   const meetHtml = (r.kickoffAt||r.closingAt) ? `
     <div style="background:#f0f1fb;border-radius:12px;padding:12px 14px;margin-bottom:10px;">
       <div style="font-size:12px;font-weight:700;color:#2E33BC;margin-bottom:6px;">💻 온라인 모임 (줌 필수 참여)</div>
-      ${r.kickoffAt?`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:#333;padding:3px 0;"><span>🚀 OT ${_fmtDT(r.kickoffAt)}</span><a href="${_gcalLink(r.title+' OT',r.kickoffAt,r.meetingLink)}" target="_blank" style="font-size:11px;color:#2E33BC;text-decoration:none;font-weight:600;flex-shrink:0;">📅 캘린더 저장</a></div>`:''}
-      ${r.closingAt?`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:#333;padding:3px 0;"><span>🎉 클로징 ${_fmtDT(r.closingAt)}</span><a href="${_gcalLink(r.title+' 클로징',r.closingAt,r.meetingLink)}" target="_blank" style="font-size:11px;color:#2E33BC;text-decoration:none;font-weight:600;flex-shrink:0;">📅 캘린더 저장</a></div>`:''}
+      ${r.kickoffAt?`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:#333;padding:3px 0;"><span>🚀 OT ${_fmtDT(r.kickoffAt)}</span><a href="${_gcalLink(r.title+' OT',r.kickoffAt,_meetLink(r,'kickoff'))}" target="_blank" style="font-size:11px;color:#2E33BC;text-decoration:none;font-weight:600;flex-shrink:0;">📅 캘린더 저장</a></div>`:''}
+      ${r.closingAt?`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:#333;padding:3px 0;"><span>🎉 공유회 ${_fmtDT(r.closingAt)}</span><a href="${_gcalLink(r.title+' 공유회',r.closingAt,_meetLink(r,'closing'))}" target="_blank" style="font-size:11px;color:#2E33BC;text-decoration:none;font-weight:600;flex-shrink:0;">📅 캘린더 저장</a></div>`:''}
     </div>`:'';
   // 시작 당일에도 모집 중이면 신청 영역을 그대로 보여줌(이미 승인된 참여자는 아래 진행 중 영역으로)
   const lateOpen = _isLateRecruit(r) && !isApprovedMine;
@@ -6008,18 +6036,18 @@ function kRenderHome() {
   // _isToday가 실제로 "오늘"인 모임만 걸러줌)
   const todayMeets=[];
   myRoutines.forEach(r=>{
-    [['kickoffAt','🚀','OT'],['closingAt','🎉','공유회']].forEach(([f,icon,label])=>{
-      if(r[f]&&_isToday(r[f])) todayMeets.push({r,iso:r[f],icon,label});
+    [['kickoffAt','🚀','OT','kickoff'],['closingAt','🎉','공유회','closing']].forEach(([f,icon,label,which])=>{
+      if(r[f]&&_isToday(r[f])) todayMeets.push({r,iso:r[f],icon,label,which});
     });
   });
-  document.getElementById('kMeetBanner').innerHTML = todayMeets.map(({r,iso,icon,label})=>`
+  document.getElementById('kMeetBanner').innerHTML = todayMeets.map(({r,iso,icon,label,which})=>`
     <div style="background:linear-gradient(135deg,#FF006C,#FF6B00);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:10px;">
       <div style="font-size:26px;">${icon}</div>
       <div style="flex:1;min-width:0;">
         <div style="font-size:14px;font-weight:700;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">오늘 ${label} ${_fmtDT(iso).split(' ')[1]}</div>
         <div style="font-size:11px;color:rgba(255,255,255,0.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji} ${r.title} · ${r.people}명 참여</div>
       </div>
-      ${r.meetingLink?`<a href="${r.meetingLink}" target="_blank" style="flex-shrink:0;padding:9px 14px;background:white;color:#FF006C;border-radius:12px;font-size:12px;font-weight:700;text-decoration:none;">줌 열기</a>`:''}
+      ${_meetLink(r,which)?`<a href="${_meetLink(r,which)}" target="_blank" style="flex-shrink:0;padding:9px 14px;background:white;color:#FF006C;border-radius:12px;font-size:12px;font-weight:700;text-decoration:none;">줌 열기</a>`:''}
     </div>`).join('');
 
   document.getElementById('kPendingAlert').innerHTML = pendingApps.length>0
@@ -6434,8 +6462,9 @@ function addRQuestion() {
 function removeRQuestion(i) { createQuestions.splice(i,1); renderRQuestions(); }
 function resetCreateForm() {
   createQuestions=[]; renderRQuestions();
-  ['rName','rPartner','rDesc','rCertGuide','rRecruitStart','rRecruitEnd','rStart','rEnd','rKickoff','rClosing','rMeetingLink','rLeader','rMinPeople'].forEach(i=>document.getElementById(i).value='');
+  ['rName','rPartner','rDesc','rCertGuide','rRecruitStart','rRecruitEnd','rStart','rEnd','rKickoff','rClosing','rKickoffLink','rClosingLink','rLeader','rMinPeople'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('rKickoffTime').value='20:00'; document.getElementById('rClosingTime').value='20:00';
+  ['rKickoff','rClosing'].forEach(id=>{ document.getElementById(id+'None').checked=false; _meetNoneToggle(id); });
   document.getElementById('rPeople').value=10;
   document.getElementById('rPointAmount').value=10;
   document.getElementById('rNadaeumEnabled').checked = true; onNadaeumToggle();
@@ -6496,7 +6525,10 @@ async function openEditRoutine(routineId) {
   renderRQuestions();
   _dtFill('rKickoff', r.kickoffAt);
   _dtFill('rClosing', r.closingAt);
-  document.getElementById('rMeetingLink').value = r.meetingLink || '';
+  document.getElementById('rKickoffLink').value = r.kickoffLink || r.meetingLink || '';
+  document.getElementById('rClosingLink').value = r.closingLink || r.meetingLink || '';
+  // 저장된 일시가 없던 모임은 「없음」으로 표시
+  ['rKickoff','rClosing'].forEach(id=>{ document.getElementById(id+'None').checked=!document.getElementById(id).value; _meetNoneToggle(id); });
   document.getElementById('rPointAmount').value = r.certPointAmount || 10;
   document.getElementById('rNadaeumEnabled').checked = r.nadaeumEnabled !== false; onNadaeumToggle();
   document.getElementById('rPinned').checked = !!r.pinned;
@@ -6653,7 +6685,9 @@ function _readCreateFormCommon(){
   const s=document.getElementById('rStart').value,e=document.getElementById('rEnd').value,p=document.getElementById('rPeople').value;
   const mp=document.getElementById('rMinPeople').value;
   const kickoff=_dtJoin('rKickoff'), closing=_dtJoin('rClosing');
-  const meetLink=document.getElementById('rMeetingLink').value.trim();
+  const kickoffNone=document.getElementById('rKickoffNone').checked, closingNone=document.getElementById('rClosingNone').checked;
+  const kickoffLink=kickoffNone?'':document.getElementById('rKickoffLink').value.trim();
+  const closingLink=closingNone?'':document.getElementById('rClosingLink').value.trim();
   const leader=state.loginType==='both'?document.getElementById('rLeader').value:undefined;
   const isFree=createRoutineType==='free';
   const pointAmount=document.getElementById('rPointAmount').value;
@@ -6661,12 +6695,15 @@ function _readCreateFormCommon(){
   const pinned=document.getElementById('rPinned').checked;
   const cameraOnly=document.getElementById('rCameraOnly').checked;
   const questions=createQuestions.map(q=>({ q:(q.text||'').trim(), required:!!q.required })).filter(q=>q.q);
-  return {n,d,certGuide,partner,rs,re,s,e,p,mp,kickoff,closing,meetLink,leader,isFree,pointAmount,nadaeumEnabled,pinned,cameraOnly,questions};
+  return {n,d,certGuide,partner,rs,re,s,e,p,mp,kickoff,closing,kickoffNone,closingNone,kickoffLink,closingLink,leader,isFree,pointAmount,nadaeumEnabled,pinned,cameraOnly,questions};
 }
 function _validateCreateForm(f){
   if(!f.n) return '루틴 이름을 입력해주세요.';
   if(state.loginType==='both'&&!f.leader) return '담당 끗짱을 선택해주세요.';
-  if((f.kickoff||f.closing)&&!f.meetLink) return '온라인 모임 일시를 정했다면 줌 링크도 입력해주세요.';
+  if(!f.isFree&&!f.kickoffNone&&!f.kickoff) return 'OT 날짜를 입력하거나 「없음」을 체크해주세요.';
+  if(!f.isFree&&!f.closingNone&&!f.closing) return '공유회 날짜를 입력하거나 「없음」을 체크해주세요.';
+  if(f.kickoff&&!f.kickoffLink) return 'OT 줌 링크를 입력해주세요.';
+  if(f.closing&&!f.closingLink) return '공유회 줌 링크를 입력해주세요.';
   if(!f.isFree){
     if(!f.rs) return '모집 시작일을 입력해주세요.';
     if(!f.re) return '모집 마감일을 입력해주세요.';
@@ -6700,7 +6737,7 @@ async function submitCreateRoutine(){
     eligibility:createEligibility,
     kickoff_at:f.kickoff?new Date(f.kickoff).toISOString():null,
     closing_at:f.closing?new Date(f.closing).toISOString():null,
-    meeting_link:f.meetLink||null,
+    meeting_link:f.kickoffLink||f.closingLink||null, kickoff_link:f.kickoffLink||null, closing_link:f.closingLink||null,
     is_free:f.isFree, completion_ratio_pct:67, cert_point_amount:f.isFree?10:(f.nadaeumEnabled?parseInt(f.pointAmount):(parseInt(f.pointAmount)||10)), nadaeum_enabled:f.nadaeumEnabled,
     recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
     status:'recruit', created_by:currentUser.id, led_by:f.leader||currentUser.id, cover_image_url:coverUrl, example_image_url:exampleUrl,
@@ -6736,7 +6773,7 @@ async function submitEditRoutine(){
     eligibility:createEligibility,
     kickoff_at:f.kickoff?new Date(f.kickoff).toISOString():null,
     closing_at:f.closing?new Date(f.closing).toISOString():null,
-    meeting_link:f.meetLink||null,
+    meeting_link:f.kickoffLink||f.closingLink||null, kickoff_link:f.kickoffLink||null, closing_link:f.closingLink||null,
     is_free:f.isFree, completion_ratio_pct:67, cert_point_amount:f.isFree?10:(f.nadaeumEnabled?parseInt(f.pointAmount):(parseInt(f.pointAmount)||10)), nadaeum_enabled:f.nadaeumEnabled,
     recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
     cover_image_url:coverUrl,

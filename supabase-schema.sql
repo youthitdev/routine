@@ -4530,3 +4530,57 @@ REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM anon;
 SELECT cron.unschedule('hankkut-routine-start')
  WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-routine-start');
 SELECT cron.schedule('hankkut-routine-start', '0 0 * * *', 'SELECT send_routine_start_notices()');
+
+-- [마이그레이션 2026-12-07c] OT·공유회 줌 링크 따로 저장 + 당일 안내를 모임별 링크 기준으로
+-- · routines.kickoff_link(OT 줌 링크), closing_link(공유회 줌 링크) 추가. 기존 meeting_link 는 예전 앱 호환용으로 남겨 둠(저장 때 OT 링크 우선으로 같이 채움)
+-- · 이미 만든 루틴: 일시가 있는 모임에 기존 meeting_link 를 복사
+-- · send_meeting_day_notices: 줌 링크가 있는 모임만 알림(OT는 kickoff_link, 공유회는 closing_link, 없으면 예전 meeting_link)
+-- =====================================================
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS kickoff_link text;
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS closing_link text;
+UPDATE routines SET kickoff_link = meeting_link
+  WHERE kickoff_link IS NULL AND kickoff_at IS NOT NULL AND coalesce(meeting_link, '') <> '';
+UPDATE routines SET closing_link = meeting_link
+  WHERE closing_link IS NULL AND closing_at IS NOT NULL AND coalesce(meeting_link, '') <> '';
+
+CREATE OR REPLACE FUNCTION send_meeting_day_notices()
+RETURNS void AS $$
+DECLARE
+  r record;
+  m record;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  mtype text;
+  at_ts timestamptz;
+  link text;
+  label text;
+BEGIN
+  FOR r IN
+    SELECT id, title, led_by, kickoff_at, closing_at, kickoff_link, closing_link, meeting_link
+    FROM routines
+    WHERE coalesce(archived, false) = false
+      AND status IN ('recruit', 'active')
+      AND ((kickoff_at AT TIME ZONE 'Asia/Seoul')::date = today OR (closing_at AT TIME ZONE 'Asia/Seoul')::date = today)
+  LOOP
+    FOREACH mtype IN ARRAY ARRAY['kickoff', 'closing'] LOOP
+      at_ts := CASE mtype WHEN 'kickoff' THEN r.kickoff_at ELSE r.closing_at END;
+      link := coalesce(nullif(CASE mtype WHEN 'kickoff' THEN r.kickoff_link ELSE r.closing_link END, ''), nullif(r.meeting_link, ''));
+      CONTINUE WHEN at_ts IS NULL OR (at_ts AT TIME ZONE 'Asia/Seoul')::date <> today OR link IS NULL;
+      label := CASE mtype WHEN 'kickoff' THEN '오리엔테이션' ELSE '공유회' END;
+      FOR m IN
+        SELECT user_id FROM routine_participants
+        WHERE routine_id = r.id AND status = 'approved' AND user_id IS DISTINCT FROM r.led_by
+      LOOP
+        PERFORM notify_alimtalk(m.user_id, 'meeting_day', r.id, mtype);
+      END LOOP;
+      IF r.led_by IS NOT NULL THEN
+        PERFORM notify_push(r.led_by, '오늘 ' || label || '이 있어요',
+          '"' || r.title || '" ' || to_char(at_ts AT TIME ZONE 'Asia/Seoul', 'HH24:MI') || ' — 참여자에게 알림톡을 보냈어요.',
+          '/routine/?routine=' || r.id);
+      END IF;
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM anon;
