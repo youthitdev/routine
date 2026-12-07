@@ -4445,3 +4445,44 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- [마이그레이션 2026-12-07a] 관리자 계정도 루틴 참여 신청 가능
+-- · 신청(INSERT) 가드 guard_participant_apply 에서 「끗짱·참관 계정은 신청 불가」 규칙을 관리자(is_admin)에게는 적용하지 않음
+-- · 관리자 계정이 가입 유형상 끗짱이어서 "끗짱·참관 계정은 루틴에 참여 신청할 수 없어요" 오류가 나던 문제 해결 (알림톡 등 실제 흐름 테스트용)
+-- · 그 밖의 규칙(모집 기간, 학교밖 전용 루틴의 서류 승인, 참여 기간 선택)은 그대로
+-- =====================================================
+CREATE OR REPLACE FUNCTION guard_participant_apply() RETURNS TRIGGER AS $$
+DECLARE
+  u_role text; u_verify text; u_required boolean; r_elig text; r_start date; r_end date;
+  r_is_free boolean; r_status text;
+BEGIN
+  SELECT role, verify_status, verify_required INTO u_role, u_verify, u_required FROM profiles WHERE id = NEW.user_id;
+  IF u_role IN ('kkutjjang', 'observer') AND NOT is_admin() THEN
+    RAISE EXCEPTION '끗짱·참관 계정은 루틴에 참여 신청할 수 없어요';
+  END IF;
+  IF u_role = 'youth' AND COALESCE(u_required, false) AND COALESCE(u_verify, 'none') <> 'approved' AND NOT is_admin() THEN
+    RAISE EXCEPTION '청소년 인증서류가 승인된 뒤에 신청할 수 있어요';
+  END IF;
+  SELECT eligibility, recruit_start_date, recruit_end_date, is_free, status
+    INTO r_elig, r_start, r_end, r_is_free, r_status FROM routines WHERE id = NEW.routine_id;
+  IF r_elig = 'out_of_school' AND COALESCE(u_verify,'none') <> 'approved' THEN
+    RAISE EXCEPTION '학교밖청소년 확인서 승인 후 신청할 수 있어요';
+  END IF;
+  IF r_is_free THEN
+    IF r_status IN ('done','cancelled') THEN
+      RAISE EXCEPTION '이 루틴은 더 이상 신청할 수 없어요';
+    END IF;
+    IF NEW.duration_days IS NULL OR NEW.duration_days NOT IN (5,15,30,66,100) THEN
+      RAISE EXCEPTION '참여 기간을 선택해주세요';
+    END IF;
+  ELSE
+    IF r_start IS NOT NULL AND CURRENT_DATE < r_start THEN
+      RAISE EXCEPTION '아직 모집 시작 전이에요';
+    END IF;
+    IF r_end IS NOT NULL AND CURRENT_DATE > r_end THEN
+      RAISE EXCEPTION '모집이 마감됐어요';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
