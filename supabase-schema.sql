@@ -4584,3 +4584,44 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM authenticated;
 REVOKE EXECUTE ON FUNCTION send_meeting_day_notices() FROM anon;
+
+-- [마이그레이션 2026-12-07d] 루틴 시작일 오전 9시 — 앱 푸시에 더해 알림톡(routine_start)도 발송
+-- · send_routine_start_notices(): 승인된 참여자마다 notify_alimtalk(…'routine_start'…) 호출 추가. 대상 규칙은 그대로
+--   (오늘이 시작일인 기획루틴, 시작일에 OT가 있으면 제외, 상시 루틴·담당 끗짱 제외)
+-- · 템플릿 ID(SOLAPI_TPL_START)가 없으면 send-alimtalk가 건너뛰고 기록만 남김. 같은 사람·루틴은 한 번만 발송
+-- =====================================================
+CREATE OR REPLACE FUNCTION send_routine_start_notices()
+RETURNS void AS $$
+DECLARE
+  r record;
+  m record;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  ttl text := '🚀 오늘부터 루틴 시작!';
+BEGIN
+  FOR r IN
+    SELECT id, title, led_by, kickoff_at
+    FROM routines
+    WHERE coalesce(archived, false) = false
+      AND coalesce(is_free, false) = false
+      AND status IN ('recruit', 'active')
+      AND start_date = today
+      AND NOT (kickoff_at IS NOT NULL AND (kickoff_at AT TIME ZONE 'Asia/Seoul')::date = today)
+  LOOP
+    FOR m IN
+      SELECT user_id FROM routine_participants
+      WHERE routine_id = r.id AND status = 'approved' AND user_id IS DISTINCT FROM r.led_by
+    LOOP
+      PERFORM notify_alimtalk(m.user_id, 'routine_start', r.id);
+      CONTINUE WHEN EXISTS (
+        SELECT 1 FROM notifications
+        WHERE user_id = m.user_id AND title = ttl AND link = '/routine/?routine=' || r.id
+          AND (created_at AT TIME ZONE 'Asia/Seoul')::date = today
+      );
+      PERFORM notify_push(m.user_id, ttl, '"' || r.title || '" 루틴이 오늘 시작돼요. 첫 인증을 남겨 보세요!', '/routine/?routine=' || r.id);
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM anon;
