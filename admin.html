@@ -1044,7 +1044,22 @@ function switchTab(tab) {
 
 // 가입 미완료 표시(이름 옆)
 function _incompleteBadge(r) {
-  return r.incomplete ? ' <span class="pill" style="background:#FFF3CD;color:#856404;font-weight:600;white-space:nowrap;" title="카카오 로그인만 하고 추가 정보 입력을 끝내지 않았어요. 앱에는 들어오지 못한 상태예요">⚠️ 가입 미완료</span>' : '';
+  return r.incomplete ? ' <span class="pill" style="background:#FFF3CD;color:#856404;font-weight:600;white-space:nowrap;" title="카카오 로그인만 하고 추가 정보 입력을 끝내지 않았어요. 앱에는 들어오지 못한 상태예요">⚠️ 가입 미완료</span> <button onclick="deleteIncompleteUser(\'' + r.id + '\')" style="padding:2px 8px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button>' : '';
+}
+async function deleteIncompleteUser(id) {
+  const r = [...youthRows, ...kkRows, ...obsRows].find(x => x.id === id);
+  if (!r) return;
+  const label = (r.realName || r.name || '이름 없음');
+  if (!confirm(`가입 미완료 계정 「${label}」을(를) 삭제할까요?\n\n· 카카오 로그인만 하고 추가 정보 입력을 끝내지 않은 계정이에요.\n· 루틴 신청·인증 기록이 있는 계정은 삭제되지 않아요.`)) return;
+  if (!confirm(`정말로 「${label}」 계정을 삭제하시겠어요?\n\n삭제하면 되돌릴 수 없어요. (본인이 다시 카카오로 로그인하면 새 계정으로 가입 절차를 처음부터 진행해요)`)) return;
+  const { data, error } = await sb.functions.invoke('admin-delete-user', { body: { user_id: id } });
+  let msg = '';
+  if (error) {
+    try { msg = (await error.context.json()).error; } catch (_e) { msg = error.message; }
+  } else if (data && data.error) msg = data.error;
+  if (msg) { alert('삭제하지 못했어요: ' + msg); return; }
+  alert('삭제했어요.');
+  await loadData();
 }
 function _filteredYouth() {
   const q = document.getElementById('ySearch').value.trim().toLowerCase();

@@ -1829,6 +1829,11 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 통계: 청소년·끗짱 인원 KPI, 지역·재학 상태 차트에서 가입 미완료 제외(KPI 보조 문구에 「가입 미완료 N명 제외」)
 - 데이터는 그대로(삭제 안 함)
 
+### 관리자: 가입 미완료 계정 삭제 버튼 (2026-12-07)
+- `admin.html` — 「⚠️ 가입 미완료」 배지 옆에 빨간 「삭제」 버튼(청소년·끗짱·참관 목록 공통). 누르면 확인창 2번(1차: 어떤 계정인지 안내, 2차: 되돌릴 수 없다는 경고) → `admin-delete-user` 호출 → 목록 새로고침. 서버가 거절하면 사유를 알림창으로 표시
+- 새 Edge Function `supabase/functions/admin-delete-user` — 관리자 JWT만 허용. 관리자·본인 계정 불가, 필수 정보가 다 채워진 정상 계정 불가, 루틴 신청/인증/인솔/참관 기록이 있으면 거절. 통과하면 스토리지(`verify-docs`, `cert-photos`)의 해당 폴더 파일 삭제 후 `auth.admin.deleteUser`(DB는 CASCADE)
+- 배포 필요: `supabase functions deploy admin-delete-user --project-ref ynqvhsffoesjzefitafv`
+
 ## 기술 부채 (급하지 않음)
 
 - `index.html` 단일 파일 240KB+ — 필요시 CSS/JS 분리 검토
