@@ -86,6 +86,9 @@
   @media (max-width:900px) { .kpi-row { grid-template-columns:repeat(2,1fr); } .stats-grid { grid-template-columns:1fr; } }
   td.rt-act button { height: 28px; line-height: 1; vertical-align: middle; }
   /* 표는 화면보다 넓으면 표 안에서만 가로로 밀어 보기 (페이지 전체가 옆으로 밀리지 않게) */
+  .img-wrap { position:relative; display:inline-block; }
+  .img-x { position:absolute; top:4px; right:4px; width:22px; height:22px; padding:0; border:none; border-radius:50%; background:rgba(0,0,0,0.62); color:#fff; font-size:12px; line-height:22px; cursor:pointer; }
+  .img-x:hover { background:rgba(200,0,0,0.85); }
   .dz-over { outline:2px dashed #2E33BC; outline-offset:2px; background:#f0f1fb !important; border-radius:10px; }
   .tbl-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
   .tbl-scroll > table { box-shadow:none; border-radius:0; overflow:visible; } /* overflow:hidden이면 열 고정(sticky)이 안 먹음 */
@@ -234,7 +237,7 @@
       <div style="margin-bottom:10px;">
         <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:4px;">루틴 썸네일 <span style="color:#c00;">*</span> <span style="font-weight:400;color:#888;font-size:11px;">— 루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지 · 파일을 끌어다 놓아도 돼요</span></div>
         <input type="file" id="rtThumbInput" accept="image/*" onchange="handleRoutineThumbUpload(event)">
-        <div id="rtThumbPreviewWrap" style="display:none;margin-top:8px;"><img id="rtThumbPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"></div>
+        <div id="rtThumbPreviewWrap" style="display:none;margin-top:8px;"><span class="img-wrap"><img id="rtThumbPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"><button type="button" class="img-x" onclick="clearRtThumb()" aria-label="이미지 삭제" title="이미지 삭제">✕</button></span></div>
       </div>
       <div style="margin-bottom:10px;">
         <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:6px;">루틴 이모지 <span style="color:#c00;">*</span></div>
@@ -338,7 +341,7 @@
       <div style="margin-bottom:10px;">
         <div style="font-size:11px;color:#888;margin-bottom:4px;">인증 예시 사진 <span style="color:#c00;">*</span> — 청소년에게 어떻게 인증하면 되는지 보여주는 예시 사진 (루틴 상세의 「이렇게 인증해 주세요」 아래에 나와요) · 파일을 끌어다 놓아도 돼요</div>
         <input type="file" id="rtPhotoInput" accept="image/*" onchange="handleRoutinePhotoUpload(event)">
-        <div id="rtPhotoPreviewWrap" style="display:none;margin-top:8px;"><img id="rtPhotoPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"></div>
+        <div id="rtPhotoPreviewWrap" style="display:none;margin-top:8px;"><span class="img-wrap"><img id="rtPhotoPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"><button type="button" class="img-x" onclick="clearRtPhoto()" aria-label="이미지 삭제" title="이미지 삭제">✕</button></span></div>
       </div>
       <div style="display:flex;gap:8px;">
         <button id="rtSubmitBtn" onclick="submitRoutineAdmin()" style="padding:9px 16px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">루틴 등록하기</button>
@@ -487,7 +490,7 @@
         <input type="file" id="rwImageFile" accept="image/*" style="display:none;" onchange="handleRewardImageUpload(event)">
         <button type="button" onclick="document.getElementById('rwImageFile').click()" style="padding:9px 14px;background:#fff;color:#2E33BC;border:1px solid #2E33BC;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">🖼️ 이미지 업로드 (선택)</button>
         <div id="rwImagePreviewWrap" style="display:none;">
-          <img id="rwImagePreview" style="max-height:60px;border-radius:8px;display:block;">
+          <span class="img-wrap"><img id="rwImagePreview" style="max-height:60px;border-radius:8px;display:block;"><button type="button" class="img-x" onclick="clearRewardImage()" aria-label="이미지 삭제" title="이미지 삭제">✕</button></span>
         </div>
       </div>
       <button onclick="submitReward()" id="rwSubmitBtn" style="padding:9px 16px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">등록하기</button>
@@ -564,7 +567,7 @@
         <button type="button" onclick="document.getElementById('bnImageFile').click()" style="padding:9px 14px;background:#fff;color:#2E33BC;border:1px solid #2E33BC;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">🖼️ 이미지 업로드</button>
       </div>
       <div id="bnImagePreviewWrap" style="display:none;margin-bottom:8px;">
-        <img id="bnImagePreview" style="max-height:80px;max-width:100%;border-radius:8px;display:block;">
+        <span class="img-wrap"><img id="bnImagePreview" style="max-height:80px;max-width:100%;border-radius:8px;display:block;"><button type="button" class="img-x" onclick="clearBannerImage()" aria-label="이미지 삭제" title="이미지 삭제">✕</button></span>
       </div>
       <div style="margin-bottom:8px;">
         <div style="font-size:12px;color:#888;margin-bottom:6px;">기본 배경 <span style="color:#aaa;">(이미지를 안 올릴 때 골라 쓸 수 있어요 · 누르면 글씨 색상도 어울리게 바뀌어요)</span></div>
@@ -1303,7 +1306,7 @@ async function adminCancelParticipant(userId) {
 // ── 루틴 등록/수정 (index.html 청소년/끗짱 앱의 "루틴 만들기"와 동일한 필드·검증) ──
 const RT_EMOJIS = ['🌱','🌿','🌳','🌞','🏃','📚','💧','🍳','🎵','✍️','🧘','🚶'];
 let rtEmoji = '🌱';
-let rtCoverUrl = null, rtExampleUrl = null;
+let rtCoverUrl = null, rtExampleUrl = null, rtExampleCleared = false;
 let rtLogoUrl = null, rtLogoColor = null;
 const RT_HEART_COLORS = ['#FF006C','#E8431A','#F5A300','#83CA00','#14A88A','#2E8BFF','#2E33BC','#8E44D6'];
 let editRoutineAdminId = null;
@@ -1385,7 +1388,7 @@ _initDropZones();
 function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
-  rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null; rtLogoUrl = null; rtLogoColor = null;
+  rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null; rtExampleCleared = false; rtLogoUrl = null; rtLogoColor = null;
   ['rtName','rtSponsor','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtKickoffLink','rtClosingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('rtKickoffTime').value = '20:00'; document.getElementById('rtClosingTime').value = '20:00';
   ['rtKickoff','rtClosing'].forEach(id => { document.getElementById(id + 'None').checked = false; rtMeetNoneToggle(id); });
@@ -1465,12 +1468,35 @@ async function handleRoutineThumbUpload(e) {
   document.getElementById('rtThumbPreviewWrap').style.display = '';
 }
 // 인증 예시 사진(루틴 상세 「이렇게 인증해 주세요」 아래에 표시) → example_image_url
+// 업로드한 이미지 미리보기의 ✕ — 화면에서만 지우고 저장할 때 반영(스토리지 파일은 그대로 둠)
+function clearRtThumb() {
+  rtCoverUrl = null;
+  document.getElementById('rtThumbInput').value = '';
+  document.getElementById('rtThumbPreviewWrap').style.display = 'none';
+}
+function clearRtPhoto() {
+  rtExampleUrl = null; rtExampleCleared = true;
+  document.getElementById('rtPhotoInput').value = '';
+  document.getElementById('rtPhotoPreviewWrap').style.display = 'none';
+}
+function clearRewardImage() {
+  document.getElementById('rwImage').value = '';
+  document.getElementById('rwImageFile').value = '';
+  document.getElementById('rwImagePreviewWrap').style.display = 'none';
+}
+function clearBannerImage() {
+  document.getElementById('bnImage').value = '';
+  document.getElementById('bnImageFile').value = '';
+  _showBannerImagePreview('');
+  _syncBannerBgSwatches();
+  _updateBannerRoutineImageHint();
+}
 async function handleRoutinePhotoUpload(e) {
   const file = e.target.files[0];
   if (!file) return;
   const url = await _rtUploadImage(file, '-ex');
   if (!url) return;
-  rtExampleUrl = url;
+  rtExampleUrl = url; rtExampleCleared = false;
   document.getElementById('rtPhotoPreview').src = rtExampleUrl;
   document.getElementById('rtPhotoPreviewWrap').style.display = '';
 }
@@ -1481,7 +1507,7 @@ function editRoutineAdmin(id) {
   editRoutineAdminId = id;
   rtEmoji = r.emoji || '🌱';
   rtCoverUrl = r.coverImageUrl || null;
-  rtExampleUrl = r.exampleImageUrl || null;
+  rtExampleUrl = r.exampleImageUrl || null; rtExampleCleared = false;
   rtLogoUrl = r.sponsorLogoUrl || null; rtLogoColor = r.sponsorLogoColor || null;
   document.getElementById('rtName').value = r.title || '';
   document.getElementById('rtPartner').value = r.partnerOrg || '';
@@ -1604,6 +1630,7 @@ async function submitRoutineAdmin() {
     cover_image_url: rtCoverUrl, pinned, camera_only: cameraOnly,
   };
   if (rtExampleUrl) payload.example_image_url = rtExampleUrl;
+  else if (rtExampleCleared) payload.example_image_url = null;  // 수정 중 ✕로 지운 경우만 비움(칸이 없던 옛 루틴은 안 건드림)
   // 후원 기관 칸이 없던(마이그레이션 2026-12-07g 전) 루틴은 값이 있을 때만 컬럼을 건드림
   const _prevRow = editRoutineAdminId ? (routineRows.find(x => x.id === editRoutineAdminId) || {}) : {};
   if (sponsor || _prevRow.sponsorOrg) payload.sponsor_org = sponsor || null;
