@@ -45,6 +45,11 @@
   thead th:hover { color:#2E33BC; }
   tbody td { padding:10px 12px; font-size:13px; border-bottom:1px solid #f2f2f2; white-space:nowrap; }
   tbody tr:hover { background:#fafbff; }
+  /* 사람 목록 표: 앞쪽 열(체크·사진·닉네임·실명·생년월일)은 가로로 밀어도 왼쪽에 고정 — 위치(left)는 _applyColPin이 계산 */
+  td.pin, th.pin { position:sticky; z-index:1; background:#fff; }
+  thead th.pin { z-index:2; background:#fafafa; }
+  tbody tr:hover td.pin { background:#fafbff; }
+  .pin-last { box-shadow:1px 0 0 #eee, 6px 0 6px -4px rgba(0,0,0,0.18); }
   .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; font-weight:600; }
   .pill-approved { background:#EAF3DE; color:#3B6D11; }
   .pill-pending { background:#FFF3CD; color:#856404; }
@@ -153,10 +158,10 @@
   </header>
 
   <div class="tabs">
+    <button class="tab-btn" id="tabRoutineBtn" onclick="switchTab('routine')">루틴</button>
     <button class="tab-btn active" id="tabYouthBtn" onclick="switchTab('youth')">청소년</button>
     <button class="tab-btn" id="tabKkBtn" onclick="switchTab('kkutjjang')">끗짱</button>
     <button class="tab-btn" id="tabObsBtn" onclick="switchTab('observer')">참관</button>
-    <button class="tab-btn" id="tabRoutineBtn" onclick="switchTab('routine')">루틴</button>
     <button class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
     <button class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 알림 보내기</button>
     <button class="tab-btn" id="tabRewardBtn" onclick="switchTab('reward')">🎁 리워드</button>
@@ -2705,6 +2710,27 @@ async function grantNadaeum() {
   resetGrantUserSearch();
 }
 
+// 앞의 n개 열을 왼쪽에 고정(PC 화면 너비 900px 이상에서만 — 폰에서는 고정 열이 화면을 다 차지해서 제외)
+let _pinN = 0;
+function _applyColPin(n) {
+  if (n !== undefined) _pinN = n;
+  const table = document.querySelector('#tableWrap table');
+  if (!table || !table.tHead || !table.tHead.rows[0]) return;
+  table.querySelectorAll('.pin').forEach(c => { c.classList.remove('pin', 'pin-last'); c.style.left = ''; });
+  if (!_pinN || window.innerWidth < 900) return;
+  const head = table.tHead.rows[0];
+  const lefts = []; let x = 0;
+  for (let i = 0; i < _pinN && i < head.cells.length; i++) { lefts.push(x); x += head.cells[i].getBoundingClientRect().width; }
+  Array.from(table.rows).forEach(tr => {
+    if (tr.classList.contains('empty-row')) return;
+    for (let i = 0; i < lefts.length; i++) {
+      const c = tr.cells[i]; if (!c) continue;
+      c.classList.add('pin'); if (i === lefts.length - 1) c.classList.add('pin-last');
+      c.style.left = lefts[i] + 'px';
+    }
+  });
+}
+window.addEventListener('resize', () => { if (_pinN) _applyColPin(); });
 function renderYouthTable() {
   let rows = sortRows(_filteredYouth());
   document.getElementById('yCount').textContent = `${rows.length}명`;
@@ -2746,6 +2772,7 @@ function renderYouthTable() {
       <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
     </tr>`).join('') : `<tr class="empty-row"><td colspan="15">조건에 맞는 청소년이 없어요</td></tr>`;
   renderBulkBar();
+  _applyColPin(5);
 }
 
 // 운영진이 체험·테스트용으로 만든 청소년 역할 계정(예: 담당 끗짱의 별도 청소년 계정)을 루틴 참여인원·
@@ -2793,6 +2820,7 @@ function renderKkTable() {
       <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
     </tr>`).join('') : `<tr class="empty-row"><td colspan="10">조건에 맞는 끗짱이 없어요</td></tr>`;
   renderBulkBar();
+  _applyColPin(4);
 }
 
 function renderObsTable() {
@@ -2825,6 +2853,7 @@ function renderObsTable() {
       <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
     </tr>`).join('') : `<tr class="empty-row"><td colspan="10">조건에 맞는 참관 계정이 없어요 — 끗짱 탭에서 「참관으로 지정」하면 여기로 와요</td></tr>`;
   renderBulkBar();
+  _applyColPin(4);
 }
 // 학교밖센터 담당자 등은 끗짱으로 가입한 뒤 관리자가 참관으로 바꿔 지정함(가입 화면을 단순하게 유지).
 // 참관으로 바꾸면 그 자리에서 승인 처리되고, 이어서 「참관」 탭에서 볼 수 있는 루틴을 지정함
