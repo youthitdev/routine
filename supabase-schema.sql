@@ -4486,3 +4486,47 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- [마이그레이션 2026-12-07b] 루틴 시작일 오전 9시(한국 시간) 앱 푸시 「오늘부터 루틴이 시작돼요」
+-- · 매일 UTC 00:00(= 한국 09:00)에 실행. 오늘이 시작일인 기획루틴(상시 모집 제외)의 승인된 참여자(담당 끗짱 제외)에게 앱 알림
+-- · 시작일 당일에 OT가 있는 루틴은 건너뜀 — OT 당일 안내(send_meeting_day_notices)가 대신 나가고, OT에서 루틴을 시작함
+-- · 같은 사람·같은 루틴은 하루에 한 번만(수동 재실행해도 중복 안 감). 알림톡은 템플릿 승인 후 별도 추가 예정
+-- =====================================================
+CREATE OR REPLACE FUNCTION send_routine_start_notices()
+RETURNS void AS $$
+DECLARE
+  r record;
+  m record;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  ttl text := '🚀 오늘부터 루틴 시작!';
+BEGIN
+  FOR r IN
+    SELECT id, title, led_by, kickoff_at
+    FROM routines
+    WHERE coalesce(archived, false) = false
+      AND coalesce(is_free, false) = false
+      AND status IN ('recruit', 'active')
+      AND start_date = today
+      AND NOT (kickoff_at IS NOT NULL AND (kickoff_at AT TIME ZONE 'Asia/Seoul')::date = today)
+  LOOP
+    FOR m IN
+      SELECT user_id FROM routine_participants
+      WHERE routine_id = r.id AND status = 'approved' AND user_id IS DISTINCT FROM r.led_by
+    LOOP
+      CONTINUE WHEN EXISTS (
+        SELECT 1 FROM notifications
+        WHERE user_id = m.user_id AND title = ttl AND link = '/routine/?routine=' || r.id
+          AND (created_at AT TIME ZONE 'Asia/Seoul')::date = today
+      );
+      PERFORM notify_push(m.user_id, ttl, '"' || r.title || '" 루틴이 오늘 시작돼요. 첫 인증을 남겨 보세요!', '/routine/?routine=' || r.id);
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM anon;
+
+SELECT cron.unschedule('hankkut-routine-start')
+ WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-routine-start');
+SELECT cron.schedule('hankkut-routine-start', '0 0 * * *', 'SELECT send_routine_start_notices()');
