@@ -4433,9 +4433,9 @@ function selectApplyDuration(n){
 // OT·공유회 일정 확인 질문(자동) — 일정이 입력돼 있고 아직 안 지난 것만. 신청자가 일정 문구를 그대로 따라 적어야 신청됨(2026-12-07)
 function _applyAutoQs(r){
   const out=[]; if(!r || r.isFree) return out;
-  const now=Date.now(), wds=['일','월','화','수','목','금','토'];
+  const now=Date.now(), wds=['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
   const when=iso=>{ const d=new Date(iso), h=d.getHours(), m=d.getMinutes();
-    return `${d.getMonth()+1}/${d.getDate()}(${wds[d.getDay()]}) ${h<12?'오전':'오후'} ${h%12||12}시${m?` ${m}분`:''}`; };
+    return `${d.getMonth()+1}/${d.getDate()} ${wds[d.getDay()]} ${h<12?'오전':'오후'} ${h%12||12}시${m?` ${m}분`:''}`; };
   [['OT',r.kickoffAt],['공유회',r.closingAt]].forEach(([label,iso])=>{
     if(iso && new Date(iso).getTime()>now){ const ans=when(iso); out.push({label, ans, q:`${label} 일정 확인: ${ans}`}); }
   });
@@ -4459,7 +4459,7 @@ function openApplyOverlay(id){
     + _applyAutoQs(r).map((a,i)=>`
     <div><div class="field-label">${a.label} 일정 확인 <span class="required">* 필수</span></div>
     <div style="display:flex;align-items:center;gap:8px;background:#f0f1fb;border-radius:10px;padding:10px 12px;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;color:#fff;background:#2E33BC;border-radius:6px;padding:1px 7px;flex:none;">${a.label}</span><span style="font-size:15px;font-weight:800;color:#2E33BC;">${a.ans}</span></div>
-    <div style="font-size:12px;color:#888;margin-bottom:6px;">확인하셨다면 위 일정을 그대로 따라 적어주세요. (「${a.label}」 글자는 빼고 날짜·요일·시간만)</div>
+    <div style="font-size:12px;color:#888;margin-bottom:6px;">확인하셨다면 위 일정을 그대로 따라 적어주세요. ${a.label} 글자는 빼고 날짜·요일·시간만 적어요.</div>
     <input type="text" id="applyAuto_${i}" maxlength="30" placeholder="위 일정을 그대로 따라 적어주세요" autocomplete="off"></div>`).join('');
   openOverlay('applyRoutineOverlay');
 }
