@@ -3169,7 +3169,7 @@ function renderRoutineGrid(type, q) {
         <div class="rc-scrim"></div>
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${sl?`<span class="rc-status" style="background:${bb};color:${bc};${r.pinned?'right:38px;':''}">${sl}</span>`:''}
-        <span class="rc-people">👤 ${peopleTxt}</span>
+        ${isDone?'':`<span class="rc-people">👤 ${peopleTxt}</span>`}
         ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:${cardBg};">
