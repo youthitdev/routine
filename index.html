@@ -128,6 +128,8 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .routine-card .rc-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 34%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.42) 100%); }
 .routine-card .rc-status { position: absolute; top: 8px; right: 8px; font-size: 10px; padding: 3px 9px; border-radius: 10px; font-weight: 700; white-space: nowrap; }
 .routine-card .rc-people { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(0,0,0,0.42); padding: 3px 8px; border-radius: 8px; }
+/* 완료된 루틴은 썸네일을 흑백+살짝 흐리게 — 진행 중 카드와 구분(2026-12-07). 배지·글자는 그대로 */
+.routine-card .rc-dim > img, .routine-card .rc-dim > div:first-child { filter: grayscale(1) blur(2px) brightness(0.95); transform: scale(1.06); }
 .routine-card .rc-emoji { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,0.92); display: flex; align-items: center; justify-content: center; font-size: 15px; }
 .routine-card .rc-body { padding: 10px 12px 12px; }
 .active-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; padding: 0 16px 8px; }
@@ -3175,7 +3177,7 @@ function renderRoutineGrid(type, q) {
     </div>`;
     }
     return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="border:${bw} solid ${cardBorder};">
-      <div class="rc-cover">
+      <div class="rc-cover${isDone?' rc-dim':''}">
         ${coverInner}
         <div class="rc-scrim"></div>
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
@@ -6173,7 +6175,7 @@ function kFilterRoutine(type,el) {
       : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;font-size:46px;">${r.emoji}</div>`;
     const pending=(r.applicants||[]).filter(a=>a.status==='pending').length;
     return `<div class="routine-card" onclick="${isActive&&!isOpenFree?`openKRoutineFeed(${r.id})`:`openKRoutineDetail(${r.id})`}" style="border:${bw} solid ${cardBorder};">
-      <div class="rc-cover">
+      <div class="rc-cover${isDone?' rc-dim':''}">
         ${coverInner}
         <div class="rc-scrim"></div>
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
