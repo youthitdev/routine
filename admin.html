@@ -164,8 +164,8 @@
   </header>
 
   <div class="tabs">
-    <button class="tab-btn" id="tabRoutineBtn" onclick="switchTab('routine')">루틴</button>
-    <button class="tab-btn active" id="tabYouthBtn" onclick="switchTab('youth')">청소년</button>
+    <button class="tab-btn active" id="tabRoutineBtn" onclick="switchTab('routine')">루틴</button>
+    <button class="tab-btn" id="tabYouthBtn" onclick="switchTab('youth')">청소년</button>
     <button class="tab-btn" id="tabKkBtn" onclick="switchTab('kkutjjang')">끗짱</button>
     <button class="tab-btn" id="tabObsBtn" onclick="switchTab('observer')">참관</button>
     <button class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
@@ -837,9 +837,10 @@ async function enter() {
   populateSidoOptions();
   initAdminPush();
   await loadData();
-  // 알림을 눌러 들어온 경우(?tab=…) 그 탭으로 바로 이동
+  // 알림을 눌러 들어온 경우(?tab=…) 그 탭으로 바로 이동, 아니면(접속·새로고침) 루틴 탭에서 시작
   const _t = new URLSearchParams(location.search).get('tab');
-  if (_t && document.getElementById('tab' + {youth:'Youth',kkutjjang:'Kk',observer:'Obs',routine:'Routine'}[_t] + 'Btn')) switchTab(_t);
+  const _okT = _t && document.getElementById('tab' + {youth:'Youth',kkutjjang:'Kk',observer:'Obs',routine:'Routine'}[_t] + 'Btn');
+  switchTab(_okT ? _t : 'routine');
 }
 
 // ===== 푸시 알림 (이 기기에서 회원가입·루틴 신청 알림 받기) =====
