@@ -4625,3 +4625,46 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM authenticated;
 REVOKE EXECUTE ON FUNCTION send_routine_start_notices() FROM anon;
+
+-- [마이그레이션 2026-12-07e] 학교밖청소년 전용 루틴은 재학 상태가 「학교 밖 청소년」 또는 「대안학교」인 승인자만 신청
+-- · 이전엔 서류 승인(verify_status=approved)만 확인해서, 재학 중으로 승인된 청소년도 학교밖 전용 루틴에 신청할 수 있었음
+-- · 관리자 승인 화면에서 재학 상태를 확정하도록 바꾼 것(2026-12-07)과 짝. 관리자 계정은 예외(테스트용)
+-- · 기존 참여자는 건드리지 않음(신규 신청만 막음). 전체 대상 루틴(eligibility='all')은 변화 없음
+CREATE OR REPLACE FUNCTION guard_participant_apply() RETURNS TRIGGER AS $$
+DECLARE
+  u_role text; u_verify text; u_required boolean; u_school text; r_elig text; r_start date; r_end date;
+  r_is_free boolean; r_status text;
+BEGIN
+  SELECT role, verify_status, verify_required, school_status INTO u_role, u_verify, u_required, u_school FROM profiles WHERE id = NEW.user_id;
+  IF u_role IN ('kkutjjang', 'observer') AND NOT is_admin() THEN
+    RAISE EXCEPTION '끗짱·참관 계정은 루틴에 참여 신청할 수 없어요';
+  END IF;
+  IF u_role = 'youth' AND COALESCE(u_required, false) AND COALESCE(u_verify, 'none') <> 'approved' AND NOT is_admin() THEN
+    RAISE EXCEPTION '청소년 인증서류가 승인된 뒤에 신청할 수 있어요';
+  END IF;
+  SELECT eligibility, recruit_start_date, recruit_end_date, is_free, status
+    INTO r_elig, r_start, r_end, r_is_free, r_status FROM routines WHERE id = NEW.routine_id;
+  IF r_elig = 'out_of_school' AND COALESCE(u_verify,'none') <> 'approved' THEN
+    RAISE EXCEPTION '학교밖청소년 확인서 승인 후 신청할 수 있어요';
+  END IF;
+  IF r_elig = 'out_of_school' AND COALESCE(u_school,'') NOT IN ('out_of_school','alternative') AND NOT is_admin() THEN
+    RAISE EXCEPTION '학교밖청소년 전용 루틴이에요. 재학 중인 청소년은 신청할 수 없어요';
+  END IF;
+  IF r_is_free THEN
+    IF r_status IN ('done','cancelled') THEN
+      RAISE EXCEPTION '이 루틴은 더 이상 신청할 수 없어요';
+    END IF;
+    IF NEW.duration_days IS NULL OR NEW.duration_days NOT IN (5,15,30,66,100) THEN
+      RAISE EXCEPTION '참여 기간을 선택해주세요';
+    END IF;
+  ELSE
+    IF r_start IS NOT NULL AND CURRENT_DATE < r_start THEN
+      RAISE EXCEPTION '아직 모집 시작 전이에요';
+    END IF;
+    IF r_end IS NOT NULL AND CURRENT_DATE > r_end THEN
+      RAISE EXCEPTION '모집이 마감됐어요';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

@@ -4380,6 +4380,8 @@ function openRoutineDetail(id) {
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 아직 모집 시작 전이에요<br>모집 시작일: ${r.recruitStartDate.slice(2).replace(/-/g,'.')}</div>`
       : afterRecruitEnd
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 모집이 마감됐어요</div>`
+      : (currentUser && r.eligibility==='out_of_school' && state.youth.verifyStatus==='approved' && !ADMINS.includes(currentUser.email) && !['out_of_school','alternative'].includes(state.youth.schoolStatus))
+      ? `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;">🎓 학교밖청소년 전용 루틴이에요<br>재학 중인 청소년은 신청할 수 없어요</div>`
       : !currentUser
       ? `<button class="primary-btn" onclick="pendingRoutineId=${r.id};_guestGoLogin()">로그인하고 참여 신청하기</button>
          <div style="font-size:12px;color:#999;text-align:center;margin-top:8px;line-height:1.5;">${needsDoc?'🎓 학교밖청소년 전용 루틴이에요. 로그인한 뒤 MY 탭에서 확인 서류를 내면 신청할 수 있어요.<br>':''}로그인하면 바로 이 루틴으로 돌아와요</div>`
