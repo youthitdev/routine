@@ -177,6 +177,11 @@
       <option value="rejected">반려됨</option>
       <option value="none">미제출</option>
     </select>
+    <select id="yJoin" style="flex-shrink:0;" onchange="renderTable()">
+      <option value="">전체 가입상태</option>
+      <option value="complete">가입 완료</option>
+      <option value="incomplete">가입 미완료</option>
+    </select>
     <select id="yRoutine" style="flex-shrink:0;" onchange="renderTable()"><option value="">전체 참여루틴</option></select>
     <span class="count-badge" id="yCount" style="flex-shrink:0;"></span>
     <button class="export-btn" style="flex-shrink:0;" onclick="exportCSV('youth')">📥 CSV 내보내기</button>
@@ -974,12 +979,15 @@ async function loadData() {
     phone: p.phone || '', sido: p.region_sido || '', sigugun: p.region_sigugun || '',
     schoolStatus: p.school_status || '', verifyStatus: p.verify_status || 'none',
     verifyDocUrl: p.verify_doc_url || null, nadaeum: p.nadaeum || 0, avatarUrl: p.avatar_url || null, excludeStats: !!p.exclude_from_stats,
+    // 카카오로 로그인만 하고 추가 정보 입력을 끝내지 않은 계정 — 앱의 「추가 정보 입력」 화면 조건과 같음(청소년은 실명·생년월일·휴대폰·거주 시/도)
+    incomplete: !(p.real_name && p.birth_date && p.phone && p.region_sido),
     routines: routinesByUser[p.id] || [], createdAt: p.created_at,
   }));
   kkRows = profiles.filter(p => p.role === 'kkutjjang').map(p => ({
     id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '',
     sido: p.region_sido || '', sigugun: p.region_sigugun || '', avatarUrl: p.avatar_url || null,
     status: p.kkutjjang_status || 'none', createdAt: p.created_at,
+    incomplete: !(p.real_name && p.phone),
   }));
 
   // 참관(학교밖센터 담당자 등) — 계정별로 볼 수 있게 지정된 루틴
@@ -988,6 +996,7 @@ async function loadData() {
   obsRows = profiles.filter(p => p.role === 'observer').map(p => ({
     id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '', avatarUrl: p.avatar_url || null,
     status: p.kkutjjang_status || 'none', createdAt: p.created_at,
+    incomplete: !(p.real_name && p.phone),
     routineIds: obsRoutineIds[p.id] || [],
     routineTitles: (obsRoutineIds[p.id] || []).map(id => routineTitleById[id]).filter(Boolean),
   }));
@@ -1033,6 +1042,10 @@ function switchTab(tab) {
   else renderTable();
 }
 
+// 가입 미완료 표시(이름 옆)
+function _incompleteBadge(r) {
+  return r.incomplete ? ' <span class="pill" style="background:#FFF3CD;color:#856404;font-weight:600;white-space:nowrap;" title="카카오 로그인만 하고 추가 정보 입력을 끝내지 않았어요. 앱에는 들어오지 못한 상태예요">⚠️ 가입 미완료</span>' : '';
+}
 function _filteredYouth() {
   const q = document.getElementById('ySearch').value.trim().toLowerCase();
   const sido = document.getElementById('ySido').value;
@@ -1040,7 +1053,10 @@ function _filteredYouth() {
   const school = document.getElementById('ySchoolStatus').value;
   const verify = document.getElementById('yVerify').value;
   const routine = document.getElementById('yRoutine').value;
+  const join = document.getElementById('yJoin').value;
   return youthRows.filter(r => {
+    if (join === 'complete' && r.incomplete) return false;
+    if (join === 'incomplete' && !r.incomplete) return false;
     if (q && !(r.name.toLowerCase().includes(q) || r.realName.toLowerCase().includes(q) || r.phone.includes(q))) return false;
     if (sido && r.sido !== sido) return false;
     if (sigugun && r.sigugun !== sigugun) return false;
@@ -1558,7 +1574,7 @@ function toggleChartEmpty(id, isEmpty) {
 }
 function renderRegionChart() {
   const counts = {};
-  youthRows.forEach(r => { const key = r.sido || '미입력'; counts[key] = (counts[key] || 0) + 1; });
+  youthRows.filter(r => !r.incomplete).forEach(r => { const key = r.sido || '미입력'; counts[key] = (counts[key] || 0) + 1; });
   const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   toggleChartEmpty('chartRegion', entries.length === 0);
   if (!entries.length) return;
@@ -1571,7 +1587,7 @@ function renderRegionChart() {
 }
 function renderSchoolChart() {
   const counts = { out_of_school: 0, enrolled: 0, alternative: 0, none: 0 };
-  youthRows.forEach(r => { const k = r.schoolStatus || 'none'; counts[k] = (counts[k] || 0) + 1; });
+  youthRows.filter(r => !r.incomplete).forEach(r => { const k = r.schoolStatus || 'none'; counts[k] = (counts[k] || 0) + 1; });
   const labels = ['학교 밖 청소년', '재학 중', '대안학교', '미입력'];
   const data = [counts.out_of_school, counts.enrolled, counts.alternative, counts.none];
   toggleChartEmpty('chartSchool', data.reduce((a, b) => a + b, 0) === 0);
@@ -1632,16 +1648,18 @@ function _syncStatsCheckAll() {
   if (all) all.checked = _lastCompletionList.length > 0 && _lastCompletionList.every(c => statsSelectedRoutines.has(c.id));
 }
 function renderStatsView() {
-  const verifiedYouth = youthRows.filter(r => r.verifyStatus === 'approved').length;
-  const approvedKk = kkRows.filter(r => r.status === 'approved').length;
+  const doneYouth = youthRows.filter(r => !r.incomplete), doneKk = kkRows.filter(r => !r.incomplete);
+  const incompleteCnt = (youthRows.length - doneYouth.length) + (kkRows.length - doneKk.length);
+  const verifiedYouth = doneYouth.filter(r => r.verifyStatus === 'approved').length;
+  const approvedKk = doneKk.filter(r => r.status === 'approved').length;
   const activeRoutines = routineRows.filter(r => r.status === 'active' && !r.archived);
   const doneRoutines = routineRows.filter(r => r.status === 'done' && !r.archived);
   const recruitRoutines = routineRows.filter(r => r.status === 'recruit' && !r.archived);
 
-  document.getElementById('kpiYouth').textContent = `${youthRows.length}명`;
-  document.getElementById('kpiYouthSub').textContent = `서류승인 ${verifiedYouth}명`;
-  document.getElementById('kpiKk').textContent = `${kkRows.length}명`;
-  document.getElementById('kpiKkSub').textContent = `승인 ${approvedKk}명`;
+  document.getElementById('kpiYouth').textContent = `${doneYouth.length}명`;
+  document.getElementById('kpiYouthSub').textContent = `서류승인 ${verifiedYouth}명` + (youthRows.length - doneYouth.length ? ` · 가입 미완료 ${youthRows.length - doneYouth.length}명 제외` : '');
+  document.getElementById('kpiKk').textContent = `${doneKk.length}명`;
+  document.getElementById('kpiKkSub').textContent = `승인 ${approvedKk}명` + (kkRows.length - doneKk.length ? ` · 가입 미완료 ${kkRows.length - doneKk.length}명 제외` : '');
   document.getElementById('kpiActiveRoutine').textContent = `${activeRoutines.length}개`;
   document.getElementById('kpiRoutineSub').textContent = `완료 ${doneRoutines.length}개 · 모집중 ${recruitRoutines.length}개`;
 
@@ -2465,7 +2483,7 @@ function renderYouthTable() {
     <tr>
       <td><input type="checkbox" data-id="${r.id}" onchange="toggleSelect('${r.id}',this)" ${selectedIds.has(r.id)?'checked':''}></td>
       <td>${_adminAvatarHtml(r)}</td>
-      <td>${r.name}</td>
+      <td>${r.name}${_incompleteBadge(r)}</td>
       <td>${r.realName || '-'}</td>
       <td>${r.birthDate || '-'}</td>
       <td>${r.phone || '-'}</td>
@@ -2517,7 +2535,7 @@ function renderKkTable() {
     <tr>
       <td><input type="checkbox" data-id="${r.id}" onchange="toggleSelect('${r.id}',this)" ${selectedIds.has(r.id)?'checked':''}></td>
       <td>${_adminAvatarHtml(r)}</td>
-      <td>${r.name}</td>
+      <td>${r.name}${_incompleteBadge(r)}</td>
       <td>${r.realName || '-'}</td>
       <td>${r.phone || '-'}</td>
       <td>${r.sido ? `${r.sido} ${r.sigugun||''}` : '-'}</td>
@@ -2546,7 +2564,7 @@ function renderObsTable() {
     <tr>
       <td><input type="checkbox" data-id="${r.id}" onchange="toggleSelect('${r.id}',this)" ${selectedIds.has(r.id)?'checked':''}></td>
       <td>${_adminAvatarHtml(r)}</td>
-      <td>${r.name}</td>
+      <td>${r.name}${_incompleteBadge(r)}</td>
       <td>${r.realName || '-'}</td>
       <td>${r.phone || '-'}</td>
       <td><span class="pill ${STATUS_CLASS[r.status]||'pill-none'}">${STATUS_LABEL[r.status]||'-'}</span></td>
