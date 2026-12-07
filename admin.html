@@ -50,6 +50,12 @@
   thead th.pin { z-index:2; background:#fafafa; }
   tbody tr:hover td.pin { background:#fafbff; }
   .pin-last { box-shadow:1px 0 0 #eee, 6px 0 6px -4px rgba(0,0,0,0.18); }
+  /* 사람·루틴 목록 표(PC): 표 안에서 세로로 스크롤하고 머리줄(사진·닉네임…)은 위에 고정 */
+  @media (min-width:900px) {
+    #tableWrap .tbl-scroll { max-height:calc(100vh - 120px); overflow:auto; }
+    #tableWrap thead th { position:sticky; top:0; z-index:3; box-shadow:0 1px 0 #eee; }
+    #tableWrap thead th.pin { z-index:4; }
+  }
   .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; font-weight:600; }
   .pill-approved { background:#EAF3DE; color:#3B6D11; }
   .pill-pending { background:#FFF3CD; color:#856404; }
