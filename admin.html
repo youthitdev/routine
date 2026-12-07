@@ -1806,7 +1806,13 @@ function _rrDT(iso) {
   return `${d.getMonth()+1}월 ${d.getDate()}일(${_RR_WD[d.getDay()]}) ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 // 순수 함수: 데이터 → 보고서 HTML (표시용 문서 전체). certs/participants는 호출부에서 모아서 넘김
-function buildResultReportHtml(r, members, certs, interactions) {
+function _rrNum(i) { // ❶~❿, ⓫~⓴, 그 뒤는 (21)
+  if (i < 10) return String.fromCharCode(0x2776 + i);
+  if (i < 20) return String.fromCharCode(0x246B + i - 10);
+  return `(${i + 1})`;
+}
+function buildResultReportHtml(r, members, certs, interactions, reviews) {
+  reviews = reviews || [];
   const days = _routineDayCount(r.startDate, r.endDate);
   const goal = Math.max(1, Math.floor(days * (r.completionRatio || 67) / 100));
   const certBy = {};
@@ -1849,7 +1855,7 @@ th,td { border:1px solid #444; padding:6px 8px; } th { background:#e3e3e3; } .c 
 .hint { background:#FFF8E1; } .fill, .fld { background:#FFF8E1; }
 @media print { body { background:#fff; } .bar,.noprint { display:none !important; } #doc { margin:0; padding:0; width:auto; } .fill,.fld,.hint { background:none !important; } .pbox { border:0; padding:0; } .pbox:not(:has(img)) { display:none; } .pimgs img { max-width:48%; } tr, .pbox { page-break-inside:avoid; } }
 </style></head><body>
-<div class="bar noprint"><button onclick="window.print()">🖨 인쇄 / PDF로 저장</button><span>노란 칸(리워드 지급·만족도·의견)과 사진은 직접 입력하세요. 문서 어디든 눌러서 고칠 수 있어요. 입력한 내용은 저장되지 않으니 입력한 뒤 바로 인쇄·저장해 주세요.</span></div>
+<div class="bar noprint"><button onclick="window.print()">🖨 인쇄 / PDF로 저장</button><span>노란 칸(리워드 지급·만족도)과 사진은 직접 입력하세요. 후기·소감은 앱에 올라온 참가자 후기 글에서 가져왔어요(작성자 이름은 싣지 않아요). 문서 어디든 눌러서 고칠 수 있어요. 입력한 내용은 저장되지 않으니 입력한 뒤 바로 인쇄·저장해 주세요.</span></div>
 <div id="doc" contenteditable="true">
 <h1>2026 유스보이스 한끗루틴${org}<br>${monthTxt}활동 결과보고</h1>
 <div class="date">${_rrEsc(ym)}</div>
@@ -1870,7 +1876,7 @@ ${hasKick ? photoBox(`${monthTxt}오리엔테이션 단체 사진`) : ''}${hasCl
 <div class="li">① 만족도 조사 참여 인원: <span class="fld">&nbsp;&nbsp;&nbsp;&nbsp;</span>명</div>
 <div class="sub">- <span class="fld">&nbsp;&nbsp;&nbsp;&nbsp;</span>%가 ‘한끗루틴’ 참여에 만족한다고 응답: 평균 <span class="fld">&nbsp;&nbsp;&nbsp;</span>점</div>
 <div class="sub">- <span class="fld">&nbsp;&nbsp;&nbsp;&nbsp;</span>%가 ‘한끗루틴’ 재참여를 희망한다고 응답: 평균 <span class="fld">&nbsp;&nbsp;&nbsp;</span>점</div>
-<div class="opin"><div class="h">‘한끗루틴’ 참여 관련 기타 의견</div><div class="b hint">❶ <br>❷ <br>❸ </div></div>
+<div class="opin"><div class="h">참가자 후기·소감</div><div class="b${reviews.length ? '' : ' hint'}">${reviews.length ? reviews.map((t, i) => `<div style="margin:0 0 10px;">${_rrNum(i)} ${_rrEsc(t).replace(/\r?\n/g, '<br>')}</div>`).join('') : '❶ <br>❷ <br>❸ '}</div></div>
 <p style="text-align:center;margin-top:28px;font-size:12px;">본 보고서는 유스보이스와 협업 센터가 함께 만든 변화를 바탕으로 제작·제공되었습니다.</p>
 </div></body></html>`;
 }
@@ -1897,7 +1903,11 @@ async function openResultReport(routineId) {
       interactions = (lk.count || 0) + (cm.count || 0);
     }
     const memberIds = new Set(members.map(m => m.id));
-    const html = buildResultReportHtml(r, members, list.filter(c => memberIds.has(c.user_id)), interactions);
+    // 참가자가 앱에서 이 루틴에 남긴 후기(커뮤니티 후기 글)를 소감으로 가져옴 — 작성자 이름은 싣지 않음
+    let reviews = [];
+    const { data: posts } = await sb.from('posts').select('author_id,title,content,created_at').eq('type', 'review').eq('routine_id', r.id).order('created_at', { ascending: true });
+    reviews = (posts || []).filter(p => memberIds.has(p.author_id)).map(p => (p.content || p.title || '').trim()).filter(Boolean);
+    const html = buildResultReportHtml(r, members, list.filter(c => memberIds.has(c.user_id)), interactions, reviews);
     w.document.open(); w.document.write(html); w.document.close();
     // 사진 추가(문서 안 인라인 핸들러가 부름) — 이미지를 읽어 그 칸에 넣음
     w.addPhotos = function (input) {
