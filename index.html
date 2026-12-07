@@ -3155,7 +3155,7 @@ function renderRoutineGrid(type, q) {
         <div class="rc-scrim"></div>
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};${r.pinned?'right:38px;':''}">${bigBadge}</span>`:''}
-        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
+        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:#fff;padding:14px 16px 16px;">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
@@ -3185,7 +3185,7 @@ function renderRoutineGrid(type, q) {
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${sl?`<span class="rc-status" style="background:${bb};color:${bc};${r.pinned?'right:38px;':''}">${sl}</span>`:''}
         ${isDone?'':`<span class="rc-people">👤 ${peopleTxt}</span>`}
-        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
+        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:${cardBg};">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_hostLogoHtml(r,20)}<span style="font-size:11px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</span></div>
@@ -4327,7 +4327,7 @@ function openRoutineDetail(id) {
   document.getElementById('rdSub').textContent=r.period;
   document.getElementById('rdTitle').textContent=r.emoji+' '+r.title;
   let body=`${r.coverImageUrl?`<img src="${r.coverImageUrl}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;">`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-    ${r.eligibility==='out_of_school'?`<div style="font-size:12px;color:#fff;font-weight:600;background:#FF6B00;padding:4px 9px;border-radius:12px;">🎓 학교밖청소년 전용</div>`:''}
+    ${r.eligibility==='out_of_school'?`<div style="font-size:12px;color:#fff;font-weight:600;background:#FF6B00;padding:4px 9px;border-radius:12px;">학교밖청소년 전용</div>`:''}
     <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#2E33BC;font-weight:600;background:#f0f1fb;padding:3px 10px 3px 4px;border-radius:14px;">${_hostLogoHtml(r,22)}${_hostName(r)}</div>
     ${r.partnerOrg&&r.partnerOrg!==_hostName(r)?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">💗 ${_escHtml(r.partnerOrg)}</div>`:''}
     ${r.leaderName?`<div style="font-size:12px;color:#3B6D11;font-weight:600;background:#EAF3DE;padding:4px 9px;border-radius:12px;">끗짱 · ${_escHtml(r.leaderName)}</div>`:''}
@@ -4370,7 +4370,7 @@ function openRoutineDetail(id) {
       : (needsDoc && currentUser)
       ? (state.youth.verifyStatus==='pending'
         ? `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;">⏳ 서류를 검토 중이에요<br>승인되면 알림으로 알려드려요. 그때 신청할 수 있어요</div>`
-        : `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;margin-bottom:10px;">${state.youth.verifyStatus==='rejected'?'⚠️ 제출한 서류가 반려됐어요. 다시 제출해주세요<br>':''}${r.eligibility==='out_of_school'?'🎓 학교밖청소년 전용 루틴이에요<br>':''}루틴을 신청하려면 <b>청소년 인증서류 제출</b>이 필요해요</div>
+        : `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;margin-bottom:10px;">${state.youth.verifyStatus==='rejected'?'⚠️ 제출한 서류가 반려됐어요. 다시 제출해주세요<br>':''}${r.eligibility==='out_of_school'?'학교밖청소년 전용 루틴이에요<br>':''}루틴을 신청하려면 <b>청소년 인증서류 제출</b>이 필요해요</div>
         <button class="primary-btn" onclick="openVerifyGuide(${r.id})">📄 인증서류 제출하기</button>`)
       : isPending
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:14px;color:#888;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -4387,10 +4387,10 @@ function openRoutineDetail(id) {
       : afterRecruitEnd
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 모집이 마감됐어요</div>`
       : (currentUser && r.eligibility==='out_of_school' && state.youth.verifyStatus==='approved' && !ADMINS.includes(currentUser.email) && !['out_of_school','alternative'].includes(state.youth.schoolStatus))
-      ? `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;">🎓 학교밖청소년 전용 루틴이에요<br>재학 중인 청소년은 신청할 수 없어요</div>`
+      ? `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;">학교밖청소년 전용 루틴이에요<br>재학 중인 청소년은 신청할 수 없어요</div>`
       : !currentUser
       ? `<button class="primary-btn" onclick="pendingRoutineId=${r.id};_guestGoLogin()">로그인하고 참여 신청하기</button>
-         <div style="font-size:12px;color:#999;text-align:center;margin-top:8px;line-height:1.5;">${needsDoc?'🎓 학교밖청소년 전용 루틴이에요. 로그인한 뒤 MY 탭에서 확인 서류를 내면 신청할 수 있어요.<br>':''}로그인하면 바로 이 루틴으로 돌아와요</div>`
+         <div style="font-size:12px;color:#999;text-align:center;margin-top:8px;line-height:1.5;">${needsDoc?'학교밖청소년 전용 루틴이에요. 로그인한 뒤 MY 탭에서 확인 서류를 내면 신청할 수 있어요.<br>':''}로그인하면 바로 이 루틴으로 돌아와요</div>`
       : `<button class="primary-btn" onclick="openApplyOverlay(${r.id})">참여 신청하기</button>`
     }`;
   else if(r.status==='cancelled') body+=`
@@ -6208,7 +6208,7 @@ function kFilterRoutine(type,el) {
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}<span class="rc-status" style="background:${bb};color:${bc};${r.pinned?'right:38px;':''}">${sl}</span>
         ${isDone?'':`<span class="rc-people">👤 ${r.people}명</span>`}
-        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">🎓 학교밖 전용</span>`:''}
+        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">학교밖 전용</span>`:''}
       </div>
       <div class="rc-body" style="background:${cardBg};">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_hostLogoHtml(r,20)}<span style="font-size:11px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_hostName(r)}</span></div>

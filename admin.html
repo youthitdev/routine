@@ -1202,7 +1202,7 @@ function renderRoutineTable() {
       <td>${r.startDate} ~ ${r.endDate}</td>
       <td>${r.people}/${r.maxPeople}${r.minPeople?` (최소 ${r.minPeople})`:''}${r.pending?` <span class="pill" style="background:#FFF3CD;color:#856404;">대기 ${r.pending}</span>`:''}</td>
       <td>${r.leaderName}</td>
-      <td>${r.eligibility==='out_of_school'?'<span class="pill" style="background:#FFEBDD;color:#C25400;font-weight:600;">🎓 학교 밖 청소년</span>':'<span style="color:#666;font-size:12.5px;">청소년 누구나</span>'}</td>
+      <td>${r.eligibility==='out_of_school'?'<span class="pill" style="background:#FFEBDD;color:#C25400;font-weight:600;">학교 밖 청소년</span>':'<span style="color:#666;font-size:12.5px;">청소년 누구나</span>'}</td>
       <td>${r.archived?'<span class="pill pill-rejected">보관됨</span>':'-'}</td>
       <td class="rt-act">
         <button onclick="openRoutineParticipants(${r.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">참여자 관리</button>
