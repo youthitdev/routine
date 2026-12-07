@@ -3098,6 +3098,9 @@ function renderRoutineGrid(type, q) {
       : (dd>0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;flex-shrink:0;">종료 D-${dd}</span>`:dd===0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;flex-shrink:0;">마지막 날</span>`:'');
     // 하단 정보줄
     const capPct = Math.min(100, Math.round((r.people||0)/(r.maxPeople||1)*100));
+    // 모집 중 카드: 「N명 참여 중 · M자리 남았어요」 — 3자리 이하면 분홍(마감 임박), 정원이 차면 회색
+    const recLeft = Math.max(0, (r.maxPeople||0) - (r.people||0));
+    const recLeftColor = recLeft===0 ? '#888' : recLeft<=3 ? '#FF006C' : '#3B6D11';
     const myPeriod = (r.isFree && isMine && me) ? _personalPeriod(r, me) : null;
     const myDD = myPeriod && myPeriod.endDate ? _dday(myPeriod.endDate) : null;
     const bottom = (isActive && r.isFree && isMine)
@@ -3113,9 +3116,9 @@ function renderRoutineGrid(type, q) {
            <span style="font-size:10px;flex-shrink:0;${r.todayCert?'color:#3B6D11;font-weight:700;':'color:#bbb;'}">${r.todayCert?'오늘 ✓':'오늘 전'}</span>
          </div>`
       : isRecruit
-      ? `<div style="display:flex;align-items:center;gap:6px;margin-top:9px;">
-           <div style="flex:1;height:4px;border-radius:2px;background:#f0f0f0;overflow:hidden;"><div style="height:100%;width:${capPct}%;background:#83CA00;border-radius:2px;"></div></div>
-           <span style="font-size:10px;color:#888;flex-shrink:0;">${r.people}/${r.maxPeople}명</span>
+      ? `<div style="margin-top:9px;">
+           <div style="font-size:12px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;">👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?'정원이 모두 찼어요':`${recLeft}자리 남았어요`}</span></div>
+           <div style="height:4px;border-radius:2px;background:#f0f0f0;overflow:hidden;"><div style="height:100%;width:${capPct}%;background:${recLeft>0&&recLeft<=3?'#FF006C':'#83CA00'};border-radius:2px;"></div></div>
          </div>`
       : `<div style="margin-top:9px;font-size:11px;font-weight:700;color:#B07200;">🏅 ${r.people}명이 함께 완주했어요</div>`;
     const matchedNicks=q?(state.certFeed||[]).filter(c=>c.routineId===r.id&&c.name.toLowerCase().includes(q.toLowerCase())).map(c=>c.name):[];
