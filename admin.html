@@ -292,10 +292,16 @@
         </div>
       </div>
       <div style="margin-bottom:8px;">
-        <div style="font-size:11px;color:#888;margin-bottom:4px;">온라인 모임 (줌, 선택) — 첫날 OT·마지막날 클로징</div>
+        <div style="font-size:11px;color:#888;margin-bottom:4px;">온라인 모임 (줌, 선택) — 첫날 OT·마지막날 클로징 (시간은 기본 오후 8시, 바꿀 수 있어요)</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input type="datetime-local" id="rtKickoff" style="flex:1;min-width:180px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-          <input type="datetime-local" id="rtClosing" style="flex:1;min-width:180px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          <div style="flex:1;min-width:210px;display:flex;gap:6px;">
+            <input type="date" id="rtKickoff" style="flex:1;min-width:0;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+            <input type="time" id="rtKickoffTime" value="20:00" style="width:105px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          </div>
+          <div style="flex:1;min-width:210px;display:flex;gap:6px;">
+            <input type="date" id="rtClosing" style="flex:1;min-width:0;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+            <input type="time" id="rtClosingTime" value="20:00" style="width:105px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          </div>
         </div>
         <input type="url" id="rtMeetingLink" placeholder="줌 링크 (예: https://zoom.us/j/...)" style="width:100%;margin-top:8px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;box-sizing:border-box;">
       </div>
@@ -691,6 +697,18 @@ function _dtLocalStr(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+
+// OT·클로징은 날짜(date)와 시간(time)을 따로 받음 — 시간은 기본 오후 8시(20:00)
+function _dtFill(dateId, iso) {
+  const v = _dtLocalStr(iso);
+  document.getElementById(dateId).value = v ? v.slice(0,10) : '';
+  document.getElementById(dateId + 'Time').value = v ? v.slice(11,16) : '20:00';
+}
+function _dtJoin(dateId) {
+  const d = document.getElementById(dateId).value;
+  if (!d) return '';
+  return d + 'T' + (document.getElementById(dateId + 'Time').value || '20:00');
 }
 
 const REGION_DATA = {
@@ -1248,6 +1266,7 @@ function resetRoutineForm() {
   rtQuestions = []; renderRtQuestions();
   rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null; rtLogoUrl = null; rtLogoColor = null;
   ['rtName','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtMeetingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('rtKickoffTime').value = '20:00'; document.getElementById('rtClosingTime').value = '20:00';
   document.getElementById('rtMaxPeople').value = 10;
   document.getElementById('rtEligibility').value = 'all';
   document.getElementById('rtType').value = 'fixed';
@@ -1351,8 +1370,8 @@ function editRoutineAdmin(id) {
   document.getElementById('rtEnd').value = r.endDate || '';
   document.getElementById('rtMaxPeople').value = r.maxPeople || 10;
   document.getElementById('rtMinPeople').value = r.minPeople || '';
-  document.getElementById('rtKickoff').value = _dtLocalStr(r.kickoffAt);
-  document.getElementById('rtClosing').value = _dtLocalStr(r.closingAt);
+  _dtFill('rtKickoff', r.kickoffAt);
+  _dtFill('rtClosing', r.closingAt);
   document.getElementById('rtMeetingLink').value = r.meetingLink || '';
   document.getElementById('rtDesc').value = r.description || '';
   document.getElementById('rtCertGuide').value = r.certGuide || '';
@@ -1417,8 +1436,8 @@ async function submitRoutineAdmin() {
   const minPeople = document.getElementById('rtMinPeople').value;
   const pointAmount = document.getElementById('rtPointAmount').value;
   const nadaeumEnabled = document.getElementById('rtNadaeumEnabled').checked;
-  const kickoff = document.getElementById('rtKickoff').value;
-  const closing = document.getElementById('rtClosing').value;
+  const kickoff = _dtJoin('rtKickoff');
+  const closing = _dtJoin('rtClosing');
   const meetingLink = document.getElementById('rtMeetingLink').value.trim();
   const pinned = document.getElementById('rtPinned').checked;
   const cameraOnly = document.getElementById('rtCameraOnly').checked;

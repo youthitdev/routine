@@ -141,7 +141,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .required { color: #FF006C; font-size: 12px; }
 textarea { width: 100%; padding: 10px 12px; border: 0.5px solid #ddd; border-radius: 10px; font-size: 14px; font-family: inherit; color: #111; background: #fff; resize: none; line-height: 1.6; }
 textarea:focus { outline: none; border-color: #2E33BC; }
-input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"], input[type="url"], input[type="tel"] { width: 100%; height: 40px; padding: 10px 12px; border: 0.5px solid #ddd; border-radius: 10px; font-size: 14px; font-family: inherit; color: #111; background: #fff; }
+input[type="text"], input[type="number"], input[type="date"], input[type="time"], input[type="datetime-local"], input[type="url"], input[type="tel"] { width: 100%; height: 40px; padding: 10px 12px; border: 0.5px solid #ddd; border-radius: 10px; font-size: 14px; font-family: inherit; color: #111; background: #fff; }
 input:focus { outline: none; border-color: #2E33BC; }
 select { width: 100%; padding: 10px 34px 10px 12px; border: 0.5px solid #ddd; border-radius: 10px; font-size: 14px; font-family: inherit; color: #111; background: #fff; -webkit-appearance: none; appearance: none; background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="%23999" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>'); background-repeat: no-repeat; background-position: right 12px center; }
 select:focus { outline: none; border-color: #2E33BC; }
@@ -1090,8 +1090,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div id="rRecruitFieldWrap"><div class="field-label">모집 기간 <span class="required">* 필수</span></div><div class="date-row"><div class="date-item"><label>시작일</label><input type="date" id="rRecruitStart" onchange="updateCreatePreview()"></div><div class="date-item"><label>마감일</label><input type="date" id="rRecruitEnd" onchange="updateCreatePreview()"></div></div><div class="char-end" style="color:#bbb;">이 기간에만 참여 신청을 받아요 (마감일을 진행 시작일과 같게 하면 1일차 당일에도 신청받아요)</div></div>
       <div id="rDurationFieldWrap"><div class="field-label">진행 기간 <span class="required">* 필수</span></div><div class="date-row"><div class="date-item"><label>시작일</label><input type="date" id="rStart" onchange="updateDuration();updateCreatePreview()"></div><div class="date-item"><label>종료일</label><input type="date" id="rEnd" onchange="updateDuration();updateCreatePreview()"></div></div><div id="durationBadge" style="display:none;margin-top:6px;font-size:12px;color:#185FA5;background:#E6F1FB;padding:5px 10px;border-radius:12px;display:inline-flex;align-items:center;gap:5px;"><i class="ti ti-calendar" style="font-size:12px;"></i><span id="durationText"></span></div></div>
       <div><div class="field-label">온라인 모임 (줌) <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div>
-        <div style="font-size:11px;color:#888;margin-bottom:6px;">첫날 OT와 마지막날 클로징 모임 일시를 정해주세요.</div>
-        <div class="date-row"><div class="date-item"><label>OT (첫날)</label><input type="datetime-local" id="rKickoff"></div><div class="date-item"><label>클로징 (마지막날)</label><input type="datetime-local" id="rClosing"></div></div>
+        <div style="font-size:11px;color:#888;margin-bottom:6px;">첫날 OT와 마지막날 클로징 모임 일시를 정해주세요. 시간은 기본 오후 8시예요(바꿀 수 있어요).</div>
+        <div class="date-row"><div class="date-item"><label>OT (첫날)</label><input type="date" id="rKickoff"><input type="time" id="rKickoffTime" value="20:00"></div><div class="date-item"><label>클로징 (마지막날)</label><input type="date" id="rClosing"><input type="time" id="rClosingTime" value="20:00"></div></div>
         <input type="url" id="rMeetingLink" placeholder="줌 링크 (예: https://zoom.us/j/...)" style="margin-top:8px;">
       </div>
       <div><div class="field-label">최대 참여 인원 <span class="required">* 필수</span></div><div style="display:flex;align-items:center;gap:10px;"><input type="number" id="rPeople" min="1" max="50" value="10" style="width:80px;text-align:center;" oninput="updateCreatePreview()"><span style="font-size:12px;color:#888;">명 (최대 50명)</span></div></div>
@@ -3251,6 +3251,17 @@ function _weekGridHtml(routineId) {
 function _todayStr(d) {
   d = d || new Date();
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+// OT·클로징은 날짜(date)와 시간(time)을 따로 받음 — 시간은 기본 오후 8시(20:00)
+function _dtFill(dateId, iso) {
+  const v = _dtLocalStr(iso);
+  document.getElementById(dateId).value = v ? v.slice(0,10) : '';
+  document.getElementById(dateId + 'Time').value = v ? v.slice(11,16) : '20:00';
+}
+function _dtJoin(dateId) {
+  const d = document.getElementById(dateId).value;
+  if (!d) return '';
+  return d + 'T' + (document.getElementById(dateId + 'Time').value || '20:00');
 }
 // DB에서 온 kickoff_at/closing_at(UTC ISO 문자열)을 <input type="datetime-local">에
 // 채울 땐 로컬 시각으로 변환해야 하는데, 그냥 .slice(0,16)만 하면 UTC 시각이 그대로
@@ -6421,6 +6432,7 @@ function removeRQuestion(i) { createQuestions.splice(i,1); renderRQuestions(); }
 function resetCreateForm() {
   createQuestions=[]; renderRQuestions();
   ['rName','rPartner','rDesc','rCertGuide','rRecruitStart','rRecruitEnd','rStart','rEnd','rKickoff','rClosing','rMeetingLink','rLeader','rMinPeople'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('rKickoffTime').value='20:00'; document.getElementById('rClosingTime').value='20:00';
   document.getElementById('rPeople').value=10;
   document.getElementById('rPointAmount').value=10;
   document.getElementById('rNadaeumEnabled').checked = true; onNadaeumToggle();
@@ -6479,8 +6491,8 @@ async function openEditRoutine(routineId) {
   document.getElementById('rCertGuide').value = r.certGuide || '';
   createQuestions = (r.applicationQuestions||[]).map(q=>({ text:q.q||'', required:q.required!==false }));
   renderRQuestions();
-  document.getElementById('rKickoff').value = _dtLocalStr(r.kickoffAt);
-  document.getElementById('rClosing').value = _dtLocalStr(r.closingAt);
+  _dtFill('rKickoff', r.kickoffAt);
+  _dtFill('rClosing', r.closingAt);
   document.getElementById('rMeetingLink').value = r.meetingLink || '';
   document.getElementById('rPointAmount').value = r.certPointAmount || 10;
   document.getElementById('rNadaeumEnabled').checked = r.nadaeumEnabled !== false; onNadaeumToggle();
@@ -6636,7 +6648,7 @@ function _readCreateFormCommon(){
   const re=document.getElementById('rRecruitEnd').value;
   const s=document.getElementById('rStart').value,e=document.getElementById('rEnd').value,p=document.getElementById('rPeople').value;
   const mp=document.getElementById('rMinPeople').value;
-  const kickoff=document.getElementById('rKickoff').value, closing=document.getElementById('rClosing').value;
+  const kickoff=_dtJoin('rKickoff'), closing=_dtJoin('rClosing');
   const meetLink=document.getElementById('rMeetingLink').value.trim();
   const leader=state.loginType==='both'?document.getElementById('rLeader').value:undefined;
   const isFree=createRoutineType==='free';
