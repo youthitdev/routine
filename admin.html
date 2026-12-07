@@ -841,6 +841,8 @@ async function enter() {
   const _t = new URLSearchParams(location.search).get('tab');
   const _okT = _t && document.getElementById('tab' + {youth:'Youth',kkutjjang:'Kk',observer:'Obs',routine:'Routine'}[_t] + 'Btn');
   switchTab(_okT ? _t : 'routine');
+  // 알림 링크의 ?tab=…을 쓴 뒤 주소에서 지움 — 안 지우면 새로고침해도 계속 그 탭으로 열림
+  if (_t) { try { const u = new URL(location.href); u.searchParams.delete('tab'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) {} }
 }
 
 // ===== 푸시 알림 (이 기기에서 회원가입·루틴 신청 알림 받기) =====
