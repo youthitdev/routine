@@ -3165,8 +3165,8 @@ function renderRoutineGrid(type, q) {
             <div style="font-size:16px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;">${hl(r.title)}</div>
           </div>
         </div>
-        ${r.leaderName?`<div style="font-size:12px;color:#888;margin-bottom:6px;">🙋 ${r.leaderName} 끗짱</div>`:''}
         ${_partnerLineHtml(r,'font-size:12px;color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',hl)}
+        ${r.leaderName?`<div style="font-size:12px;color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_leaderLabelHtml(r,12)}</div>`:''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <span style="font-size:12px;color:#999;">${r.period}</span>
           ${ddHtml.replace('font-size:10px','font-size:12px')}
@@ -3190,8 +3190,8 @@ function renderRoutineGrid(type, q) {
       <div class="rc-body" style="background:${cardBg};">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_hostLogoHtml(r,20)}<span style="font-size:11px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</span></div>
         <div style="font-size:13px;font-weight:600;color:${tc};line-height:1.35;margin-bottom:5px;min-height:17px;">${hl(r.title)}</div>
-        ${r.leaderName?`<div style="font-size:11px;color:#888;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🙋 ${r.leaderName} 끗짱</div>`:''}
         ${_partnerLineHtml(r,'font-size:11px;color:#888;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',hl)}
+        ${r.leaderName?`<div style="font-size:11px;color:#888;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_leaderLabelHtml(r,11)}</div>`:''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
           <span style="font-size:11px;color:#999;">${r.period}</span>
           ${ddHtml}
@@ -4329,8 +4329,8 @@ function openRoutineDetail(id) {
   let body=`${r.coverImageUrl?`<img src="${r.coverImageUrl}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;">`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
     ${r.eligibility==='out_of_school'?`<div style="font-size:12px;color:#fff;font-weight:600;background:#FF6B00;padding:4px 9px;border-radius:12px;">🎓 학교밖청소년 전용</div>`:''}
     <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#2E33BC;font-weight:600;background:#f0f1fb;padding:3px 10px 3px 4px;border-radius:14px;">${_hostLogoHtml(r,22)}${_hostName(r)}</div>
-    ${r.leaderName?`<div style="font-size:12px;color:#3B6D11;font-weight:600;background:#EAF3DE;padding:4px 9px;border-radius:12px;">🙋 ${r.leaderName} 끗짱</div>`:''}
     ${r.partnerOrg&&r.partnerOrg!==_hostName(r)?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">💗 ${_escHtml(r.partnerOrg)}</div>`:''}
+    ${r.leaderName?`<div style="font-size:12px;color:#3B6D11;font-weight:600;background:#EAF3DE;padding:4px 9px;border-radius:12px;">끗짱 · ${_escHtml(r.leaderName)}</div>`:''}
     ${isOpenFree?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 상시 모집</div>`:(r.status==='recruit'||_isLateRecruit(r))?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 모집마감 ${(r.recruitEndDate||r.startDate||'').slice(2).replace(/-/g,'.')}</div>`:''}
     <div style="font-size:12px;color:#666;background:#f5f5f7;padding:4px 9px;border-radius:12px;">${(r.status==='recruit'||isOpenFree||_isLateRecruit(r))?'진행 '+r.period:r.period}</div>
     <div style="font-size:12px;color:#666;background:#f5f5f7;padding:4px 9px;border-radius:12px;">👤 ${r.people}/${r.maxPeople}</div>
@@ -6623,6 +6623,8 @@ function _heartColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c||'') ? c : PARTNER_HE
 function _pinBadgeHtml(r){ return r.pinned ? `<span title="상단 고정" aria-label="상단 고정" style="position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.94);display:flex;align-items:center;justify-content:center;font-size:12px;">📌</span>` : ''; }
 function _hostName(r){ return r.sponsorOrg || '유스보이스'; }
 // 파트너 기관은 로고 없이 글자만 — 끗짱 줄 아래 「💗 기관명」(2026-12-07). 위쪽 후원(유스보이스) 이름과 같으면 중복이라 생략
+// 끗짱 줄 — 「끗짱」 라벨 칩 + 닉네임으로 구분(2026-12-07)
+function _leaderLabelHtml(r, fs){ return r.leaderName ? `<span style="display:inline-block;font-size:${fs-1}px;font-weight:700;color:#3B6D11;background:#EAF3DE;border-radius:6px;padding:0 6px;margin-right:5px;line-height:1.6;vertical-align:1px;">끗짱</span><span style="font-weight:600;color:#555;">${_escHtml(r.leaderName)}</span>` : ''; }
 function _partnerLineHtml(r, style, hlFn){ if(!r.partnerOrg || r.partnerOrg===_hostName(r)) return ''; const t=_escHtml(r.partnerOrg); return `<div style="${style}">💗 ${hlFn?hlFn(t):t}</div>`; }
 function _hostLogoHtml(r, size){
   const s=size||44, box=`width:${s}px;height:${s}px;border-radius:${Math.round(s*0.27)}px;flex:none;`;
