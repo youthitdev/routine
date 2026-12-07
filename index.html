@@ -3155,7 +3155,7 @@ function renderRoutineGrid(type, q) {
         <div class="rc-scrim"></div>
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};${r.pinned?'right:38px;':''}">${bigBadge}</span>`:''}
-        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">학교밖 전용</span>`:''}
+        ${_eligBadgeHtml(r,11)}
       </div>
       <div class="rc-body" style="background:#fff;padding:14px 16px 16px;">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
@@ -3185,7 +3185,7 @@ function renderRoutineGrid(type, q) {
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${sl?`<span class="rc-status" style="background:${bb};color:${bc};${r.pinned?'right:38px;':''}">${sl}</span>`:''}
         ${isDone?'':`<span class="rc-people">👤 ${peopleTxt}</span>`}
-        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">학교밖 전용</span>`:''}
+        ${_eligBadgeHtml(r,10)}
       </div>
       <div class="rc-body" style="background:${cardBg};">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_hostLogoHtml(r,20)}<span style="font-size:11px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</span></div>
@@ -4327,7 +4327,7 @@ function openRoutineDetail(id) {
   document.getElementById('rdSub').textContent=r.period;
   document.getElementById('rdTitle').textContent=r.emoji+' '+r.title;
   let body=`${r.coverImageUrl?`<img src="${r.coverImageUrl}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;">`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-    ${r.eligibility==='out_of_school'?`<div style="font-size:12px;color:#fff;font-weight:600;background:#FF6B00;padding:4px 9px;border-radius:12px;">학교밖청소년 전용</div>`:''}
+    ${r.eligibility==='out_of_school'?`<div style="font-size:12px;color:#fff;font-weight:600;background:#FF6B00;padding:4px 9px;border-radius:12px;">학교 밖 청소년</div>`:`<div style="font-size:12px;color:#fff;font-weight:600;background:#2E33BC;padding:4px 9px;border-radius:12px;">청소년 누구나</div>`}
     <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#2E33BC;font-weight:600;background:#f0f1fb;padding:3px 10px 3px 4px;border-radius:14px;">${_hostLogoHtml(r,22)}${_hostName(r)}</div>
     ${r.partnerOrg&&r.partnerOrg!==_hostName(r)?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">💗 ${_escHtml(r.partnerOrg)}</div>`:''}
     ${r.leaderName?`<div style="font-size:12px;color:#3B6D11;font-weight:600;background:#EAF3DE;padding:4px 9px;border-radius:12px;">끗짱 · ${_escHtml(r.leaderName)}</div>`:''}
@@ -6208,7 +6208,7 @@ function kFilterRoutine(type,el) {
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}<span class="rc-status" style="background:${bb};color:${bc};${r.pinned?'right:38px;':''}">${sl}</span>
         ${isDone?'':`<span class="rc-people">👤 ${r.people}명</span>`}
-        ${r.eligibility==='out_of_school'?`<span style="position:absolute;bottom:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(255,107,0,0.92);color:#fff;">학교밖 전용</span>`:''}
+        ${_eligBadgeHtml(r,10)}
       </div>
       <div class="rc-body" style="background:${cardBg};">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0;">${_hostLogoHtml(r,20)}<span style="font-size:11px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_hostName(r)}</span></div>
@@ -6663,6 +6663,11 @@ const _HEART_PATH='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.
 function _heartColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c||'') ? c : PARTNER_HEART_COLORS[0]; }
 // 상단 고정 루틴 표시 — 제목 앞 이모지 대신 커버 오른쪽 위 작은 원형 배지(상태 배지는 그 왼쪽으로 비켜 줌)
 function _pinBadgeHtml(r){ return r.pinned ? `<span title="상단 고정" aria-label="상단 고정" style="position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.94);display:flex;align-items:center;justify-content:center;font-size:12px;">📌</span>` : ''; }
+// 카드 사진 오른쪽 아래 참여 대상 배지 — 학교 밖 청소년(주황) / 청소년 누구나(남색)
+function _eligBadgeHtml(r, fs){
+  const oos=r.eligibility==='out_of_school';
+  return `<span style="position:absolute;bottom:8px;right:8px;font-size:${fs}px;font-weight:700;padding:3px 8px;border-radius:8px;background:${oos?'rgba(255,107,0,0.92)':'rgba(46,51,188,0.92)'};color:#fff;">${oos?'학교 밖 청소년':'청소년 누구나'}</span>`;
+}
 function _hostName(r){ return r.sponsorOrg || '유스보이스'; }
 // 파트너 기관은 로고 없이 글자만 — 끗짱 줄 아래 「💗 기관명」(2026-12-07). 위쪽 후원(유스보이스) 이름과 같으면 중복이라 생략
 // 끗짱 줄 — 「끗짱」 라벨 칩 + 닉네임으로 구분(2026-12-07)
