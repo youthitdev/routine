@@ -38,6 +38,11 @@
   .filter-bar input[type="text"], .filter-bar select { padding:8px 12px; border:1px solid #ddd; border-radius:8px; font-size:13px; background:#fff; }
   .filter-bar input[type="text"] { min-width:200px; }
   .count-badge { font-size:12px; color:#888; margin-left:auto; }
+  .imp-l { font-size:12px; font-weight:600; color:#333; margin-bottom:4px; }
+  .imp-in { padding:8px 10px; border:1px solid #ddd; border-radius:8px; font-size:13px; box-sizing:border-box; background:#fff; }
+  .imp-th { display:flex; align-items:center; gap:6px; padding:6px 10px 6px 6px; border:2px solid #e5e5ea; border-radius:20px; background:#fff; font-size:12px; cursor:pointer; }
+  .imp-th.on { border-color:#2E33BC; font-weight:700; }
+  .imp-th i { width:18px; height:18px; border-radius:50%; display:inline-block; border:0.5px solid rgba(0,0,0,.15); }
   .export-btn { padding:8px 14px; background:#83CA00; color:#27500A; border:none; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; }
 
   table { width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
@@ -396,6 +401,44 @@
       <div class="kpi-card"><div class="kpi-label">진행 중 루틴</div><div class="kpi-val" id="kpiActiveRoutine">0</div><div class="kpi-sub" id="kpiRoutineSub"></div></div>
       <div class="kpi-card"><div class="kpi-label">전체 완주율</div><div class="kpi-val" id="kpiCompletion">0%</div><div class="kpi-sub" id="kpiCompletionSub"></div></div>
       <div class="kpi-card"><div class="kpi-label">탈퇴</div><div class="kpi-val" id="kpiWithdrawal">0명</div><div class="kpi-sub" id="kpiWithdrawalSub"></div></div>
+    </div>
+    <div class="chart-card" style="margin-bottom:16px;" id="impCard">
+      <h3>🖼 성과 카드 만들기 <span style="font-size:11px;color:#888;font-weight:400;">카드뉴스용 · 인스타 4:5(1080×1350) PNG</span></h3>
+      <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;">
+        <div style="flex:1;min-width:280px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <div style="flex:1;min-width:130px;"><div class="imp-l">기간</div>
+              <select id="impPeriod" class="imp-in" onchange="_impPeriodChanged()">
+                <option value="w0">최근 7일 (이번 주)</option><option value="w1">그 전 7일 (지난주)</option><option value="m0">이번 달</option><option value="c">직접 선택</option>
+              </select></div>
+            <div style="flex:1;min-width:130px;"><div class="imp-l">후원 기관 <span style="font-weight:400;color:#999;">선택</span></div>
+              <select id="impSponsor" class="imp-in" onchange="_impReload()"><option value="">전체 (후원 기관 표시 없음)</option></select></div>
+          </div>
+          <div id="impCustom" style="display:none;gap:8px;margin-bottom:12px;align-items:center;">
+            <input type="date" id="impFrom" class="imp-in" style="flex:1;" onchange="_impReload()"><span style="color:#888;">~</span><input type="date" id="impTo" class="imp-in" style="flex:1;" onchange="_impReload()">
+          </div>
+          <div class="imp-l">색</div>
+          <div id="impThemes" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
+          <div class="imp-l">제목</div>
+          <input type="text" id="impTitle" class="imp-in" maxlength="40" style="width:100%;margin-bottom:10px;" oninput="_imp.dirty.title=true;_impDraw()">
+          <div class="imp-l">이번 소식 한 줄 <span style="font-weight:400;color:#999;">비우면 줄이 사라져요</span></div>
+          <input type="text" id="impSub" class="imp-in" maxlength="50" style="width:100%;margin-bottom:10px;" oninput="_imp.dirty.sub=true;_impDraw()">
+          <div class="imp-l">후기 <span style="font-weight:400;color:#999;">선택 · 기간 안 후기 중 직접 골라요</span></div>
+          <select id="impReview" class="imp-in" style="width:100%;margin-bottom:8px;" onchange="_impPickReview()"><option value="">후기 넣지 않기</option></select>
+          <div id="impReviewBox" style="display:none;">
+            <textarea id="impQuote" class="imp-in" rows="3" maxlength="140" style="width:100%;font-family:inherit;margin-bottom:6px;" oninput="_impDraw()"></textarea>
+            <input type="text" id="impAttr" class="imp-in" maxlength="30" style="width:100%;margin-bottom:6px;" value="— 루틴에 참여한 청소년" oninput="_impDraw()">
+            <div style="font-size:11px;color:#c0392b;line-height:1.5;margin-bottom:10px;">카드에는 닉네임이 들어가지 않아요. 그래도 카드뉴스에 올리기 전에 해당 청소년(미성년자는 보호자) 동의를 꼭 확인해 주세요. 70자 안쪽이 보기 좋아요.</div>
+          </div>
+          <div class="imp-l">아래쪽 문구</div>
+          <input type="text" id="impFoot" class="imp-in" maxlength="40" value="youthvoice.or.kr" style="width:100%;" oninput="_impDraw()">
+          <div id="impMsg" style="font-size:12px;color:#888;margin-top:10px;min-height:16px;"></div>
+        </div>
+        <div style="flex:none;width:100%;max-width:340px;">
+          <canvas id="impCanvas" width="1080" height="1350" style="width:100%;height:auto;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.12);display:block;"></canvas>
+          <button class="export-btn" style="width:100%;margin-top:10px;padding:11px 14px;" onclick="_impSave()">📥 PNG 저장</button>
+        </div>
+      </div>
     </div>
     <div class="chart-card" style="margin-bottom:16px;">
       <h3>진행 중인 루틴 현황</h3>
@@ -1818,6 +1861,187 @@ function _syncStatsCheckAll() {
   const all = document.getElementById('statsCheckAll');
   if (all) all.checked = _lastCompletionList.length > 0 && _lastCompletionList.every(c => statsSelectedRoutines.has(c.id));
 }
+// ── 성과 카드(카드뉴스용 PNG) ─────────────────────────────
+// 숫자는 SQL 함수 admin_impact_stats(Slack 주간 리포트와 같은 계산)에서 가져오고, 후기는 admin_review_candidates 에서 골라 넣는다.
+// 1080×1350 캔버스에 직접 그려서 저장한다(화면 미리보기도 같은 캔버스).
+const _IMP_THEMES = {
+  a: { n:'인디고', sw:'#2E33BC', bg:'#2E33BC', fg:'#ffffff', chip:'#FF006C', chipFg:'#ffffff', tiles:[['rgba(255,255,255,0.16)','#ffffff'],['rgba(255,255,255,0.16)','#ffffff'],['rgba(255,255,255,0.16)','#ffffff']], q:'#ffffff', qFg:'#2E33BC', sym:{ v:'#ffffff', a:'#83CA00', b:'#FF006C' } },
+  b: { n:'핑크', sw:'#FF006C', bg:'#FF006C', fg:'#ffffff', chip:'#ffffff', chipFg:'#FF006C', tiles:[['rgba(255,255,255,0.22)','#ffffff'],['rgba(255,255,255,0.22)','#ffffff'],['rgba(255,255,255,0.22)','#ffffff']], q:'#ffffff', qFg:'#2E33BC', sym:{ v:'#2E33BC', a:'#83CA00', b:'#ffffff' } },
+  c: { n:'라임', sw:'#83CA00', bg:'#83CA00', fg:'#2E33BC', chip:'#2E33BC', chipFg:'#ffffff', tiles:[['rgba(255,255,255,0.55)','#2E33BC'],['rgba(255,255,255,0.55)','#2E33BC'],['rgba(255,255,255,0.55)','#2E33BC']], q:'#ffffff', qFg:'#2E33BC', sym:{ v:'#2E33BC', a:'#ffffff', b:'#FF006C' } },
+  d: { n:'화이트 + 3색', sw:'#ffffff', bg:'#ffffff', fg:'#2E33BC', chip:'#2E33BC', chipFg:'#ffffff', tiles:[['#2E33BC','#ffffff'],['#FF006C','#ffffff'],['#83CA00','#2E33BC']], q:'#F4F4FB', qFg:'#2E33BC', sym:{ v:'#2E33BC', a:'#83CA00', b:'#FF006C' } }
+};
+const _imp = { theme:'a', data:null, reviews:[], req:0, dirty:{ title:false, sub:false }, inited:false };
+function _impYmd(dt) { return dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dt.getUTCDate()).padStart(2, '0'); }
+function _impToday() { const k = new Date(Date.now() + 9 * 3600000); return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate())); }
+function _impAdd(dt, n) { return new Date(dt.getTime() + n * 86400000); }
+function _impRange() {
+  const t = _impToday(), v = document.getElementById('impPeriod').value;
+  if (v === 'w1') return { from: _impYmd(_impAdd(t, -13)), to: _impYmd(_impAdd(t, -7)), label: '지난주' };
+  if (v === 'm0') return { from: _impYmd(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1))), to: _impYmd(t), label: '이번 달' };
+  if (v === 'c') {
+    const f = document.getElementById('impFrom').value, e = document.getElementById('impTo').value;
+    if (f && e && f <= e) return { from: f, to: e, label: '이 기간' };
+    return null;
+  }
+  return { from: _impYmd(_impAdd(t, -6)), to: _impYmd(t), label: '이번 주' };
+}
+function _impMd(ymd) { return ymd.slice(5, 7) + '/' + ymd.slice(8, 10); }
+function _impPeriodChanged() {
+  document.getElementById('impCustom').style.display = document.getElementById('impPeriod').value === 'c' ? 'flex' : 'none';
+  _imp.dirty.title = false; _imp.dirty.sub = false;
+  _impReload();
+}
+function _impInit() {
+  const sel = document.getElementById('impSponsor'); if (!sel) return;
+  const keep = sel.value;
+  const names = Array.from(new Set(routineRows.filter(r => r.status !== 'cancelled').map(r => (r.sponsorOrg || '').trim() || '유스보이스'))).sort();
+  sel.innerHTML = '<option value="">전체 (후원 기관 표시 없음)</option>' + names.map(n => '<option></option>').join('');
+  names.forEach((n, i) => { sel.options[i + 1].value = n; sel.options[i + 1].textContent = n; });
+  if (names.includes(keep)) sel.value = keep;
+  if (_imp.inited) return;
+  _imp.inited = true;
+  document.getElementById('impThemes').innerHTML = Object.keys(_IMP_THEMES).map(k => '<button type="button" class="imp-th' + (k === _imp.theme ? ' on' : '') + '" data-t="' + k + '" onclick="_impTheme(\'' + k + '\')"><i style="background:' + _IMP_THEMES[k].sw + '"></i>' + _IMP_THEMES[k].n + '</button>').join('');
+  const t = _impToday();
+  document.getElementById('impFrom').value = _impYmd(_impAdd(t, -6));
+  document.getElementById('impTo').value = _impYmd(t);
+  _impReload();
+}
+function _impTheme(k) {
+  _imp.theme = k;
+  document.querySelectorAll('#impThemes .imp-th').forEach(b => b.classList.toggle('on', b.dataset.t === k));
+  _impDraw();
+}
+async function _impReload() {
+  const msg = document.getElementById('impMsg'), rg = _impRange();
+  if (!rg) { msg.textContent = '기간을 선택해 주세요 (시작일이 종료일보다 늦을 수 없어요)'; return; }
+  const my = ++_imp.req, sp = document.getElementById('impSponsor').value || null;
+  msg.textContent = '숫자를 불러오는 중…';
+  try {
+    const [st, rv] = await Promise.all([
+      sb.rpc('admin_impact_stats', { p_from: rg.from, p_to: rg.to, p_sponsor: sp }),
+      sb.rpc('admin_review_candidates', { p_from: rg.from, p_to: rg.to })
+    ]);
+    if (my !== _imp.req) return;
+    if (st.error) throw st.error;
+    _imp.data = st.data; _imp.rg = rg; _imp.sponsor = sp;
+    _imp.reviews = (rv && !rv.error && Array.isArray(rv.data)) ? rv.data : [];
+    const t = st.data.total, p = st.data.period;
+    if (!_imp.dirty.title) document.getElementById('impTitle').value = t.joined > 0 ? '청소년 ' + t.joined + '명이 매일 한 끗씩 함께했어요' : '청소년이 매일 한 끗씩 함께해요';
+    if (!_imp.dirty.sub) {
+      const parts = [];
+      if (p.certs > 0) parts.push(rg.label + ' 인증 +' + p.certs + '건');
+      if (p.signups != null && p.signups > 0) parts.push('새 가입 +' + p.signups + '명');
+      document.getElementById('impSub').value = parts.join(' · ');
+    }
+    const rs = document.getElementById('impReview'), prev = rs.value;
+    rs.innerHTML = '<option value="">후기 넣지 않기</option>';
+    _imp.reviews.forEach((r, i) => {
+      const o = document.createElement('option'); o.value = String(i);
+      const b = String(r.body || '').replace(/\s+/g, ' ');
+      o.textContent = (r.nick || '이름 없음') + (r.routine_title ? ' · ' + r.routine_title : '') + (r.likes > 0 ? ' · 공감 ' + r.likes : '') + ' — ' + b.slice(0, 22) + (b.length > 22 ? '…' : '');
+      rs.appendChild(o);
+    });
+    rs.value = ''; document.getElementById('impReviewBox').style.display = 'none';
+    msg.textContent = _imp.reviews.length ? '이 기간의 후기 후보 ' + _imp.reviews.length + '개 (공감 많은 순)' : '이 기간에는 쓸 만한 후기(20자 이상)가 없어요';
+    _impDraw();
+  } catch (e) {
+    if (my !== _imp.req) return;
+    msg.textContent = '숫자를 불러오지 못했어요: ' + (e && e.message ? e.message : e) + ' (SQL 2026-12-08b를 실행했는지 확인해 주세요)';
+  }
+}
+function _impPickReview() {
+  const v = document.getElementById('impReview').value, box = document.getElementById('impReviewBox');
+  if (v === '') { box.style.display = 'none'; document.getElementById('impQuote').value = ''; }
+  else { box.style.display = 'block'; document.getElementById('impQuote').value = String((_imp.reviews[+v] || {}).body || '').replace(/\s+/g, ' ').trim().slice(0, 140); }
+  _impDraw();
+}
+function _impRR(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+}
+function _impSymbol(ctx, x, y, size, c) {
+  const k = size / 48, L = [[24, 12, 24, 1, c.v], [24, 36, 24, 47, c.v], [34.4, 18, 43.5, 12.7, c.a], [13.6, 30, 4.5, 35.3, c.a], [13.6, 18, 4.5, 12.7, c.b], [34.4, 30, 43.5, 35.3, c.b]];
+  ctx.lineCap = 'butt'; ctx.lineWidth = 5 * k;
+  L.forEach(l => { ctx.strokeStyle = l[4]; ctx.beginPath(); ctx.moveTo(x + l[0] * k, y + l[1] * k); ctx.lineTo(x + l[2] * k, y + l[3] * k); ctx.stroke(); });
+}
+function _impWrap(ctx, text, maxW) {
+  const lines = []; let cur = '';
+  String(text).split(/\s+/).filter(Boolean).forEach(word => {
+    const t = cur ? cur + ' ' + word : word;
+    if (ctx.measureText(t).width <= maxW) { cur = t; return; }
+    if (cur) { lines.push(cur); cur = ''; }
+    let w = word;
+    while (ctx.measureText(w).width > maxW) { let i = w.length; while (i > 1 && ctx.measureText(w.slice(0, i)).width > maxW) i--; lines.push(w.slice(0, i)); w = w.slice(i); }
+    cur = w;
+  });
+  if (cur) lines.push(cur);
+  return lines;
+}
+function _impDraw() {
+  const cv = document.getElementById('impCanvas'); if (!cv || !_imp.data) return;
+  const T = _IMP_THEMES[_imp.theme], d = _imp.data, rg = _imp.rg, ctx = cv.getContext('2d');
+  const W = 1080, H = 1350, PAD = 72, CW = W - PAD * 2, F = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  cv.width = W; cv.height = H;
+  ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  _impSymbol(ctx, PAD, PAD, 96, T.sym);
+  ctx.fillStyle = T.fg; ctx.font = '600 44px ' + F;
+  ctx.fillText('한끗루틴 · ' + _impMd(rg.from) + ' ~ ' + _impMd(rg.to), PAD + 120, PAD + 63);
+  let y = PAD + 96 + 44;
+  const sp = _imp.sponsor;
+  if (sp) {
+    ctx.font = '600 38px ' + F; const w = ctx.measureText(sp + ' 후원 루틴').width + 68;
+    ctx.fillStyle = T.chip; _impRR(ctx, PAD, y, w, 72, 36); ctx.fill();
+    ctx.fillStyle = T.chipFg; ctx.fillText(sp + ' 후원 루틴', PAD + 34, y + 49); y += 72 + 36;
+  }
+  const title = document.getElementById('impTitle').value.trim();
+  if (title) {
+    let fs = 72; ctx.font = '700 ' + fs + 'px ' + F; let lines = _impWrap(ctx, title, CW);
+    if (lines.length > 2) { fs = 60; ctx.font = '700 ' + fs + 'px ' + F; lines = _impWrap(ctx, title, CW); }
+    ctx.fillStyle = T.fg; lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, PAD, y + fs + i * (fs + 22)));
+    y += Math.min(lines.length, 3) * (fs + 22) + 24;
+  }
+  const quote = document.getElementById('impQuote').value.trim(), hasQ = !!quote && document.getElementById('impReview').value !== '';
+  const t = d.total, th = hasQ ? 220 : 440, ns = hasQ ? 96 : 150, tw = (CW - 48) / 3;
+  const tiles = [[String(t.joined), '참여 청소년'], [String(t.certs), '누적 인증'], t.ended_pairs > 0 ? [Math.round(t.completed_pairs * 100 / t.ended_pairs) + '%', '완주율'] : [String(t.routines), '운영한 루틴']];
+  tiles.forEach((tl, i) => {
+    const x = PAD + i * (tw + 24);
+    ctx.fillStyle = T.tiles[i][0]; _impRR(ctx, x, y, tw, th, 32); ctx.fill();
+    ctx.fillStyle = T.tiles[i][1]; ctx.textAlign = 'center';
+    let nf = ns; ctx.font = '700 ' + nf + 'px ' + F; while (ctx.measureText(tl[0]).width > tw - 36 && nf > 40) { nf -= 4; ctx.font = '700 ' + nf + 'px ' + F; }
+    ctx.fillText(tl[0], x + tw / 2, y + th * 0.55);
+    ctx.font = '500 34px ' + F; ctx.fillText(tl[1], x + tw / 2, y + th * 0.55 + 58);
+  });
+  ctx.textAlign = 'left'; y += th + 40;
+  const sub = document.getElementById('impSub').value.trim();
+  if (sub) {
+    let fs = 44; ctx.font = '500 ' + fs + 'px ' + F; while (ctx.measureText(sub).width > CW && fs > 28) { fs -= 2; ctx.font = '500 ' + fs + 'px ' + F; }
+    ctx.fillStyle = T.fg; ctx.fillText(sub, PAD, y + fs); y += fs + 44;
+  }
+  if (hasQ) {
+    const attr = document.getElementById('impAttr').value.trim(), LH = 52, top = 40, bot = 36, aH = attr ? 48 : 0;
+    ctx.font = '500 36px ' + F;
+    let lines = _impWrap(ctx, '“' + quote + '”', CW - 96);
+    const maxL = Math.max(1, Math.floor((1214 - y - top - bot - aH) / LH));
+    if (lines.length > maxL) { lines = lines.slice(0, maxL); let l = lines[maxL - 1]; while (l.length > 1 && ctx.measureText(l + '…”').width > CW - 96) l = l.slice(0, -1); lines[maxL - 1] = l + '…”'; }
+    const bh = top + lines.length * LH + aH + bot;
+    ctx.fillStyle = T.q; _impRR(ctx, PAD, y, CW, bh, 32); ctx.fill();
+    ctx.fillStyle = T.qFg; lines.forEach((l, i) => ctx.fillText(l, PAD + 48, y + top + 36 + i * LH));
+    if (attr) { ctx.globalAlpha = 0.7; ctx.font = '500 30px ' + F; ctx.fillText(attr, PAD + 48, y + top + lines.length * LH + 36); ctx.globalAlpha = 1; }
+  }
+  ctx.fillStyle = T.fg; ctx.font = '600 34px ' + F; ctx.fillText('유스보이스', PAD, H - 72);
+  const foot = document.getElementById('impFoot').value.trim();
+  if (foot) { ctx.font = '500 34px ' + F; ctx.textAlign = 'right'; ctx.fillText(foot, W - PAD, H - 72); ctx.textAlign = 'left'; }
+}
+function _impSave() {
+  const cv = document.getElementById('impCanvas');
+  if (!_imp.data) { alert('먼저 숫자를 불러와야 해요'); return; }
+  cv.toBlob(b => {
+    if (!b) { alert('이미지를 만들지 못했어요'); return; }
+    const a = document.createElement('a'), u = URL.createObjectURL(b);
+    a.href = u; a.download = '한끗루틴_성과카드_' + _imp.rg.to.replace(/-/g, '') + '_' + _IMP_THEMES[_imp.theme].n.replace(/\s|\+/g, '') + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+  }, 'image/png');
+}
 function renderStatsView() {
   const doneYouth = youthRows.filter(r => !r.incomplete), doneKk = kkRows.filter(r => !r.incomplete);
   const incompleteCnt = (youthRows.length - doneYouth.length) + (kkRows.length - doneKk.length);
@@ -1847,6 +2071,7 @@ function renderStatsView() {
   renderCompletionTable(completion);
   renderActiveRoutineProgress(activeRoutines);
   renderWithdrawalKpi();
+  _impInit();
 }
 
 // 완주율(참여자가 인증 기준을 채웠는지)과는 별개로, 루틴 기간 자체가 얼마나
