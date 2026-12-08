@@ -1280,7 +1280,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div class="sheet-handle"></div>
       <div style="font-size:13px;color:#2E33BC;font-weight:500;margin-bottom:4px;" id="reviewWriteRoutineName"></div>
       <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:16px;">후기 남기기 ✍️</div>
-      <div style="margin-bottom:16px;"><div class="field-label">내용</div><textarea id="postContent" rows="4" placeholder="루틴을 하면서 어땠는지 솔직하게 적어주세요."></textarea></div>
+      <div style="margin-bottom:16px;"><div class="field-label">내용</div><textarea id="postContent" rows="4" placeholder="루틴을 하면서 어땠는지 솔직하게 적어주세요." oninput="updatePostCount()"></textarea><div class="char-end" id="postCountHint"></div></div>
       <div style="margin-bottom:16px;"><div class="field-label">사진 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><div class="photo-upload" id="reviewPhotoUpload" style="height:120px;" onclick="document.getElementById('reviewPhotoInput').click()"><i class="ti ti-camera" style="font-size:24px;color:#aaa;"></i><div style="font-size:12px;color:#aaa;">사진 추가 (선택)</div></div><input type="file" id="reviewPhotoInput" accept="image/*" style="display:none;" onchange="handleReviewPhoto(event)"></div>
       <button class="primary-btn" onclick="submitPost()">후기 게시하기</button>
       <button onclick="cancelPostWrite('reviewWriteSheetBg')" style="width:100%;padding:12px;margin-top:6px;background:none;border:none;color:#888;font-size:14px;font-weight:500;cursor:pointer;">취소</button>
@@ -5201,6 +5201,7 @@ function editPost(id) {
     const r = state.routines.find(x=>x.id===p.routineId);
     document.getElementById('reviewWriteRoutineName').textContent = r ? `${r.emoji} ${r.title}` : '';
     document.getElementById('postContent').value = p.content;
+    updatePostCount();
     _resetReviewPhotoUpload();
     if(p.photoUrl) { reviewExistingPhotoUrl = p.photoUrl; _showReviewPhotoPreview(p.photoUrl); }
     document.querySelector('#reviewWriteSheetBg .primary-btn').textContent = '수정 완료';
@@ -5293,6 +5294,7 @@ function openCommWriteWithRoutine(routineId, type) {
       currentReviewRoutineId = routineId;
       document.getElementById('reviewWriteRoutineName').textContent = r.emoji+' '+r.title;
       document.getElementById('postContent').value='';
+      updatePostCount();
       _resetReviewPhotoUpload();
       document.querySelector('#reviewWriteSheetBg .primary-btn').textContent = '후기 게시하기';
       openSheet('reviewWriteSheetBg');
@@ -5320,9 +5322,19 @@ function openCommWriteWithRoutine(routineId, type) {
   openSheet('writeSheetBg');
 }
 
+const REVIEW_MIN_LEN = 20;
+function updatePostCount() {
+  const h = document.getElementById('postCountHint');
+  if (!h) return;
+  const v = document.getElementById('postContent').value.trim().length;
+  if (v >= REVIEW_MIN_LEN) { h.textContent = `${v}자 · 좋아요!`; h.style.color = '#2E33BC'; }
+  else { h.textContent = `최소 ${REVIEW_MIN_LEN}자 이상 적어주세요 (${REVIEW_MIN_LEN - v}자 남음)`; h.style.color = '#aaa'; }
+}
+
 async function submitPost() {
   const c=document.getElementById('postContent').value.trim();
   if(!c){alert('내용을 입력해주세요.');return;}
+  if(c.length<REVIEW_MIN_LEN){alert(`후기는 ${REVIEW_MIN_LEN}자 이상 적어주세요. (지금 ${c.length}자)`);return;}
   if(!currentUser){alert('로그인이 필요해요.');return;}
   const reviewedRoutineId = currentReviewRoutineId;
   const btn=document.querySelector('#reviewWriteSheetBg .primary-btn');
