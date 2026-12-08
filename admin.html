@@ -403,8 +403,8 @@
       <div class="kpi-card"><div class="kpi-label">탈퇴</div><div class="kpi-val" id="kpiWithdrawal">0명</div><div class="kpi-sub" id="kpiWithdrawalSub"></div></div>
     </div>
     <div class="chart-card" style="margin-bottom:16px;" id="impCard">
-      <h3>🖼 성과 카드 만들기 <span style="font-size:11px;color:#888;font-weight:400;">카드뉴스용 · 인스타 4:5(1080×1350) PNG</span></h3>
-      <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;">
+      <h3 onclick="_impToggle()" style="cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;user-select:none;"><span id="impArrow" style="font-size:11px;color:#888;width:12px;">▶</span>🖼 성과 카드 만들기 <span style="font-size:11px;color:#888;font-weight:400;">카드뉴스용 · 인스타 4:5(1080×1350) PNG · 눌러서 열기</span></h3>
+      <div id="impBody" style="display:none;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-top:14px;">
         <div style="flex:1;min-width:280px;">
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
             <div style="flex:1;min-width:130px;"><div class="imp-l">기간</div>
@@ -1886,6 +1886,12 @@ function _impRange() {
   return { from: _impYmd(_impAdd(t, -6)), to: _impYmd(t), label: '이번 주' };
 }
 function _impMd(ymd) { return ymd.slice(5, 7) + '/' + ymd.slice(8, 10); }
+function _impToggle() {
+  const b = document.getElementById('impBody'), open = b.style.display === 'none';
+  b.style.display = open ? 'flex' : 'none';
+  document.getElementById('impArrow').textContent = open ? '▼' : '▶';
+  if (open) _impDraw();
+}
 function _impPeriodChanged() {
   document.getElementById('impCustom').style.display = document.getElementById('impPeriod').value === 'c' ? 'flex' : 'none';
   _imp.dirty.title = false; _imp.dirty.sub = false;
