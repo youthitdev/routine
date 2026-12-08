@@ -1399,6 +1399,51 @@ function _initDropZones() {
   }));
 }
 _initDropZones();
+
+// 아래로 당겨서 새로고침 — 홈 화면에 설치한 관리자 앱(standalone)에서만(브라우저 탭은 자체 새로고침이 있음).
+// 화면 맨 위에서 아래로 당겼다 놓으면 페이지를 다시 불러옴(루틴 탭에서 시작). 팝업·입력칸·스크롤 중인 표 안에서 시작한 건 제외
+(function initAdminPullToRefresh() {
+  if (!(window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)) return;
+  let startY = 0, startX = 0, active = false, dist = 0, busy = false;
+  const bar = () => {
+    let el = document.getElementById('adminPtrBar');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'adminPtrBar';
+      el.style.cssText = 'position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:2000;background:#2E33BC;color:#fff;font-size:12px;font-weight:600;padding:8px 16px;border-radius:0 0 16px 16px;pointer-events:none;';
+      document.body.appendChild(el);
+    }
+    return el;
+  };
+  const show = (mode, d) => {
+    const el = bar();
+    if (mode === 'hide') { el.style.transform = 'translate(-50%,-60px)'; return; }
+    el.textContent = mode === 'loading' ? '🔄 새로고침 중...' : (mode === 'ready' ? '↑ 놓으면 새로고침' : '↓ 당겨서 새로고침');
+    el.style.transition = mode === 'loading' ? 'transform 0.2s' : 'none';
+    el.style.transform = 'translate(-50%,' + (mode === 'loading' ? 0 : Math.min(d || 0, 80) - 60) + 'px)';
+  };
+  document.addEventListener('touchstart', e => {
+    active = false; dist = 0;
+    if (busy || e.touches.length !== 1 || window.scrollY > 0) return;
+    if (document.getElementById('app').style.display === 'none') return;
+    const t = e.target;
+    if (t.closest('input,textarea,select,[contenteditable],[style*="position:fixed"]')) return;
+    const sc = t.closest('.tbl-scroll'); if (sc && sc.scrollTop > 0) return;
+    startY = e.touches[0].clientY; startX = e.touches[0].clientX; active = true;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!active) return;
+    const dy = e.touches[0].clientY - startY, dx = Math.abs(e.touches[0].clientX - startX);
+    if (dy <= 0 || dx > dy || window.scrollY > 0) { if (dy <= 0) { active = false; show('hide'); } return; }
+    dist = dy * 0.5;
+    show(dist >= 40 ? 'ready' : 'pull', dist);
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!active) return;
+    active = false;
+    if (dist >= 40) { busy = true; show('loading'); setTimeout(() => location.reload(), 150); } else show('hide');
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { active = false; show('hide'); }, { passive: true });
+})();
 function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
