@@ -3041,6 +3041,13 @@ function filterRoutine(type, el) {
   renderRoutineGrid(type,q);
 }
 
+// 완료된 루틴은 최근에 끝난 순(종료일 → 시작일 내림차순). 날짜가 없는 루틴(상시)은 맨 뒤. 만든 순서(created_at)와 달라도 이 순서를 따름
+function _doneCmp(a, b) {
+  const ea = a.endDate || a.startDate || '', eb = b.endDate || b.startDate || '';
+  if (ea !== eb) return ea < eb ? 1 : -1;
+  const sa = a.startDate || '', sb2 = b.startDate || '';
+  return sa === sb2 ? 0 : (sa < sb2 ? 1 : -1);
+}
 function renderRoutineGrid(type, q) {
   // '참여 중'(active) 필터는 상태만이 아니라 "내가 참여자인" 루틴만 — 홈의 참여 중 목록과 기준 통일
   // '전체'는 완료 루틴도 포함해서 다 보여줌(QA: "전체에는 모든게 다 보이면 좋겠어") —
@@ -3078,7 +3085,12 @@ function renderRoutineGrid(type, q) {
   const _groupOf = (r) => r.status==='done' ? 'done'
     : (r.status==='recruit' || _isFreeOpen(r) || (_isLateRecruit(r) && !_mineOf(r))) ? 'open' : 'run';
   const _rank2 = (r) => r.pinned ? -1 : _mineOf(r) ? 0 : 1;
-  const sorted = [...filtered].sort((a,b) => (_sectioned ? _rank2(a)-_rank2(b) : _rank(a)-_rank(b)));
+  const sorted = [...filtered].sort((a,b) => {
+    const da = a.status==='done', db = b.status==='done';
+    if (da !== db) return da ? 1 : -1;
+    if (da) return _doneCmp(a, b);
+    return _sectioned ? _rank2(a)-_rank2(b) : _rank(a)-_rank(b);
+  });
   const _cards = sorted.map(r=>{
     // 시작 당일에도 모집 중인 루틴은 (내가 참여자가 아니면) 모집 중 카드로 표시
     const lateRecruit = _isLateRecruit(r) && !(currentUser && (r.participants||[]).some(p=>p.userId===currentUser.id));
@@ -6178,7 +6190,13 @@ function kFilterRoutine(type,el) {
   // 상시 열려있는 동안 포함), 그 다음 나머지 진행중 루틴 순으로 정렬
   const isMineK = (r) => r.ledBy===currentUser?.id;
   const _rankK = (r) => r.pinned ? -1 : isMineK(r) ? 0 : (r.status==='recruit'||_isFreeOpen(r)||_isLateRecruit(r)) ? 1 : 2;
-  const kSorted = [...filtered].sort((a,b) => _rankK(a) - _rankK(b));
+  const _kIsDone = (r) => r.status==='done' || r.status==='cancelled';
+  const kSorted = [...filtered].sort((a,b) => {
+    const da = _kIsDone(a), db = _kIsDone(b);
+    if (da !== db) return da ? 1 : -1;
+    if (da) return _doneCmp(a, b);
+    return _rankK(a) - _rankK(b);
+  });
   // "전체"는 청소년 화면처럼 「지금 모집 중 / 진행 중 / 완료된」 구역으로 나눠 보여줌
   const _kGroupOf = (r) => (r.status==='done' || r.status==='cancelled') ? 'done' : (r.status==='recruit' || _isFreeOpen(r) || _isLateRecruit(r)) ? 'open' : 'run';
   const _kCards = kSorted.map(r=>{
