@@ -716,6 +716,16 @@ const ADMINS = ['dev@youthvoice.or.kr', 'yv@youthvoice.or.kr'];
 // 프로필 사진 — 관리자가 청소년/끗짱 목록에서 다른 계정의 사진을 대신 올려줄 수 있게
 // (index.html과 동일한 avatars 버킷/profiles.avatar_url을 공유). 리사이즈/blob 변환
 // 헬퍼는 index.html의 것과 동일 — 두 파일이 완전히 독립된 스크립트라 따로 둠
+// 만 나이 — 생년월일(YYYY-MM-DD)과 오늘 날짜로 생일이 지났는지 계산
+function _manAge(birth) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(birth || '');
+  if (!m) return '';
+  const t = new Date();
+  let age = t.getFullYear() - +m[1];
+  if (t.getMonth() + 1 < +m[2] || (t.getMonth() + 1 === +m[2] && t.getDate() < +m[3])) age--;
+  return age >= 0 ? `만 ${age}세` : '';
+}
+
 function _clampImageSize(w, h, maxDim) {
   if (w <= maxDim && h <= maxDim) return { width: w, height: h };
   const scale = maxDim / Math.max(w, h);
@@ -3042,7 +3052,7 @@ function renderYouthTable() {
       <td>${_adminAvatarHtml(r)}</td>
       <td>${r.name}${_incompleteBadge(r)}</td>
       <td>${r.realName || '-'}</td>
-      <td>${r.birthDate || '-'}</td>
+      <td>${r.birthDate ? `${r.birthDate} <span style="color:#888;">(${_manAge(r.birthDate)})</span>` : '-'}</td>
       <td>${r.phone || '-'}</td>
       <td>${r.sido ? `${r.sido} ${r.sigugun||''}` : '-'}</td>
       <td>${SCHOOL_LABEL[r.schoolStatus] || '-'}</td>

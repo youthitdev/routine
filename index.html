@@ -5620,6 +5620,7 @@ function renderVerifyCard() {
         ${!isRejected && state.youth.verifyRequired?`<div style="font-size:11px;color:#2E33BC;margin-top:2px;">루틴을 신청하려면 꼭 필요해요</div>`:''}
         ${isRejected && state.youth.verifyRejectReason?`<div style="font-size:11px;color:#993556;background:rgba(255,255,255,0.6);border-radius:8px;padding:6px 8px;margin-top:4px;white-space:pre-wrap;">반려 사유: ${state.youth.verifyRejectReason}</div>`:''}
         ${docListHtml}
+        <div style="font-size:11px;color:#993556;margin-top:8px;line-height:1.5;">🔒 주민등록번호 뒷자리는 가려서 올려주세요</div>
       </div>
     </div>
     <button onclick="document.getElementById('verifyDocInput').click()" style="width:100%;padding:10px;background:#2E33BC;color:white;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">서류 업로드하기</button>
@@ -5670,6 +5671,7 @@ function openVerifyGuide(routineId) {
         <div style="font-size:12px;font-weight:700;color:#444;margin-bottom:4px;">제출할 수 있는 서류</div>
         <ul style="margin:0;padding-left:18px;font-size:12px;color:#666;line-height:1.8;">${docs.map(d=>`<li>${d}</li>`).join('')}</ul>
       </div>
+      <div style="font-size:12px;color:#993556;background:#FBEAF0;border-radius:10px;padding:9px 11px;line-height:1.6;margin-bottom:10px;">🔒 서류에 <b>주민등록번호 뒷자리</b>가 보이면 가려서(손이나 종이로 가리거나 지워서) 올려주세요.</div>
       <div style="font-size:11px;color:#999;line-height:1.6;margin-bottom:14px;">사진이나 PDF로 올려주세요. 글자가 또렷하게 보여야 해요. 서류는 확인 용도로만 쓰고 다른 사람에게 보이지 않아요.</div>
       <button class="primary-btn" onclick="document.getElementById('verifyDocInput').click()">📄 서류 올리기</button>`;
   openSheet('verifyGuideBg');
