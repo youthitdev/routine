@@ -4693,3 +4693,199 @@ ALTER TABLE admin_delete_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE routines ADD COLUMN IF NOT EXISTS sponsor_org text;
 ALTER TABLE routines ADD COLUMN IF NOT EXISTS sponsor_logo_url text;
 ALTER TABLE routines ADD COLUMN IF NOT EXISTS sponsor_logo_color text;
+
+-- ============================================================
+-- 마이그레이션 2026-12-08a: Slack 일일 리포트를 「공통 → 루틴별」 구조로 개편 (build_daily_report 다시 등록)
+--   공통: 새로 가입한 인원(학교 밖·대안학교·재학·끗짱·참관) · 어제 청소년 인증 · 처리할 것 · 오늘 일정
+--   루틴별: 진행 중인 루틴과 7일 안에 시작하는 루틴마다 인원·일정·어제 인증·사흘 이상 인증 없는 청소년·댓글 없는 인증
+--   - 새 가입 인원 = 어제(한국 시간) 가입한 계정. 청소년은 통계 제외 계정·관리자 제외, 재학 구분을 아직 안 고른 계정은 「구분 미선택」(있을 때만 줄 표시)
+--   - 닉네임만 씀(실명·연락처·학교 이름 없음). 항목 하나가 실패해도 리포트는 나감
+--   - 미리보기(Slack으로 안 보냄): SELECT build_daily_report();   주간 리포트는 그대로
+-- ============================================================
+CREATE OR REPLACE FUNCTION build_daily_report() RETURNS text AS $$
+DECLARE
+  v_today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  v_y     date := (now() AT TIME ZONE 'Asia/Seoul')::date - 1;
+  v_dow   text := (ARRAY['일','월','화','수','목','금','토'])[extract(dow FROM (now() AT TIME ZONE 'Asia/Seoul')::date - 1)::int + 1];
+  v_out   text;
+  v_all   text;
+  v_blk   text;
+  v_t     text;
+  v_a int; v_b int; v_c int; v_d int; v_e int; n int;
+  r record; q record;
+BEGIN
+  v_out := '*📋 한끗루틴 일일 리포트* · ' || to_char(v_y, 'MM/DD') || '(' || v_dow || ') 기준' || E'\n';
+
+  -- ━━ 공통 ━━
+  v_out := v_out || E'\n*━━ 공통 ━━*\n';
+
+  -- 1. 새로 가입한 인원 (어제 가입)
+  BEGIN
+    SELECT count(*) FILTER (WHERE role = 'youth' AND school_status = 'out_of_school'),
+           count(*) FILTER (WHERE role = 'youth' AND school_status = 'alternative'),
+           count(*) FILTER (WHERE role = 'youth' AND school_status = 'enrolled'),
+           count(*) FILTER (WHERE role = 'youth' AND school_status IS NULL),
+           count(*) FILTER (WHERE role IN ('kkutjjang', 'observer'))
+      INTO v_a, v_b, v_c, v_e, v_d
+      FROM profiles
+     WHERE (created_at AT TIME ZONE 'Asia/Seoul')::date = v_y
+       AND id NOT IN (SELECT admin_user_ids())
+       AND NOT (role = 'youth' AND exclude_from_stats);
+    v_out := v_out || E'\n*🆕 새로 가입한 인원 ' || (v_a + v_b + v_c + v_d + v_e) || E'명*\n'
+      || '• 학교 밖 ' || v_a || E'명\n'
+      || '• 대안학교 ' || v_b || E'명\n'
+      || '• 재학 ' || v_c || E'명\n'
+      || '• 끗짱·참관 ' || v_d || E'명\n'
+      || CASE WHEN v_e > 0 THEN '• 구분 미선택 ' || v_e || E'명\n' ELSE '' END;
+  EXCEPTION WHEN OTHERS THEN v_out := v_out || E'\n*🆕 새로 가입한 인원*\n• (못 만들었어요)\n';
+  END;
+
+  -- 2. 어제 청소년 인증 (지난주 같은 요일 비교)
+  BEGIN
+    SELECT count(*) INTO v_a FROM report_youth_certs() WHERE d = v_y;
+    SELECT count(*) INTO v_b FROM report_youth_certs() WHERE d = v_y - 7;
+    v_out := v_out || E'\n*📊 어제 청소년 인증* ' || v_a || '건 (지난주 같은 요일 ' || v_b || E'건)\n';
+  EXCEPTION WHEN OTHERS THEN v_out := v_out || E'\n*📊 어제 청소년 인증*\n• (못 만들었어요)\n';
+  END;
+
+  -- 3. 처리할 것
+  BEGIN
+    SELECT count(*), COALESCE(max(v_today - (rp.joined_at AT TIME ZONE 'Asia/Seoul')::date), 0) INTO n, v_a
+      FROM routine_participants rp
+      JOIN routines ro ON ro.id = rp.routine_id
+      JOIN profiles pr ON pr.id = rp.user_id AND pr.role = 'youth'
+     WHERE rp.status = 'pending' AND ro.status <> 'cancelled' AND (ro.is_free OR ro.end_date >= v_today);
+    v_out := v_out || E'\n*🛎️ 처리할 것*' || E'\n'
+      || '• 루틴 참여 신청 승인 대기 ' || n || '건' || CASE WHEN n > 0 THEN ' (가장 오래된 것 ' || v_a || '일 전)' ELSE '' END || E'\n'
+      || '• 끗짱·참관 가입 승인 대기 ' || (SELECT count(*) FROM profiles WHERE role IN ('kkutjjang', 'observer') AND kkutjjang_status = 'pending') || E'건\n'
+      || '• 학교밖청소년 서류 확인 대기 ' || (SELECT count(*) FROM profiles WHERE role = 'youth' AND verify_status = 'pending') || E'건\n';
+  EXCEPTION WHEN OTHERS THEN v_out := v_out || E'\n*🛎️ 처리할 것*\n• (못 만들었어요)\n';
+  END;
+
+  -- 4. 오늘 일정 (OT·클로징, 오늘·내일 마지막 날)
+  BEGIN
+    v_t := '';
+    FOR r IN
+      SELECT title, '🚀 OT' AS kind, kickoff_at AS ts FROM routines
+       WHERE status <> 'cancelled' AND kickoff_at IS NOT NULL AND (kickoff_at AT TIME ZONE 'Asia/Seoul')::date = v_today
+      UNION ALL
+      SELECT title, '🎉 클로징', closing_at FROM routines
+       WHERE status <> 'cancelled' AND closing_at IS NOT NULL AND (closing_at AT TIME ZONE 'Asia/Seoul')::date = v_today
+      ORDER BY 3
+    LOOP
+      v_t := v_t || '• ' || r.kind || ' · ' || r.title || ' · ' || to_char(r.ts AT TIME ZONE 'Asia/Seoul', 'HH24:MI') || E'\n';
+    END LOOP;
+    FOR r IN
+      SELECT title, end_date FROM routines
+       WHERE NOT is_free AND status <> 'cancelled' AND end_date BETWEEN v_today AND v_today + 1
+       ORDER BY end_date, title
+    LOOP
+      v_t := v_t || '• 🏁 ' || r.title || ' — ' || CASE WHEN r.end_date = v_today THEN '오늘 마지막 날' ELSE '내일 마지막 날' END || E'\n';
+    END LOOP;
+    IF v_t <> '' THEN v_out := v_out || E'\n*🤝 오늘 일정*\n' || v_t; END IF;
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+
+  -- ━━ 루틴별 ━━ (진행 중 → 곧 시작(7일 안), 취소된 루틴·이미 끝난 루틴 제외)
+  v_out := v_out || E'\n*━━ 루틴별 ━━*\n';
+  v_all := '';
+  FOR r IN
+    SELECT * FROM (
+      SELECT ro.id, ro.title, ro.is_free, ro.start_date, ro.end_date, ro.recruit_end_date,
+             ro.max_people, ro.min_people, ro.kickoff_at, ro.closing_at, ro.led_by,
+             CASE WHEN NOT ro.is_free AND ro.start_date <= v_y AND ro.end_date >= v_y THEN 1
+                  WHEN ro.is_free AND EXISTS (SELECT 1 FROM report_active_parts(v_y) a WHERE a.routine_id = ro.id) THEN 1
+                  WHEN NOT ro.is_free AND ro.start_date BETWEEN v_today AND v_today + 7 THEN 2
+                  ELSE 3 END AS grp
+        FROM routines ro
+       WHERE ro.status <> 'cancelled'
+    ) t
+     WHERE grp < 3
+     ORDER BY grp, start_date NULLS LAST, title
+  LOOP
+    BEGIN
+      -- 제목줄
+      v_blk := CASE WHEN r.grp = 1 THEN '🏃 ' ELSE '🌱 ' END || '*' || r.title || '*';
+      IF r.is_free THEN
+        v_blk := v_blk || ' · 상시 루틴';
+      ELSIF r.grp = 1 THEN
+        v_blk := v_blk || ' · ' || CASE WHEN r.end_date = v_y THEN '어제 종료'
+                                        WHEN r.end_date = v_today THEN '오늘 마지막 날'
+                                        ELSE (v_today - r.start_date + 1) || '일차 / ' || (r.end_date - r.start_date + 1) || '일' END
+                         || ' (' || to_char(r.start_date, 'MM/DD') || '~' || to_char(r.end_date, 'MM/DD') || ')';
+      ELSE
+        v_blk := v_blk || ' · ' || CASE WHEN r.start_date = v_today THEN '오늘 시작' ELSE '시작 D-' || (r.start_date - v_today) END
+                         || ' (' || to_char(r.start_date, 'MM/DD') || ')';
+      END IF;
+      IF r.led_by IS NOT NULL THEN v_blk := v_blk || ' · 담당 ' || COALESCE(report_nick(r.led_by), '-') || ' 끗짱'; END IF;
+      v_blk := v_blk || E'\n';
+
+      -- 인원
+      SELECT count(*) FILTER (WHERE rp.status = 'approved'), count(*) FILTER (WHERE rp.status = 'pending')
+        INTO v_a, v_b
+        FROM routine_participants rp
+        JOIN profiles pr ON pr.id = rp.user_id AND pr.role = 'youth' AND NOT pr.exclude_from_stats
+       WHERE rp.routine_id = r.id;
+      v_blk := v_blk || '• 인원 승인 ' || v_a || '/' || COALESCE(r.max_people::text, '—') || '명'
+               || CASE WHEN v_b > 0 THEN ' · 승인 대기 ' || v_b || '명' ELSE '' END
+               || CASE WHEN r.recruit_end_date IS NOT NULL AND r.recruit_end_date >= v_today THEN ' · 모집마감 ' || to_char(r.recruit_end_date, 'MM/DD') ELSE '' END
+               || CASE WHEN r.grp = 2 AND v_a < COALESCE(r.min_people, 3) THEN ' ⚠️ 최소 ' || COALESCE(r.min_people, 3) || '명 미달' ELSE '' END
+               || E'\n';
+
+      -- 앞으로 남은 OT·공유회 일정
+      v_t := '';
+      IF r.kickoff_at IS NOT NULL AND (r.kickoff_at AT TIME ZONE 'Asia/Seoul')::date >= v_today THEN
+        v_t := v_t || '🚀 OT ' || to_char(r.kickoff_at AT TIME ZONE 'Asia/Seoul', 'MM/DD HH24:MI');
+      END IF;
+      IF r.closing_at IS NOT NULL AND (r.closing_at AT TIME ZONE 'Asia/Seoul')::date >= v_today THEN
+        v_t := v_t || CASE WHEN v_t <> '' THEN ' · ' ELSE '' END || '🎉 공유회 ' || to_char(r.closing_at AT TIME ZONE 'Asia/Seoul', 'MM/DD HH24:MI');
+      END IF;
+      IF v_t <> '' THEN v_blk := v_blk || '• 일정 ' || v_t || E'\n'; END IF;
+
+      IF r.grp = 1 THEN
+        -- 어제 인증한 사람 수
+        WITH ap AS (SELECT * FROM report_active_parts(v_y) WHERE routine_id = r.id),
+             yc AS (SELECT * FROM report_youth_certs() WHERE d = v_y AND routine_id = r.id)
+        SELECT count(DISTINCT ap.user_id),
+               count(DISTINCT ap.user_id) FILTER (WHERE EXISTS (SELECT 1 FROM yc WHERE yc.user_id = ap.user_id))
+          INTO v_b, v_c
+          FROM ap;
+        v_blk := v_blk || '• 어제 인증 ' || v_c || '/' || v_b || E'명\n';
+
+        -- 사흘 이상 인증이 없는 청소년
+        v_t := ''; n := 0;
+        FOR q IN
+          WITH yc AS (SELECT * FROM report_youth_certs() WHERE routine_id = r.id),
+               ap AS (SELECT * FROM report_active_parts(v_y) WHERE routine_id = r.id)
+          SELECT report_nick(ap.user_id) AS nick,
+                 (v_y - COALESCE(lc.d, ap.since_d - 1)) AS gap
+            FROM ap
+            LEFT JOIN LATERAL (SELECT max(yc.d) AS d FROM yc WHERE yc.user_id = ap.user_id) lc ON true
+           WHERE ap.start_d <= v_y AND (v_y - COALESCE(lc.d, ap.since_d - 1)) >= 3
+           ORDER BY gap DESC, nick
+        LOOP
+          n := n + 1;
+          IF n <= 8 THEN v_t := v_t || q.nick || '(' || q.gap || '일째), '; END IF;
+        END LOOP;
+        v_blk := v_blk || CASE WHEN n = 0 THEN E'• 🔔 사흘 이상 인증 없음 0명 👍\n'
+                    ELSE '• 🔔 사흘 이상 인증 없음 ' || n || '명: ' || rtrim(v_t, ', ')
+                         || CASE WHEN n > 8 THEN ' 외 ' || (n - 8) || '명' ELSE '' END || E'\n' END;
+
+        -- 댓글 없이 지나간 어제 인증
+        SELECT count(*) INTO v_c
+          FROM report_youth_certs() yc
+         WHERE yc.d = v_y AND yc.routine_id = r.id
+           AND NOT EXISTS (SELECT 1 FROM cert_comments m WHERE m.cert_id = yc.id AND m.user_id <> yc.user_id);
+        v_blk := v_blk || '• 💬 댓글 없이 지나간 어제 인증 ' || v_c || '건' || CASE WHEN v_c = 0 THEN ' 👍' ELSE '' END || E'\n';
+      END IF;
+
+      v_all := v_all || E'\n' || v_blk;
+    EXCEPTION WHEN OTHERS THEN
+      v_all := v_all || E'\n• (' || r.title || ' 정보를 못 만들었어요)\n';
+    END;
+  END LOOP;
+  v_out := v_out || COALESCE(NULLIF(v_all, ''), E'\n• 진행 중이거나 곧 시작하는 루틴이 없어요\n');
+
+  RETURN v_out;
+END;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
