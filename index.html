@@ -1658,11 +1658,15 @@ function _syncInstallMenu() {
   document.querySelectorAll('.install-menu-item').forEach(el => { el.style.display = _isStandalone() ? 'none' : ''; });
 }
 // 홈 맨 위 안내 줄 — 설치 안 한 폰에서 7일에 한 번만
+// 홈 화면 설치 안내 배너(위쪽)를 지금 보여줄지 — 알림 켜기 배너와 같은 안내가 겹치지 않게 같이 씀
+function _installBannerShown() {
+  let until = 0; try { until = Number(localStorage.getItem('hkr-install-banner-until')) || 0; } catch(e) {}
+  return !!(currentUser && !_isStandalone() && (_isIOS() || _isAndroid()) && !_inAppBrowserName() && Date.now() > until);
+}
 function renderInstallBanner() {
   const el = document.getElementById('installBannerArea');
   if (!el) return;
-  let until = 0; try { until = Number(localStorage.getItem('hkr-install-banner-until')) || 0; } catch(e) {}
-  const show = currentUser && !_isStandalone() && (_isIOS() || _isAndroid()) && !_inAppBrowserName() && Date.now() > until;
+  const show = _installBannerShown();
   el.innerHTML = show ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px;background:#f0f1fb;border:1px solid #d9dbf5;border-radius:14px;padding:11px 12px;">
       <div style="font-size:20px;">📲</div>
       <div style="flex:1;min-width:0;font-size:12.5px;color:#333;line-height:1.45;"><b>홈 화면에 설치해두면</b> 앱처럼 바로 열려요</div>
@@ -1814,6 +1818,9 @@ async function loadProfileAndEnter() {
   state.youth.joinDate = joinDateStr;
   state.youth.certCount = profile.cert_count || 0;
   state.youth.commCount = profile.comm_count || 0;
+  // 커뮤니티 읽은 시각(서버 저장) — 카카오톡 앱 안 브라우저처럼 브라우저 저장이 매번 비워지는 곳에서도 읽은 글이 새 글로 뜨지 않게(2026-12-09)
+  _commSeenSrv = ('comm_last_seen_at' in profile);
+  _commSeenAt = profile.comm_last_seen_at ? (Date.parse(profile.comm_last_seen_at) || 0) : 0;
   state.youth.nadaeum = profile.nadaeum || 0;
   state.youth.certDates = profile.cert_dates || [];
   state.youth.verifyStatus = profile.verify_status || 'none';
@@ -3005,10 +3012,12 @@ function updateCertNavBadge(count) {
 // 커뮤니티 새 글 배지 — 마지막으로 커뮤니티 탭을 본 시각(로컬 저장) 이후 올라온
 // 남의 글 수를 세어 하단탭에 표시. 탭을 열면 markCommSeen()이 바로 지움
 function _commLastSeenKey() { return currentUser ? 'hankkut_comm_lastseen_'+currentUser.id : null; }
+let _commSeenAt = 0, _commSeenSrv = false; // 서버에 저장된 읽은 시각, 서버 칸(comm_last_seen_at)이 있는지
 function updateCommNavBadge() {
   if(!currentUser) return;
   const key = _commLastSeenKey();
-  const lastSeen = key ? Number(localStorage.getItem(key) || 0) : 0;
+  let localSeen = 0; try { localSeen = key ? Number(localStorage.getItem(key) || 0) : 0; } catch(e) {}
+  const lastSeen = Math.max(localSeen, _commSeenAt);
   const count = (state.posts||[]).filter(p => p.authorId!==currentUser.id && p.ts>lastSeen).length;
   ['navCommBadge','navReviewBadge'].forEach(id => {
     const el = document.getElementById(id);
@@ -3019,7 +3028,14 @@ function updateCommNavBadge() {
 }
 function markCommSeen() {
   const key = _commLastSeenKey();
-  if(key) localStorage.setItem(key, String(Date.now()));
+  const now = Date.now();
+  if(key) { try { localStorage.setItem(key, String(now)); } catch(e) {} }
+  _commSeenAt = now;
+  // 서버에도 저장 — 칸이 아직 없으면(SQL 실행 전) 건너뜀. 실패해도 화면엔 영향 없음
+  if(currentUser && _commSeenSrv) {
+    sb.from('profiles').update({ comm_last_seen_at: new Date(now).toISOString() }).eq('id', currentUser.id)
+      .then(({ error }) => { if(error) _commSeenSrv = false; }, () => {});
+  }
   updateCommNavBadge();
 }
 function toggleLike(id) {
@@ -5953,7 +5969,8 @@ async function renderPushNudge() {
   if (Date.now() < Number(localStorage.getItem(PUSH_NUDGE_KEY) || 0)) return;
   const closeBtn = `<button onclick="dismissPushNudge()" style="flex-shrink:0;background:none;border:none;color:#aab;font-size:15px;cursor:pointer;padding:4px;line-height:1;">✕</button>`;
   if (!_pushSupported()) {
-    if (_isIOSNeedsInstall()) {
+    // 아이폰 설치 안내는 위쪽 「홈 화면에 설치해두면…」 배너가 이미 같은 안내를 하므로, 그게 보일 땐 겹쳐 띄우지 않음
+    if (_isIOSNeedsInstall() && !_installBannerShown()) {
       el.innerHTML = `<div style="background:#f0f1fb;border-radius:16px;padding:13px 14px;display:flex;align-items:center;gap:10px;">
         <div style="font-size:20px;">📲</div>
         <div style="flex:1;min-width:0;font-size:12px;color:#333;line-height:1.5;"><b>홈 화면에 추가</b>하면 앱처럼 쓰고<br>승인·응원 알림도 받을 수 있어요</div>

@@ -5206,3 +5206,13 @@ END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
 
 REVOKE EXECUTE ON FUNCTION build_weekly_report() FROM PUBLIC, anon, authenticated;
+
+-- =====================================================
+-- [마이그레이션 2026-12-09a] 커뮤니티 읽은 시각을 서버에 저장
+-- 카카오톡 앱 안 브라우저처럼 브라우저 저장(localStorage)이 매번 비워지는 곳에서 열면 읽은 글도
+-- 새 글로 계산돼 커뮤니티 빨간 배지(9+)가 계속 떴음. 읽은 시각을 프로필에 저장해 어디서 열어도 따라오게 함.
+-- 기본값 now() → 이미 있는 계정은 이 SQL을 실행한 시각 이전 글은 모두 읽은 것으로 시작(배지가 한꺼번에 뜨지 않음).
+-- 별도 RLS 변경 불필요 — 기존 profiles_update(auth.uid()=id)가 그대로 적용됨(본인만 자기 값 변경).
+-- 앱은 이 칸이 없으면 예전처럼 브라우저 저장만 쓰므로, SQL 실행 전에 코드를 먼저 올려도 안전함.
+-- =====================================================
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS comm_last_seen_at timestamptz DEFAULT now();
