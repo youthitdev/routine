@@ -3970,7 +3970,7 @@ let _commentPhotoFile = null;
 let _replyToCommentId = null;
 async function _handleCommentPhoto(e) {
   const f = e.target.files[0]; if(!f) return;
-  if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
+  if(!_isImageFile(f)) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
   try {
     _commentPhotoFile = await _resizeImageFile(f, 1280, 0.82);
   } catch(err) { alert('사진을 불러오지 못했어요.'); e.target.value=''; return; }
@@ -4058,7 +4058,7 @@ function _editCertPhotoGridHtml(id) {
     <input type="file" id="editCertPhotoInput_${id}" accept="image/*" multiple style="display:none;" onchange="_handleEditCertPhotos(event,${id})">`;
 }
 async function _handleEditCertPhotos(e, id) {
-  const files = Array.from(e.target.files).filter(f=>f.type.startsWith('image/'));
+  const files = Array.from(e.target.files).filter(f=>_isImageFile(f));
   const remaining = 5 - _editCertPhotos.length;
   for (const file of files.slice(0, remaining)) {
     try {
@@ -4696,8 +4696,8 @@ async function handleCertPhotos(e) {
   // accept="image/*"는 강제가 아니라 힌트일 뿐이라 일부 갤러리 앱에서는 영상도 골라질 수
   // 있음 — 영상이 들어가면 미리보기가 깨지고 업로드 단계에서 base64 변환이 크게 무거워져
   // 조용히 멈추던 문제(QA: "첨부는 되나 업로드가 안 됨") — 사진이 아니면 여기서 바로 거름
-  const nonImage = files.filter(f => !f.type.startsWith('image/'));
-  const imageFiles = files.filter(f => f.type.startsWith('image/'));
+  const nonImage = files.filter(f => !_isImageFile(f));
+  const imageFiles = files.filter(f => _isImageFile(f));
   if(nonImage.length) alert('사진 파일만 첨부할 수 있어요.');
   const remaining = 5 - certPhotos.length;
   const toAdd = imageFiles.slice(0, remaining);
@@ -4751,7 +4751,7 @@ function handleCertCameraPhoto(e) {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file || certPhotos.length >= 5) return;
-  if (!file.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); return; }
+  if (!_isImageFile(file)) { alert('사진 파일만 첨부할 수 있어요.'); return; }
   const r = new FileReader();
   r.onload = ev => {
     const img = new Image();
@@ -5012,7 +5012,8 @@ function _clampImageSize(w, h, maxDim) {
   const scale = maxDim / Math.max(w, h);
   return { width: Math.round(w * scale), height: Math.round(h * scale) };
 }
-function _resizeImageFile(file, maxDim, quality) {
+// 사진 파일 하나를 JPEG 데이터 URL로 줄여서 돌려줌(브라우저가 읽을 수 있는 형식만)
+function _resizeImageRaw(file, maxDim, quality) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onerror = () => reject(new Error('파일을 읽지 못했어요'));
@@ -5030,6 +5031,43 @@ function _resizeImageFile(file, maxDim, quality) {
     };
     r.readAsDataURL(file);
   });
+}
+// HEIC/HEIF(아이폰 기본 사진 형식)는 사파리 외 브라우저(일부 안드로이드·PC 크롬 등)가 읽지
+// 못해 "사진을 불러오지 못했어요"가 뜸 — 윈도우·안드로이드는 파일 형식(type)이 빈 값으로 오기도
+// 해서 확장자도 함께 봄
+function _isHeicFile(f) {
+  return /^image\/hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
+}
+// 사진인지 판별 — type이 비어 있어도 HEIC 확장자면 사진으로 인정
+function _isImageFile(f) {
+  return (f.type || '').startsWith('image/') || _isHeicFile(f);
+}
+// 변환 라이브러리(약 3MB)는 평소엔 받지 않고, 브라우저가 못 읽는 HEIC가 들어왔을 때만 내려받음
+let _heicLibPromise = null;
+function _loadHeicLib() {
+  if (window.HeicTo) return Promise.resolve(window.HeicTo);
+  if (_heicLibPromise) return _heicLibPromise;
+  _heicLibPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js';
+    s.integrity = 'sha384-f0j56i/85T2+bZ9Y5sSaw7lvxHImEr3LuncAm2tNkfvJdhfcNBPj7ES//QWvXCYC';
+    s.crossOrigin = 'anonymous';
+    s.onload = () => window.HeicTo ? resolve(window.HeicTo) : reject(new Error('변환 도구를 불러오지 못했어요'));
+    s.onerror = () => { _heicLibPromise = null; reject(new Error('변환 도구를 불러오지 못했어요')); };
+    document.head.appendChild(s);
+  });
+  return _heicLibPromise;
+}
+async function _resizeImageFile(file, maxDim, quality) {
+  try {
+    return await _resizeImageRaw(file, maxDim, quality);
+  } catch (e) {
+    if (!_isHeicFile(file)) throw e;
+    // 브라우저가 HEIC를 못 읽는 경우 — JPEG로 바꾼 뒤 같은 방식으로 줄여서 올림
+    const HeicTo = await _loadHeicLib();
+    const jpg = await HeicTo({ blob: file, type: 'image/jpeg', quality: 0.9 });
+    return await _resizeImageRaw(jpg, maxDim, quality);
+  }
 }
 let _certSubmitting = false;
 async function submitCert() {
@@ -5321,7 +5359,7 @@ function _showReviewPhotoPreview(url) {
 }
 async function handleReviewPhoto(e) {
   const f = e.target.files[0]; if(!f) return;
-  if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
+  if(!_isImageFile(f)) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
   try {
     reviewPhotoFile = await _resizeImageFile(f, 1280, 0.82);
   } catch(err) { alert('사진을 불러오지 못했어요.'); e.target.value=''; return; }
@@ -5728,7 +5766,7 @@ function openVerifyGuide(routineId) {
 // profiles.avatar_url에 저장해서 댓글·게시글 등 다른 사람에게도 보이도록 함
 async function handleAvatar(e) {
   const f = e.target.files[0]; if(!f) return;
-  if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
+  if(!_isImageFile(f)) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
   if(!currentUser) { alert('로그인이 필요해요.'); e.target.value=''; return; }
   const avEl = document.getElementById(state.currentRole==='youth' ? 'myAvatar' : 'kAvatar');
   let resized;
@@ -6732,7 +6770,7 @@ function clearCreateExPhoto(){
 }
 async function handleCreatePhoto(e){
   const f=e.target.files[0]; if(!f) return;
-  if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
+  if(!_isImageFile(f)) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
   let resized;
   try { resized = await _resizeImageFile(f, 1280, 0.82); }
   catch(err) { alert('사진을 불러오지 못했어요.'); e.target.value=''; return; }
@@ -6745,7 +6783,7 @@ async function handleCreatePhoto(e){
 }
 async function handleCreateExPhoto(e){
   const f=e.target.files[0]; if(!f) return;
-  if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
+  if(!_isImageFile(f)) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
   let resized;
   try { resized = await _resizeImageFile(f, 1280, 0.82); }
   catch(err) { alert('사진을 불러오지 못했어요.'); e.target.value=''; return; }
@@ -7065,7 +7103,7 @@ function _showKPostPhoto(url) {
 }
 async function handleKPostPhoto(e) {
   const f = e.target.files[0]; if(!f) return;
-  if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
+  if(!_isImageFile(f)) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
   try { kPostPhotoFile = await _resizeImageFile(f, 1280, 0.82); }
   catch(err) { alert('사진을 불러오지 못했어요.'); e.target.value=''; return; }
   _showKPostPhoto(kPostPhotoFile);
@@ -7578,7 +7616,7 @@ function _showLetterPhotoPreview(url) {
 }
 async function handleLetterPhoto(e) {
   const f = e.target.files[0]; if(!f) return;
-  if(!f.type.startsWith('image/')) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
+  if(!_isImageFile(f)) { alert('사진 파일만 첨부할 수 있어요.'); e.target.value=''; return; }
   try {
     letterPhotoFile = await _resizeImageFile(f, 1280, 0.82);
   } catch(err) { alert('사진을 불러오지 못했어요.'); e.target.value=''; return; }
