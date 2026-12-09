@@ -5399,3 +5399,53 @@ REVOKE EXECUTE ON FUNCTION guard_duplicate_cert() FROM PUBLIC, anon, authenticat
 DROP TRIGGER IF EXISTS trg_guard_duplicate_cert ON certifications;
 CREATE TRIGGER trg_guard_duplicate_cert BEFORE INSERT ON certifications
   FOR EACH ROW EXECUTE FUNCTION guard_duplicate_cert();
+
+-- =====================================================
+-- [마이그레이션 2026-12-09f] OT·공유회 출석체크 (담당 끗짱·관리자가 체크, 기록만 남김)
+-- · meeting_attendance: 루틴·참여자·모임(kickoff=OT, closing=공유회)별로 한 줄. 체크하면 생기고 취소하면 지워짐
+-- · 읽기: 본인 + 관리자 + 그 루틴의 담당 끗짱. 체크·취소: 관리자 + 그 루틴의 담당 끗짱(승인된 참여자에게만)
+-- · 서버 규칙: 일정이 있는 모임만, 모임 날짜가 되기 전에는 체크 불가(날짜 이후에는 언제든 가능)
+-- · 포인트 지급은 아직 없음 — 나중에 이 기록을 기준으로 추가. 앱은 표가 없으면 출석 칩이 눌러도 오류 안내만 뜸(SQL 실행 전에 코드를 먼저 올려도 안전)
+-- =====================================================
+CREATE TABLE IF NOT EXISTS meeting_attendance (
+  routine_id bigint NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+  user_id    uuid   NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  meeting    text   NOT NULL CHECK (meeting IN ('kickoff', 'closing')),
+  checked_by uuid   REFERENCES auth.users(id) ON DELETE SET NULL,
+  checked_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (routine_id, user_id, meeting)
+);
+ALTER TABLE meeting_attendance ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "ma_select" ON meeting_attendance;
+CREATE POLICY "ma_select" ON meeting_attendance FOR SELECT USING (
+  user_id = auth.uid() OR is_admin()
+  OR EXISTS (SELECT 1 FROM routines r WHERE r.id = meeting_attendance.routine_id AND r.led_by = auth.uid())
+);
+DROP POLICY IF EXISTS "ma_insert" ON meeting_attendance;
+CREATE POLICY "ma_insert" ON meeting_attendance FOR INSERT WITH CHECK (
+  checked_by = auth.uid()
+  AND (is_admin() OR EXISTS (SELECT 1 FROM routines r WHERE r.id = meeting_attendance.routine_id AND r.led_by = auth.uid()))
+  AND EXISTS (SELECT 1 FROM routine_participants p
+              WHERE p.routine_id = meeting_attendance.routine_id AND p.user_id = meeting_attendance.user_id AND p.status = 'approved')
+);
+DROP POLICY IF EXISTS "ma_delete" ON meeting_attendance;
+CREATE POLICY "ma_delete" ON meeting_attendance FOR DELETE USING (
+  is_admin() OR EXISTS (SELECT 1 FROM routines r WHERE r.id = meeting_attendance.routine_id AND r.led_by = auth.uid())
+);
+
+CREATE OR REPLACE FUNCTION guard_meeting_attendance() RETURNS trigger AS $$
+DECLARE at_ts timestamptz;
+BEGIN
+  SELECT CASE NEW.meeting WHEN 'kickoff' THEN kickoff_at ELSE closing_at END INTO at_ts FROM routines WHERE id = NEW.routine_id;
+  IF at_ts IS NULL THEN RAISE EXCEPTION '이 루틴에는 해당 모임 일정이 없어요'; END IF;
+  IF (at_ts AT TIME ZONE 'Asia/Seoul')::date > (now() AT TIME ZONE 'Asia/Seoul')::date THEN
+    RAISE EXCEPTION '모임 날짜가 되기 전에는 출석을 체크할 수 없어요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION guard_meeting_attendance() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_guard_meeting_attendance ON meeting_attendance;
+CREATE TRIGGER trg_guard_meeting_attendance BEFORE INSERT ON meeting_attendance
+  FOR EACH ROW EXECUTE FUNCTION guard_meeting_attendance();

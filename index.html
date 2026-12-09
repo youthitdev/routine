@@ -2255,8 +2255,11 @@ async function loadRoutines() {
   const isAdmin = currentUser ? ADMINS.includes(currentUser.email) : false;
   // 신청 질문 답변·신청 동기는 관리자·담당 끗짱·본인만 읽음 — 서버(RLS)가 읽을 수 있는 행만 돌려줌
   // (마이그레이션 2026-10-27b 전이면 에러 → 빈 목록, 2026-12-09d 전이면 note 칸이 없어 답변만 읽음)
-  state.appAnswers = {}; state.appNotes = {};
+  state.appAnswers = {}; state.appNotes = {}; state.attendance = {};
   if (currentUser) {
+    // OT·공유회 출석(2026-12-09e 이후 표). 서버가 본인·담당 끗짱·관리자 것만 돌려줌. 표가 없으면 에러 → 빈 목록
+    const attRes = await sb.from('meeting_attendance').select('routine_id,user_id,meeting');
+    (attRes.data || []).forEach(a => { state.attendance[a.routine_id+'_'+a.user_id+'_'+a.meeting] = true; });
     let aaRes = await sb.from('routine_application_answers').select('routine_id,user_id,answers,note');
     if (aaRes.error) aaRes = await sb.from('routine_application_answers').select('routine_id,user_id,answers');
     (aaRes.data || []).forEach(a => {
@@ -6167,6 +6170,46 @@ function kRenderHome() {
 // ════════════════════════════════════════════════════════
 // 끗짱 인증 (오늘 인증 현황)
 // ════════════════════════════════════════════════════════
+// ── OT·공유회 출석체크(담당 끗짱·관리자, 2026-12-09) ─────────────────────
+// 모임 당일부터 참여자 이름 옆 칩으로 체크. 포인트 지급은 아직 없음(기록만) — 나중에 이 기록을 기준으로 지급
+const _ATT_MEETS = [['kickoffAt','kickoff','OT','🚀'],['closingAt','closing','공유회','🎉']];
+function _attMeetingsOpen(r) { // 모임 날짜가 오늘이거나 지났고 일시가 있는 모임만
+  const today = _todayStr();
+  return _ATT_MEETS.filter(([f]) => r[f] && _todayStr(new Date(r[f])) <= today);
+}
+function _attChipsHtml(r, userId) {
+  const meets = _attMeetingsOpen(r);
+  if (!meets.length) return '';
+  return meets.map(([f,which,label]) => {
+    const on = !!(state.attendance||{})[r.id+'_'+userId+'_'+which];
+    return `<span onclick="event.stopPropagation();toggleAttendance(${r.id},'${userId}','${which}')" style="cursor:pointer;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:9px;border:1px solid ${on?'#83CA00':'#ddd'};background:${on?'#EAF3DE':'#fff'};color:${on?'#3B6D11':'#888'};">${on?'✓ ':''}${label} 출석</span>`;
+  }).join('');
+}
+function _attSummaryHtml(r, parts) {
+  const meets = _attMeetingsOpen(r);
+  if (!meets.length) return '';
+  return `<div style="padding:8px 14px 8px 28px;font-size:11.5px;color:#555;background:#fafafa;border-bottom:0.5px solid #f0f0f0;display:flex;gap:12px;flex-wrap:wrap;">${meets.map(([f,which,label,icon]) => {
+    const n = parts.filter(p => (state.attendance||{})[r.id+'_'+p.userId+'_'+which]).length;
+    return `<span>${icon} ${label} 출석 <b>${n}/${parts.length}</b></span>`;
+  }).join('')}<span style="color:#aaa;">이름 옆 버튼을 눌러 체크해요</span></div>`;
+}
+async function toggleAttendance(routineId, userId, which) {
+  if (!currentUser) return;
+  state.attendance = state.attendance || {};
+  const key = routineId+'_'+userId+'_'+which;
+  const was = !!state.attendance[key];
+  if (was) delete state.attendance[key]; else state.attendance[key] = true; // 먼저 화면에 반영
+  kRenderCertTab();
+  const q = was
+    ? sb.from('meeting_attendance').delete().eq('routine_id', routineId).eq('user_id', userId).eq('meeting', which)
+    : sb.from('meeting_attendance').insert({ routine_id: routineId, user_id: userId, meeting: which, checked_by: currentUser.id });
+  const { error } = await q;
+  if (error) {
+    if (was) state.attendance[key] = true; else delete state.attendance[key]; // 실패하면 되돌림
+    kRenderCertTab();
+    alert('출석 체크에 실패했어요: ' + (error.message || '') + '\n(관리자에게 출석체크 설정(마이그레이션 2026-12-09f)이 되어 있는지 확인해 주세요)');
+  }
+}
 function kRenderCertTab() {
   const active=_kMyRoutines().filter(r=>r.status==='active');
   const upcoming=_kUpcomingRoutines();
@@ -6206,10 +6249,11 @@ function kRenderCertTab() {
           ${parts.length>0?`<i class="ti ti-chevron-down kcert-chev" onclick="event.stopPropagation();const b=this.closest('div').nextElementSibling;const open=b.style.display!=='none';b.style.display=open?'none':'';this.style.transform=open?'':'rotate(180deg)';" style="font-size:16px;color:#aaa;flex-shrink:0;cursor:pointer;transition:transform 0.15s;padding:4px;transform:rotate(180deg);"></i>`:''}
         </div>
         ${parts.length>0?`<div style="border-top:0.5px solid #f0f0f0;">
+          ${_attSummaryHtml(r,parts)}
           ${parts.map(p=>`
             <div class="youth-row" onclick="event.stopPropagation();openKCertDetail(${r.id},'${(p.name||'').replace(/'/g,"\\'")}')" style="padding-left:28px;border-top:0;">
               ${_avatarHtml(p.userId, p.name, 32, p.todayDone?'#E6F1FB':'#FBEAF0', p.todayDone?'#2E33BC':'#FF006C')}
-              <div><div style="font-size:13px;font-weight:500;color:#111;">${p.name}</div><div style="font-size:11px;color:#888;margin-top:1px;">${p.day}</div></div>
+              <div><div style="font-size:13px;font-weight:500;color:#111;">${p.name}</div><div style="font-size:11px;color:#888;margin-top:1px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${p.day}${_attChipsHtml(r,p.userId)}</div></div>
               <div style="margin-left:auto;display:flex;align-items:center;gap:6px;">
                 ${p.todayDone?'':`<button onclick="event.stopPropagation();sendPoke(${r.id},'${p.userId}','${(p.name||'').replace(/'/g,"\\'")}')" style="background:rgba(46,51,188,0.1);border:none;border-radius:8px;padding:4px 8px;font-size:11px;color:#2E33BC;font-weight:600;cursor:pointer;">👋 콕</button>`}
                 <span class="cert-tag ${p.todayDone?'cert-done':'cert-none'}">${p.todayDone?'인증 완료':'미인증'}</span>

@@ -858,7 +858,7 @@ let editingRewardId = null;
 let bannerRows = [];
 let sortKey = null, sortDir = 1;
 let selectedIds = new Set();
-let rawParticipants = [], rawCerts = [], rawAnswers = {}, rawNotes = {};
+let rawParticipants = [], rawCerts = [], rawAnswers = {}, rawNotes = {}, rawAttendance = {};
 let profileById = {};
 let charts = {};
 
@@ -1015,6 +1015,10 @@ async function loadData() {
     rawAnswers[a.routine_id + '_' + a.user_id] = Array.isArray(a.answers) ? a.answers : [];
     if (a.note) rawNotes[a.routine_id + '_' + a.user_id] = a.note;
   });
+  // OT·공유회 출석(마이그레이션 2026-12-09f 전이면 에러 → 빈 목록)
+  rawAttendance = {};
+  const attRes = await sb.from('meeting_attendance').select('routine_id,user_id,meeting');
+  (attRes.data || []).forEach(a => { rawAttendance[a.routine_id + '_' + a.user_id + '_' + a.meeting] = true; });
   const nameById = {};
   profileById = {};
   profiles.forEach(p => { nameById[p.id] = p.name; profileById[p.id] = { name: p.name, realName: p.real_name || '', phone: p.phone || '' }; });
@@ -1342,6 +1346,7 @@ function renderRoutineParticipants() {
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:600;color:#111;">${prof.name || '-'}${prof.realName ? ' (' + prof.realName + ')' : ''}</div>
         <div style="font-size:11px;color:#888;">${prof.phone || '연락처 없음'}${(rawNotes[p.routine_id + '_' + p.user_id] || p.application_note) ? ' · ' + (rawNotes[p.routine_id + '_' + p.user_id] || p.application_note) : ''}</div>
+        ${p.status === 'approved' && (r.kickoffAt || r.closingAt) ? `<div style="font-size:11px;margin-top:3px;">${[['kickoffAt','kickoff','OT'],['closingAt','closing','공유회']].filter(([f]) => r[f]).map(([f, w, l]) => rawAttendance[p.routine_id + '_' + p.user_id + '_' + w] ? `<span style="color:#3B6D11;font-weight:600;margin-right:8px;">✓ ${l} 출석</span>` : `<span style="color:#bbb;margin-right:8px;">${l} 미출석</span>`).join('')}</div>` : ''}
         ${(rawAnswers[p.routine_id + '_' + p.user_id] || []).map(a => `<div style="font-size:11px;color:#555;margin-top:3px;line-height:1.5;"><span style="color:#2E33BC;font-weight:600;">Q.</span> ${_adminEsc(a.q)}<br><span style="color:#FF006C;font-weight:600;">A.</span> ${_adminEsc(a.a) || '<span style="color:#bbb;">(답 없음)</span>'}</div>`).join('')}
       </div>
       <span class="pill" style="background:${p.status==='approved'?'#EAF3DE':p.status==='rejected'?'#f5f5f5':'#FFF3CD'};color:${p.status==='approved'?'#3B6D11':p.status==='rejected'?'#aaa':'#856404'};">${RP_STATUS_LABEL[p.status]||p.status}</span>
@@ -2187,12 +2192,13 @@ function _monitoringSection(id) {
   });
 
   const goal = r.isFree ? null : Math.max(1, Math.floor(_routineDayCount(r.startDate, r.endDate) * (r.completionRatio || 67) / 100));
-  const headers = ['닉네임', '실명', ...dates.map(d => d.slice(5)), '총 인증 수', r.isFree ? '완주기준(자유루틴)' : `완주기준(${goal}회)`, '완주'];
+  const attCols = [['kickoffAt', 'kickoff', 'OT 출석'], ['closingAt', 'closing', '공유회 출석']].filter(([f]) => r[f]);
+  const headers = ['닉네임', '실명', ...dates.map(d => d.slice(5)), '총 인증 수', r.isFree ? '완주기준(자유루틴)' : `완주기준(${goal}회)`, '완주', ...attCols.map(c => c[2])];
   const lines = members.map(m => {
     const prof = profileById[m.user_id] || { name: '(알 수 없음)', realName: '' };
     const days = certDaysBy[m.user_id] || new Set();
     const total = certCountBy[m.user_id] || 0;
-    return [prof.name, prof.realName, ...dates.map(d => days.has(d) ? '✓' : ''), total, r.isFree ? '-' : goal, r.isFree ? '-' : (total >= goal ? 'O' : '')];
+    return [prof.name, prof.realName, ...dates.map(d => days.has(d) ? '✓' : ''), total, r.isFree ? '-' : goal, r.isFree ? '-' : (total >= goal ? 'O' : ''), ...attCols.map(([f, w]) => rawAttendance[id + '_' + m.user_id + '_' + w] ? 'O' : '')];
   });
   return [[`[${r.title}] ${r.startDate || '-'} ~ ${r.endDate || '-'}`], headers, ...lines];
 }
