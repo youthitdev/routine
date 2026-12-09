@@ -858,7 +858,7 @@ let editingRewardId = null;
 let bannerRows = [];
 let sortKey = null, sortDir = 1;
 let selectedIds = new Set();
-let rawParticipants = [], rawCerts = [], rawAnswers = {};
+let rawParticipants = [], rawCerts = [], rawAnswers = {}, rawNotes = {};
 let profileById = {};
 let charts = {};
 
@@ -1007,8 +1007,14 @@ async function loadData() {
   rawCerts = certRes.data || [];
   // 신청 질문 답변(관리자만 읽음). 마이그레이션 2026-10-27b 전이면 에러 → 빈 목록
   rawAnswers = {};
-  const aaRes = await sb.from('routine_application_answers').select('routine_id,user_id,answers');
-  (aaRes.data || []).forEach(a => { rawAnswers[a.routine_id + '_' + a.user_id] = Array.isArray(a.answers) ? a.answers : []; });
+  // 신청 동기(note)는 2026-12-09d부터 이 표에 있음. 그 전이면 note 칸이 없어 에러 → 답변만 읽고 동기는 routine_participants 값을 씀
+  rawNotes = {};
+  let aaRes = await sb.from('routine_application_answers').select('routine_id,user_id,answers,note');
+  if (aaRes.error) aaRes = await sb.from('routine_application_answers').select('routine_id,user_id,answers');
+  (aaRes.data || []).forEach(a => {
+    rawAnswers[a.routine_id + '_' + a.user_id] = Array.isArray(a.answers) ? a.answers : [];
+    if (a.note) rawNotes[a.routine_id + '_' + a.user_id] = a.note;
+  });
   const nameById = {};
   profileById = {};
   profiles.forEach(p => { nameById[p.id] = p.name; profileById[p.id] = { name: p.name, realName: p.real_name || '', phone: p.phone || '' }; });
@@ -1335,7 +1341,7 @@ function renderRoutineParticipants() {
     return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:0.5px solid #eee;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:600;color:#111;">${prof.name || '-'}${prof.realName ? ' (' + prof.realName + ')' : ''}</div>
-        <div style="font-size:11px;color:#888;">${prof.phone || '연락처 없음'}${p.application_note ? ' · ' + p.application_note : ''}</div>
+        <div style="font-size:11px;color:#888;">${prof.phone || '연락처 없음'}${(rawNotes[p.routine_id + '_' + p.user_id] || p.application_note) ? ' · ' + (rawNotes[p.routine_id + '_' + p.user_id] || p.application_note) : ''}</div>
         ${(rawAnswers[p.routine_id + '_' + p.user_id] || []).map(a => `<div style="font-size:11px;color:#555;margin-top:3px;line-height:1.5;"><span style="color:#2E33BC;font-weight:600;">Q.</span> ${_adminEsc(a.q)}<br><span style="color:#FF006C;font-weight:600;">A.</span> ${_adminEsc(a.a) || '<span style="color:#bbb;">(답 없음)</span>'}</div>`).join('')}
       </div>
       <span class="pill" style="background:${p.status==='approved'?'#EAF3DE':p.status==='rejected'?'#f5f5f5':'#FFF3CD'};color:${p.status==='approved'?'#3B6D11':p.status==='rejected'?'#aaa':'#856404'};">${RP_STATUS_LABEL[p.status]||p.status}</span>

@@ -2253,11 +2253,16 @@ async function loadRoutines() {
   (peopleCountRes.data || []).forEach(p => peopleCountById[p.routine_id] = p.people);
   const today = _todayStr();
   const isAdmin = currentUser ? ADMINS.includes(currentUser.email) : false;
-  // 신청 질문 답변은 관리자만 읽음(마이그레이션 2026-10-27b 전이면 에러 → 빈 목록)
-  state.appAnswers = {};
-  if (isAdmin) {
-    const aaRes = await sb.from('routine_application_answers').select('routine_id,user_id,answers');
-    (aaRes.data || []).forEach(a => { state.appAnswers[a.routine_id+'_'+a.user_id] = Array.isArray(a.answers) ? a.answers : []; });
+  // 신청 질문 답변·신청 동기는 관리자·담당 끗짱·본인만 읽음 — 서버(RLS)가 읽을 수 있는 행만 돌려줌
+  // (마이그레이션 2026-10-27b 전이면 에러 → 빈 목록, 2026-12-09d 전이면 note 칸이 없어 답변만 읽음)
+  state.appAnswers = {}; state.appNotes = {};
+  if (currentUser) {
+    let aaRes = await sb.from('routine_application_answers').select('routine_id,user_id,answers,note');
+    if (aaRes.error) aaRes = await sb.from('routine_application_answers').select('routine_id,user_id,answers');
+    (aaRes.data || []).forEach(a => {
+      state.appAnswers[a.routine_id+'_'+a.user_id] = Array.isArray(a.answers) ? a.answers : [];
+      if (a.note) state.appNotes[a.routine_id+'_'+a.user_id] = a.note;
+    });
   }
   state.routines = routines.map(r => {
     const rParts = parts.filter(p => p.routine_id === r.id);
@@ -2314,7 +2319,7 @@ async function loadRoutines() {
       youthParticipants: participants.filter(p => isYouthId(p.userId) && p.userId !== r.led_by),
       applicants: rParts.map(p => ({
         userId: p.user_id, name: nameById[p.user_id] || '익명',
-        date: _relDate(p.joined_at), status: p.status, note: p.application_note || '',
+        date: _relDate(p.joined_at), status: p.status, note: p.application_note || (state.appNotes||{})[p.routine_id+'_'+p.user_id] || '',
         rejectReason: p.reject_reason || '',
         durationDays: p.duration_days || null, approvedAt: p.approved_at || null,
       })),
@@ -6347,7 +6352,9 @@ function openKRoutineDetail(routineId) {
   // 루틴 수정·폐강·신청자 승인/거절/취소는 관리자만 — 담당 끗짱(개인 계정)은 승인된
   // 참여자 모니터링만 하고, 신청 심사는 유스보이스(관리자)가 전담하기로 결정(2026-07-25)
   const isAdmin = state.loginType==='both';
-  const applicantsSectionHtml = isAdmin
+  // 참여자 이름·신청 동기·질문 답변은 관리자와 이 루틴의 담당 끗짱만 봄. 다른 끗짱은 인원수만(2026-12-09)
+  const canSeePeople = isAdmin || (!!r.ledBy && r.ledBy===currentUser?.id);
+  const applicantsSectionHtml = canSeePeople
     ? (applicants.length===0
       ? `<div style="padding:20px;text-align:center;font-size:13px;color:#aaa;background:#f5f5f7;border-radius:12px;">아직 신청자가 없어요</div>`
       : `${pending.length>0?`
@@ -6361,11 +6368,12 @@ function openKRoutineDetail(routineId) {
                   <div style="font-size:13px;font-weight:500;color:${a.status==='rejected'?'#aaa':'#111'};">${a.name}</div>
                   <div style="font-size:11px;color:#888;margin-top:1px;">${a.date} 신청</div>
                 </div>
-                ${a.status==='pending'?`
+                ${a.status==='pending'?(isAdmin?`
                   <button onclick="approveApplicant(${routineId},'${a.userId}')" style="padding:6px 12px;background:#2E33BC;color:white;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">승인</button>
                   <button onclick="rejectApplicant(${routineId},'${a.userId}')" style="padding:6px 12px;background:#fff;color:#888;border:0.5px solid #ddd;border-radius:8px;font-size:12px;cursor:pointer;">거절</button>`
+                  :`<span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#FFF3CD;color:#856404;">⏳ 대기중</span>`)
                 :a.status==='approved'?`<span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#EAF3DE;color:#3B6D11;">✓ 승인</span>
-                  <button onclick="cancelApproval(${routineId},'${a.userId}')" style="padding:6px 10px;background:#fff;color:#c00;border:0.5px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;">취소</button>`
+                  ${isAdmin?`<button onclick="cancelApproval(${routineId},'${a.userId}')" style="padding:6px 10px;background:#fff;color:#c00;border:0.5px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;">취소</button>`:''}`
                 :`<span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#f5f5f5;color:#aaa;">✗ 거절</span>`}
               </div>
               ${a.note?`<div style="margin-top:8px;padding:8px 10px;background:rgba(0,0,0,0.03);border-radius:8px;font-size:12px;color:#555;line-height:1.5;white-space:pre-wrap;">💬 ${a.note}</div>`:''}
@@ -6373,31 +6381,7 @@ function openKRoutineDetail(routineId) {
               ${a.status==='rejected'&&a.rejectReason?`<div style="margin-top:6px;padding:8px 10px;background:#FBEAF0;border-radius:8px;font-size:11px;color:#993556;line-height:1.5;white-space:pre-wrap;">거절 사유: ${a.rejectReason}</div>`:''}
             </div>`).join('')}
         </div>`)
-    : (approved.length===0 && pending.length===0
-      ? `<div style="padding:20px;text-align:center;font-size:13px;color:#aaa;background:#f5f5f7;border-radius:12px;">아직 신청자가 없어요</div>`
-      : `${pending.length>0?`
-        <div style="font-size:11px;font-weight:500;color:#856404;background:#FFF3CD;padding:4px 10px;border-radius:8px;margin-bottom:8px;display:inline-block;">⏳ 승인 대기 ${pending.length}명</div>`:''}
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          ${approved.map(a=>`
-            <div style="padding:12px;background:#EAF3DE;border:0.5px solid #83CA00;border-radius:12px;">
-              <div style="display:flex;align-items:center;gap:10px;">
-                ${_avatarHtml(a.userId, a.name, 32, '#E6F1FB', '#2E33BC')}
-                <div style="flex:1;"><div style="font-size:13px;font-weight:500;color:#111;">${a.name}</div></div>
-                <span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#EAF3DE;color:#3B6D11;">✓ 참여 중</span>
-              </div>
-            </div>`).join('')}
-          ${pending.map(a=>`
-            <div style="padding:12px;background:#fff;border:0.5px solid #e8e8e8;border-radius:12px;">
-              <div style="display:flex;align-items:center;gap:10px;">
-                ${_avatarHtml(a.userId, a.name, 32, '#E6F1FB', '#2E33BC')}
-                <div style="flex:1;">
-                  <div style="font-size:13px;font-weight:500;color:#111;">${a.name}</div>
-                  <div style="font-size:11px;color:#888;margin-top:1px;">${a.date} 신청</div>
-                </div>
-                <span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#FFF3CD;color:#856404;">⏳ 대기중</span>
-              </div>
-            </div>`).join('')}
-        </div>`);
+    : `<div style="padding:14px;text-align:center;font-size:12.5px;color:#888;background:#f5f5f7;border-radius:12px;line-height:1.6;">참여자 정보는 담당 끗짱과 관리자만 볼 수 있어요</div>`;
   document.getElementById('rdBody').innerHTML=`
     <div style="display:flex;gap:8px;margin-bottom:14px;">
       ${isAdmin?`<button onclick="openEditRoutine(${routineId})" style="display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:10px;background:#fff;color:#FF006C;border:1.5px solid #FF006C;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;"><i class="ti ti-pencil" style="font-size:14px;"></i> 루틴 수정</button>`:''}
@@ -6418,9 +6402,9 @@ function openKRoutineDetail(routineId) {
     ${r.exampleImageUrl?`<img src="${r.exampleImageUrl}" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;">`:''}`:''}
     ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`}</div>`:''}
     <div style="font-size:13px;font-weight:600;color:#111;margin-bottom:8px;">
-      ${isAdmin?`신청자 목록 <span style="font-size:12px;color:#888;font-weight:400;">(${applicants.length}명 / 최대 ${r.maxPeople}명)</span>`:`참여자 목록 <span style="font-size:12px;color:#888;font-weight:400;">(${approved.length}명 / 최대 ${r.maxPeople}명)</span>`}
+      ${canSeePeople?`신청자 목록 <span style="font-size:12px;color:#888;font-weight:400;">(${applicants.length}명 / 최대 ${r.maxPeople}명)</span>`:`참여 인원 <span style="font-size:12px;color:#888;font-weight:400;">(${approved.length}명 / 최대 ${r.maxPeople}명)</span>`}
     </div>
-    ${!isAdmin?`<div style="font-size:11px;color:#aaa;margin-bottom:8px;">신청 승인·거절은 유스보이스에서 진행해요</div>`:''}
+    ${(canSeePeople && !isAdmin)?`<div style="font-size:11px;color:#aaa;margin-bottom:8px;">신청 승인·거절은 유스보이스에서 진행해요</div>`:''}
     ${applicantsSectionHtml}`;
   openOverlay('routineDetailOverlay');
 }
