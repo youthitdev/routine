@@ -6173,25 +6173,28 @@ function kRenderHome() {
 // ── OT·공유회 출석체크(담당 끗짱·관리자, 2026-12-09) ─────────────────────
 // 모임 당일부터 참여자 이름 옆 칩으로 체크. 포인트 지급은 아직 없음(기록만) — 나중에 이 기록을 기준으로 지급
 const _ATT_MEETS = [['kickoffAt','kickoff','OT','🚀'],['closingAt','closing','공유회','🎉']];
-function _attMeetingsOpen(r) { // 모임 날짜가 오늘이거나 지났고 일시가 있는 모임만
+function _attMeetings(r) { // 일시가 있는 모임 전부 + 지금 체크할 수 있는지(모임 날짜가 오늘이거나 지남)
   const today = _todayStr();
-  return _ATT_MEETS.filter(([f]) => r[f] && _todayStr(new Date(r[f])) <= today);
+  return _ATT_MEETS.filter(([f]) => r[f]).map(([f,which,label,icon]) => {
+    const day = _todayStr(new Date(r[f]));
+    return { which, label, icon, day, open: day <= today, md: day.slice(5).replace('-','/') };
+  });
 }
 function _attChipsHtml(r, userId) {
-  const meets = _attMeetingsOpen(r);
-  if (!meets.length) return '';
-  return meets.map(([f,which,label]) => {
-    const on = !!(state.attendance||{})[r.id+'_'+userId+'_'+which];
-    return `<span onclick="event.stopPropagation();toggleAttendance(${r.id},'${userId}','${which}')" style="cursor:pointer;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:9px;border:1px solid ${on?'#83CA00':'#ddd'};background:${on?'#EAF3DE':'#fff'};color:${on?'#3B6D11':'#888'};">${on?'✓ ':''}${label} 출석</span>`;
+  return _attMeetings(r).map(m => {
+    if (!m.open) return `<span onclick="event.stopPropagation();alert('${m.label} 출석은 ${m.md} ${m.label} 날부터 체크할 수 있어요.')" style="cursor:not-allowed;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:9px;border:1px dashed #ddd;background:#fafafa;color:#bbb;">☐ ${m.label} 출석 · ${m.md}부터</span>`;
+    const on = !!(state.attendance||{})[r.id+'_'+userId+'_'+m.which];
+    return `<span onclick="event.stopPropagation();toggleAttendance(${r.id},'${userId}','${m.which}')" style="cursor:pointer;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:9px;border:1px solid ${on?'#83CA00':'#999'};background:${on?'#EAF3DE':'#fff'};color:${on?'#3B6D11':'#444'};">${on?'☑':'☐'} ${m.label} 출석</span>`;
   }).join('');
 }
 function _attSummaryHtml(r, parts) {
-  const meets = _attMeetingsOpen(r);
+  const meets = _attMeetings(r);
   if (!meets.length) return '';
-  return `<div style="padding:8px 14px 8px 28px;font-size:11.5px;color:#555;background:#fafafa;border-bottom:0.5px solid #f0f0f0;display:flex;gap:12px;flex-wrap:wrap;">${meets.map(([f,which,label,icon]) => {
-    const n = parts.filter(p => (state.attendance||{})[r.id+'_'+p.userId+'_'+which]).length;
-    return `<span>${icon} ${label} 출석 <b>${n}/${parts.length}</b></span>`;
-  }).join('')}<span style="color:#aaa;">이름 옆 버튼을 눌러 체크해요</span></div>`;
+  return `<div style="padding:8px 14px 8px 28px;font-size:11.5px;color:#555;background:#fafafa;border-bottom:0.5px solid #f0f0f0;display:flex;gap:12px;flex-wrap:wrap;">${meets.map(m => {
+    if (!m.open) return `<span style="color:#aaa;">${m.icon} ${m.label} 출석 (${m.md}부터 체크)</span>`;
+    const n = parts.filter(p => (state.attendance||{})[r.id+'_'+p.userId+'_'+m.which]).length;
+    return `<span>${m.icon} ${m.label} 출석 <b>${n}/${parts.length}</b></span>`;
+  }).join('')}<span style="color:#aaa;">☐ 칸을 눌러 체크해요</span></div>`;
 }
 async function toggleAttendance(routineId, userId, which) {
   if (!currentUser) return;
