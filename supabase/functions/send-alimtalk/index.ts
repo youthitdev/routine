@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
     const label = body.meeting === "kickoff" ? "오리엔테이션" : "공유회";
     variables = { "#{이름}": name, "#{루틴명}": r.title, "#{모임}": label, "#{일시}": fmtDateTime(at), "#{루틴번호}": String(body.routine_id) };
     text = kind === "meeting_soon"
-      ? `[한끗루틴] ${name}님, ${r.title} ${label}이 1시간 뒤에 시작돼요! (${fmtDateTime(at)}) 앱의 「줌 열기」로 입장해 주세요.`
+      ? `[한끗루틴] ${name}님, 참여하시는 ${r.title} 루틴의 ${label}이 1시간 뒤에 시작돼요! (${fmtDateTime(at)}) 앱의 「줌 열기」로 입장해 주세요.`
       : `[한끗루틴] ${name}님, 오늘 오티·공유회예요! 앱의 「줌 열기」로 입장해 주세요.`;
   } else {
     variables = { "#{이름}": name };
