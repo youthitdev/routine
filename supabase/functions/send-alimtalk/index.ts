@@ -1,14 +1,16 @@
 // 한끗루틴 카카오 알림톡 발송 Edge Function (발송 업체: 솔라피 Solapi)
 // 호출: POST { kind: 'participation_approved', user_id, routine_id } | { kind: 'verify_approved', user_id }
-//        | { kind: 'meeting_day', user_id, routine_id, meeting: 'kickoff'|'closing' } | { kind: 'routine_start', user_id, routine_id }
+//        | { kind: 'meeting_day' | 'meeting_soon', user_id, routine_id, meeting: 'kickoff'|'closing' } | { kind: 'routine_start', user_id, routine_id }
 //   - 루틴 참여 승인 / 학교밖청소년 서류 승인: DB 트리거가 호출(supabase-schema.sql 2026-12-03a)
 //   - meeting_day: OT·공유회 당일 오전 9시(한국 시간) 예약 작업이 승인된 참여자마다 호출(2026-12-03b). 줌 링크는
 //     본문에 넣지 않고 버튼으로 앱 루틴 화면에 연결(거기서 「줌 열기」)
+//   - meeting_soon: OT·공유회 시작 1시간 전(예약 작업이 10분마다 확인, 2026-12-09b). 템플릿 「모임1시간전안내」, 변수는 meeting_day와 같음.
+//     대체 문자(LMS)에는 제목(subject)을 붙임
 //   - routine_start: 루틴 시작일 오전 9시(한국 시간) 예약 작업이 호출(2026-12-07d). 시작일에 OT가 있는 루틴은 호출하지 않음(OT 당일 안내가 대신 감)
 //   - 알림톡을 못 받는 번호(카카오톡 미사용 등)는 솔라피가 같은 내용을 문자(SMS/LMS)로 대신 보냄
 // 권한: 관리자 계정 JWT 또는 service_role 키만 발송 가능(send-push와 동일)
 // 필요한 비밀값(supabase secrets set): SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_PF_ID(카카오 채널 연동 ID),
-//   SOLAPI_SENDER(등록된 발신번호, 숫자만), SOLAPI_TPL_PARTICIPATION, SOLAPI_TPL_VERIFY, SOLAPI_TPL_VERIFY_STUDENT(재학생 서류 승인), SOLAPI_TPL_MEETING, SOLAPI_TPL_START(루틴 시작 안내) (승인된 템플릿 ID)
+//   SOLAPI_SENDER(등록된 발신번호, 숫자만), SOLAPI_TPL_PARTICIPATION, SOLAPI_TPL_VERIFY, SOLAPI_TPL_VERIFY_STUDENT(재학생 서류 승인), SOLAPI_TPL_MEETING, SOLAPI_TPL_MEETING_SOON(모임 1시간 전 안내), SOLAPI_TPL_START(루틴 시작 안내) (승인된 템플릿 ID)
 // 비밀값이 없으면 아무것도 보내지 않고 로그만 남김(설정 전에 DB 트리거가 먼저 켜져 있어도 안전)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -91,14 +93,14 @@ Deno.serve(async (req) => {
   let body: { kind?: string; user_id?: string; routine_id?: number; meeting?: string };
   try { body = await req.json(); } catch { return json(400, { error: "JSON 본문이 필요해요" }); }
   const { kind, user_id } = body;
-  if (!user_id || (kind !== "participation_approved" && kind !== "verify_approved" && kind !== "meeting_day" && kind !== "routine_start")) {
-    return json(400, { error: "kind(participation_approved|verify_approved|meeting_day|routine_start)와 user_id가 필요해요" });
+  if (!user_id || (kind !== "participation_approved" && kind !== "verify_approved" && kind !== "meeting_day" && kind !== "meeting_soon" && kind !== "routine_start")) {
+    return json(400, { error: "kind(participation_approved|verify_approved|meeting_day|meeting_soon|routine_start)와 user_id가 필요해요" });
   }
   if (kind === "routine_start" && !body.routine_id) {
     return json(400, { error: "routine_start는 routine_id가 필요해요" });
   }
-  if (kind === "meeting_day" && (!body.routine_id || (body.meeting !== "kickoff" && body.meeting !== "closing"))) {
-    return json(400, { error: "meeting_day는 routine_id와 meeting(kickoff|closing)이 필요해요" });
+  if ((kind === "meeting_day" || kind === "meeting_soon") && (!body.routine_id || (body.meeting !== "kickoff" && body.meeting !== "closing"))) {
+    return json(400, { error: "meeting_day·meeting_soon은 routine_id와 meeting(kickoff|closing)이 필요해요" });
   }
 
   const env = (k: string) => Deno.env.get(k) ?? "";
@@ -112,10 +114,12 @@ Deno.serve(async (req) => {
   }
   const templateId = kind === "participation_approved" ? env("SOLAPI_TPL_PARTICIPATION")
     : kind === "meeting_day" ? env("SOLAPI_TPL_MEETING")
+    : kind === "meeting_soon" ? env("SOLAPI_TPL_MEETING_SOON")
     : kind === "routine_start" ? env("SOLAPI_TPL_START")
     : isStudent ? env("SOLAPI_TPL_VERIFY_STUDENT") : env("SOLAPI_TPL_VERIFY");
   const key = kind === "participation_approved" ? `routine:${body.routine_id ?? ""}`
     : kind === "meeting_day" ? `meeting:${body.routine_id}:${body.meeting}`
+    : kind === "meeting_soon" ? `meeting_soon:${body.routine_id}:${body.meeting}`
     : kind === "routine_start" ? `start:${body.routine_id}` : "verify";
   if (!apiKey || !apiSecret || !pfId || !sender || !templateId) {
     await log(user_id, kind, key, "skipped", "비밀값(SOLAPI_*)이 아직 설정되지 않음");
@@ -154,14 +158,16 @@ Deno.serve(async (req) => {
     if (!r) { await log(user_id, kind, key, "failed", "루틴을 찾지 못함", tail); return json(404, { error: "루틴 없음" }); }
     variables = { "#{이름}": name, "#{루틴명}": r.title, "#{루틴번호}": String(body.routine_id) };
     text = `[한끗루틴] ${name}님, 오늘부터 루틴이 시작돼요! 앱에서 첫 인증을 남겨 보세요.`;
-  } else if (kind === "meeting_day") {
+  } else if (kind === "meeting_day" || kind === "meeting_soon") {
     const { data: r } = await supabase.from("routines")
       .select("title,kickoff_at,closing_at").eq("id", body.routine_id!).single();
     const at = body.meeting === "kickoff" ? r?.kickoff_at : r?.closing_at;
     if (!r || !at) { await log(user_id, kind, key, "failed", "루틴 또는 모임 일시를 찾지 못함", tail); return json(404, { error: "모임 없음" }); }
     const label = body.meeting === "kickoff" ? "오리엔테이션" : "공유회";
     variables = { "#{이름}": name, "#{루틴명}": r.title, "#{모임}": label, "#{일시}": fmtDateTime(at), "#{루틴번호}": String(body.routine_id) };
-    text = `[한끗루틴] ${name}님, 오늘 오티·공유회예요! 앱의 「줌 열기」로 입장해 주세요.`;
+    text = kind === "meeting_soon"
+      ? `[한끗루틴] ${name}님, ${r.title} ${label}이 1시간 뒤에 시작돼요! (${fmtDateTime(at)}) 앱의 「줌 열기」로 입장해 주세요.`
+      : `[한끗루틴] ${name}님, 오늘 오티·공유회예요! 앱의 「줌 열기」로 입장해 주세요.`;
   } else {
     variables = { "#{이름}": name };
     text = isStudent
@@ -171,6 +177,7 @@ Deno.serve(async (req) => {
 
   const message = {
     to: phone, from: sender, text, type: "ATA",
+    ...(kind === "meeting_soon" ? { subject: "[한끗루틴] 모임 1시간 전 안내" } : {}), // 대체 문자가 장문(LMS)이 될 때의 제목
     kakaoOptions: { pfId, templateId, variables, disableSms: false }, // 알림톡 실패 시 문자로 대체 발송
   };
   try {
