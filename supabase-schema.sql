@@ -5329,3 +5329,43 @@ BEGIN
   END LOOP;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- =====================================================
+-- [마이그레이션 2026-12-09d] 신청 동기·신청 질문 답변은 관리자·담당 끗짱·본인만 읽게
+-- · 문제: 신청 동기(application_note)가 routine_participants에 있어서, 로그인한 사람이면 누구나(다른 끗짱·청소년 포함) API로 읽을 수 있었음
+--   (화면에는 관리자만 보이게 막혀 있었지만 서버에서는 열려 있었음). 질문 답변(routine_application_answers)은 본인·관리자만 읽었음
+-- · 해결: 신청 동기를 routine_application_answers.note로 옮기고, routine_participants.application_note는 비움.
+--   그 표의 읽기 권한을 「본인·관리자·그 루틴의 담당 끗짱」으로 넓힘(담당 끗짱이 신청 동기·답변을 볼 수 있게)
+-- · 예전 앱 화면(캐시)이 application_note로 저장해도 트리거가 note로 옮기고 비워서 다시 새지 않음
+-- · 앱은 note 칸이 없으면 예전처럼 동작하므로 SQL 실행 전에 코드를 먼저 올려도 안전함
+-- =====================================================
+ALTER TABLE routine_application_answers ADD COLUMN IF NOT EXISTS note text;
+
+-- 1) 읽기 권한: 본인 + 관리자 + 그 루틴의 담당 끗짱
+DROP POLICY IF EXISTS "raa_select" ON routine_application_answers;
+CREATE POLICY "raa_select" ON routine_application_answers FOR SELECT USING (
+  user_id = auth.uid() OR is_admin()
+  OR EXISTS (SELECT 1 FROM routines r WHERE r.id = routine_application_answers.routine_id AND r.led_by = auth.uid())
+);
+
+-- 2) 저장될 때 신청 동기를 note로 옮기고 routine_participants에는 남기지 않음
+CREATE OR REPLACE FUNCTION move_application_note() RETURNS trigger AS $$
+BEGIN
+  IF NEW.application_note IS NOT NULL THEN
+    IF NEW.application_note <> '' THEN
+      INSERT INTO routine_application_answers (routine_id, user_id, answers, note)
+        VALUES (NEW.routine_id, NEW.user_id, '[]'::jsonb, NEW.application_note)
+        ON CONFLICT (routine_id, user_id) DO UPDATE SET note = EXCLUDED.note, updated_at = now();
+    END IF;
+    NEW.application_note := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION move_application_note() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_move_application_note ON routine_participants;
+CREATE TRIGGER trg_move_application_note BEFORE INSERT OR UPDATE OF application_note ON routine_participants
+  FOR EACH ROW EXECUTE FUNCTION move_application_note();
+
+-- 3) 이미 쌓인 신청 동기 옮기기(트리거가 처리하도록 같은 값으로 갱신 → note로 이동 + 원래 칸 비움)
+UPDATE routine_participants SET application_note = application_note WHERE application_note IS NOT NULL;
