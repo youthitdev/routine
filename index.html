@@ -1857,7 +1857,9 @@ async function loadProfileAndEnter() {
   if (pendingRoutineId && state.currentRole === 'youth') {
     const pid = pendingRoutineId; pendingRoutineId = null;
     history.replaceState(null, '', location.pathname);
-    if (state.routines.some(r => r.id === pid)) _openRoutineSmart(pid);
+    // 모임 당일 알림톡(?routine=번호)으로 들어온 참여자는 「오늘 OT 줌 참여」 배너가 있는 인증 탭으로
+    if (_hasMeetingBannerToday(pid)) switchTab('cert');
+    else if (state.routines.some(r => r.id === pid)) _openRoutineSmart(pid);
   }
   if (pendingPostId) {
     const ppid = pendingPostId; pendingPostId = null;
@@ -2938,6 +2940,15 @@ function openMyCompleted() {
     ? `<div style="padding:48px 16px;text-align:center;color:#aaa;font-size:14px;line-height:1.6;">아직 완주한 루틴이 없어요</div>`
     : done.map(_completedRoutineCardHtml).join('');
   openOverlay('myCompletedOverlay');
+}
+// 내가 참여한 이 루틴의 OT·공유회가 오늘이라 인증 탭에 모임 배너가 떠 있는지 — renderRoutineBanners의 조건과 같게 유지
+function _hasMeetingBannerToday(id) {
+  const r = state.routines.find(x => x.id === id);
+  if (!r || !currentUser || state.currentRole !== 'youth') return false;
+  if (!['active','recruit','done'].includes(r.status)) return false;
+  if (!(r.participants||[]).some(p => p.userId === currentUser.id)) return false;
+  const nowTs = Date.now();
+  return [r.kickoffAt, r.closingAt].some(iso => iso && _isToday(iso) && new Date(iso).getTime() - nowTs > -90*60000);
 }
 function renderRoutineBanners() {
   renderInstallBanner();
