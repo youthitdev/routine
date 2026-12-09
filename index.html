@@ -2637,8 +2637,8 @@ function _renderBannerSlide(el) {
     ${scrim}
     ${dots}
     <div style="position:absolute;right:12px;bottom:10px;max-width:72%;text-align:right;">
-      <div style="font-size:13px;font-weight:700;color:${textColor};${textShadow}">${b.title}</div>
-      ${b.body ? `<div style="font-size:11.5px;color:${textColor};opacity:${imgUrl?0.9:0.85};margin-top:2px;line-height:1.35;${textShadow}">${b.body}</div>` : ''}
+      <div style="font-size:13px;font-weight:700;color:${textColor};${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.title}</div>
+      ${b.body ? `<div style="font-size:11.5px;color:${textColor};opacity:${imgUrl?0.9:0.85};margin-top:2px;line-height:1.35;${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.body}</div>` : ''}
     </div>
   </div>`;
 }

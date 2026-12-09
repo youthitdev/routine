@@ -608,15 +608,19 @@
       <h3>📢 배너 등록</h3>
       <div style="font-size:12px;color:#888;line-height:1.6;margin-bottom:10px;">청소년 홈 화면 상단에 노출돼요. 여러 개 등록하면 노출순서가 가장 작은 것 1개만 보여요.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <input type="text" id="bnTitle" placeholder="제목 (예: 여름방학 루틴 모집 중!)" style="flex:2;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+        <textarea id="bnTitle" rows="2" placeholder="제목 (예: 여름방학 루틴 모집 중!) — Enter로 줄을 바꿀 수 있어요" oninput="_updateBannerPreview()" style="flex:2;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;line-height:1.4;resize:vertical;"></textarea>
         <input type="number" id="bnOrder" value="0" placeholder="노출순서" style="width:100px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:2px;">
-        <input type="text" id="bnBody" placeholder="내용 (선택)" maxlength="30" oninput="document.getElementById('bnBodyCount').textContent=this.value.length" style="flex:2;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+        <textarea id="bnBody" rows="2" placeholder="내용 (선택) — Enter로 줄을 바꿀 수 있어요" maxlength="30" oninput="document.getElementById('bnBodyCount').textContent=this.value.length;_updateBannerPreview()" style="flex:2;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;line-height:1.4;resize:vertical;"></textarea>
       </div>
       <div style="font-size:11px;color:#aaa;margin-bottom:8px;"><span id="bnBodyCount">0</span>/30자 — 배너가 좁아서 이보다 길면 화면에서 잘려요</div>
+      <div style="margin:2px 0 10px;">
+        <div style="font-size:12px;color:#888;margin-bottom:6px;">미리보기 <span style="color:#aaa;">(청소년 홈 화면에서 보이는 모습 · Enter로 바꾼 줄이 그대로 나와요 · 글씨가 길면 줄바꿈이 한 번 더 생길 수 있어요)</span></div>
+        <div id="bnPreview" style="width:358px;max-width:100%;"></div>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
-        <input type="url" id="bnImage" oninput="_syncBannerBgSwatches()" placeholder="이미지 URL (직접 입력 또는 아래에서 업로드)" style="flex:1;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+        <input type="url" id="bnImage" oninput="_syncBannerBgSwatches();_updateBannerPreview()" placeholder="이미지 URL (직접 입력 또는 아래에서 업로드)" style="flex:1;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
         <input type="file" id="bnImageFile" accept="image/*" style="display:none;" onchange="handleBannerImageUpload(event)">
         <button type="button" onclick="document.getElementById('bnImageFile').click()" style="padding:9px 14px;background:#fff;color:#2E33BC;border:1px solid #2E33BC;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">🖼️ 이미지 업로드</button>
       </div>
@@ -2606,6 +2610,7 @@ async function renderBannerView() {
   bannerRows = data || [];
   renderBannerList();
   _renderBannerBgSwatches();
+  _updateBannerPreview();
   const sel = document.getElementById('bnRoutineSelect');
   sel.innerHTML = '<option value="">루틴 선택 (선택하면 연결 링크에 자동 입력)</option>'
     + routineRows.filter(r => !r.archived).map(r => `<option value="${r.id}">${r.title} (${R_STATUS_LABEL[r.status]||r.status})</option>`).join('');
@@ -2622,14 +2627,14 @@ function _bannerLinkLabel(linkUrl) {
 function renderBannerList() {
   document.getElementById('bannerListBody').innerHTML = bannerRows.length ? bannerRows.map(b => `
     <tr>
-      <td>${b.title}</td>
+      <td style="white-space:pre-line;">${b.title}</td>
       <td>${b.sort_order}</td>
       <td>${_bannerLinkLabel(b.link_url)}</td>
       <td><span class="pill" style="background:${b.active?'#EAF3DE':'#f5f5f5'};color:${b.active?'#3B6D11':'#aaa'};">${b.active?'활성':'비활성'}</span></td>
       <td>
         <button onclick="startEditBanner(${b.id})" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">수정</button>
         <button onclick="toggleBannerActive(${b.id},${!b.active})" style="padding:5px 10px;background:#fff;color:#666;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;">${b.active?'비활성화':'활성화'}</button>
-        <button onclick="deleteBanner(${b.id},'${b.title.replace(/'/g,"\\'")}')" style="padding:5px 10px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;">삭제</button>
+        <button onclick="deleteBanner(${b.id},'${b.title.replace(/\n/g,' ').replace(/'/g,"\\'")}')" style="padding:5px 10px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;">삭제</button>
       </td>
     </tr>`).join('') : `<tr class="empty-row"><td colspan="5">등록된 배너가 없어요</td></tr>`;
 }
@@ -2664,6 +2669,7 @@ async function handleBannerImageUpload(e) {
   document.getElementById('bnImage').value = url;
   _showBannerImagePreview(url);
   _syncBannerBgSwatches();
+  _updateBannerPreview();
 }
 function _showBannerImagePreview(url) {
   const wrap = document.getElementById('bnImagePreviewWrap');
@@ -2704,9 +2710,36 @@ function pickBannerBg(i) {
   _showBannerImagePreview(b.url);
   setBannerTextColor(b.text);
   _syncBannerBgSwatches();
+  _updateBannerPreview();
+}
+// 청소년 홈 배너(index.html _renderBannerSlide)와 같은 모양으로 미리 보여줌. 배경 이미지가 없으면 앱처럼 파스텔 배경(어떤 색인지는 등록 후 정해져서 파랑으로 보임)
+function _updateBannerPreview() {
+  const box = document.getElementById('bnPreview');
+  if (!box) return;
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const title = document.getElementById('bnTitle').value;
+  const body = document.getElementById('bnBody').value;
+  const img = document.getElementById('bnImage').value.trim();
+  const isDark = !!img && bnTextColor === 'dark';
+  const color = !img ? '#185FA5' : (isDark ? '#1a1a1a' : '#fff');
+  const shadow = (img && !isDark) ? 'text-shadow:0 1px 3px rgba(0,0,0,0.3);' : '';
+  const bg = img
+    ? `<img src="${esc(img)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">`
+    : `<div style="position:absolute;inset:0;background:#E6F1FB;"></div>`;
+  const scrim = !img ? '' : isDark
+    ? `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0) 40%,rgba(255,255,255,0.6) 100%);"></div>`
+    : `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,0.55) 100%);"></div>`;
+  box.innerHTML = `<div style="position:relative;height:75px;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06);">
+    ${bg}${scrim}
+    <div style="position:absolute;right:12px;bottom:10px;max-width:72%;text-align:right;">
+      <div style="font-size:13px;font-weight:700;color:${color};${shadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${esc(title.trim()) || '<span style="opacity:.45;">제목을 입력하면 여기에 보여요</span>'}</div>
+      ${body.trim() ? `<div style="font-size:11.5px;color:${color};opacity:${img ? 0.9 : 0.85};margin-top:2px;line-height:1.35;${shadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${esc(body.trim())}</div>` : ''}
+    </div>
+  </div>`;
 }
 function setBannerTextColor(color) {
   bnTextColor = color;
+  _updateBannerPreview();
   const whiteBtn = document.getElementById('bnTextColorWhiteBtn');
   const darkBtn = document.getElementById('bnTextColorDarkBtn');
   whiteBtn.style.background = color === 'white' ? '#2E33BC' : '#fff';
@@ -2730,6 +2763,7 @@ function startEditBanner(id) {
   _updateBannerRoutineImageHint();
   setBannerTextColor(b.text_color || 'white');
   _syncBannerBgSwatches();
+  _updateBannerPreview();
   document.getElementById('bnSubmitBtn').textContent = '수정 완료';
   document.getElementById('bnCancelEditBtn').style.display = '';
   document.getElementById('bnTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2743,6 +2777,7 @@ function cancelEditBanner() {
   document.getElementById('bnRoutineImageHint').style.display = 'none';
   setBannerTextColor('white');
   _syncBannerBgSwatches();
+  _updateBannerPreview();
   document.getElementById('bnSubmitBtn').textContent = '등록하기';
   document.getElementById('bnCancelEditBtn').style.display = 'none';
 }
