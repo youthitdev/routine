@@ -6203,9 +6203,9 @@ function kRenderCertTab() {
           ${r.todayCert
             ?`<span style="font-size:11px;font-weight:600;padding:4px 10px;border-radius:10px;background:#EAF3DE;color:#3B6D11;flex-shrink:0;">인증 완료</span>`
             :`<span onclick="event.stopPropagation();selectCertRoutine(${r.id},'${(r.title||'').replace(/'/g,"\\'")}')" style="font-size:12px;font-weight:600;padding:7px 14px;border-radius:10px;background:#FF006C;color:#fff;flex-shrink:0;">인증하기</span>`}
-          ${parts.length>0?`<i class="ti ti-chevron-down kcert-chev" onclick="event.stopPropagation();const b=this.closest('div').nextElementSibling;const open=b.style.display!=='none';b.style.display=open?'none':'';this.style.transform=open?'':'rotate(180deg)';" style="font-size:16px;color:#aaa;flex-shrink:0;cursor:pointer;transition:transform 0.15s;padding:4px;"></i>`:''}
+          ${parts.length>0?`<i class="ti ti-chevron-down kcert-chev" onclick="event.stopPropagation();const b=this.closest('div').nextElementSibling;const open=b.style.display!=='none';b.style.display=open?'none':'';this.style.transform=open?'':'rotate(180deg)';" style="font-size:16px;color:#aaa;flex-shrink:0;cursor:pointer;transition:transform 0.15s;padding:4px;transform:rotate(180deg);"></i>`:''}
         </div>
-        ${parts.length>0?`<div style="display:none;border-top:0.5px solid #f0f0f0;">
+        ${parts.length>0?`<div style="border-top:0.5px solid #f0f0f0;">
           ${parts.map(p=>`
             <div class="youth-row" onclick="event.stopPropagation();openKCertDetail(${r.id},'${(p.name||'').replace(/'/g,"\\'")}')" style="padding-left:28px;border-top:0;">
               ${_avatarHtml(p.userId, p.name, 32, p.todayDone?'#E6F1FB':'#FBEAF0', p.todayDone?'#2E33BC':'#FF006C')}
