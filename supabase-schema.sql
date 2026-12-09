@@ -5369,3 +5369,33 @@ CREATE TRIGGER trg_move_application_note BEFORE INSERT OR UPDATE OF application_
 
 -- 3) 이미 쌓인 신청 동기 옮기기(트리거가 처리하도록 같은 값으로 갱신 → note로 이동 + 원래 칸 비움)
 UPDATE routine_participants SET application_note = application_note WHERE application_note IS NOT NULL;
+
+-- =====================================================
+-- [마이그레이션 2026-12-09e] 같은 인증이 연달아 두 번 저장되는 것 막기
+-- · 문제: 인증 저장이 1.6초 간격으로 2번 일어나 참여자 전원에게 「님이 인증했어요」 알림이 2번씩 감(2026-12-09 롱롱님 인증).
+--   서버에 중복 인증을 막는 장치가 없었음
+-- · 해결: 같은 사람이 같은 루틴에 2분 안에 같은 글(글이 비어 있으면 같은 첫 사진)로 또 저장하면 거절(duplicate_cert, 코드 23505).
+--   거절되면 알림 트리거도 돌지 않아 알림이 중복으로 가지 않음. 앱은 이 거절을 「이미 저장됨」으로 보고 오류창 없이 성공 처리
+-- · 글이 다르거나 사진만 다른 정상 인증은 막지 않음(글이 비어 있을 땐 사진이 같을 때만 중복으로 봄)
+-- · 앱 코드는 SQL 실행 전에도 안전함(거절이 없으면 예전처럼 동작)
+-- =====================================================
+CREATE OR REPLACE FUNCTION guard_duplicate_cert() RETURNS trigger AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM certifications c
+    WHERE c.user_id = NEW.user_id AND c.routine_id = NEW.routine_id
+      AND c.created_at > now() - interval '2 minutes'
+      AND (
+        (btrim(coalesce(NEW.content, '')) <> '' AND btrim(coalesce(c.content, '')) = btrim(NEW.content))
+        OR (btrim(coalesce(NEW.content, '')) = '' AND btrim(coalesce(c.content, '')) = '' AND NEW.photo_url IS NOT NULL AND c.photo_url = NEW.photo_url)
+      )
+  ) THEN
+    RAISE EXCEPTION 'duplicate_cert' USING ERRCODE = '23505';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION guard_duplicate_cert() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_guard_duplicate_cert ON certifications;
+CREATE TRIGGER trg_guard_duplicate_cert BEFORE INSERT ON certifications
+  FOR EACH ROW EXECUTE FUNCTION guard_duplicate_cert();

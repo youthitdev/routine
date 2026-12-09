@@ -5028,7 +5028,14 @@ function _resizeImageFile(file, maxDim, quality) {
     r.readAsDataURL(file);
   });
 }
+let _certSubmitting = false;
 async function submitCert() {
+  // 같은 인증이 연달아 두 번 저장되던 문제(2026-12-09) — 저장 중에 다시 불리면 무시
+  if (_certSubmitting) return;
+  _certSubmitting = true;
+  try { await _submitCertInner(); } finally { _certSubmitting = false; }
+}
+async function _submitCertInner() {
   // Supabase에 인증 기록 저장
   if (currentUser && currentCertId) {
     const certText = document.getElementById('certMemo')?.value || '';
@@ -5050,7 +5057,9 @@ async function submitCert() {
       photo_urls: photoUrls,
     });
     if(btn){ btn.disabled=false; btn.textContent='인증하기'; }
-    if(error){ alert('인증 저장 실패: '+error.message); return; }
+    // 서버가 「같은 인증이 바로 앞에 이미 저장됨」(duplicate_cert)으로 거절한 경우는 이미 저장된 것이니 성공으로 이어감
+    const _dupCert = error && error.code==='23505' && /duplicate_cert/.test(error.message||'');
+    if(error && !_dupCert){ alert('인증 저장 실패: '+error.message); return; }
   }
   const isYouth = state.currentRole === 'youth';
   const prevNadaeum = state.youth.nadaeum || 0;
