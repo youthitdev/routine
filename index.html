@@ -2231,12 +2231,27 @@ function _completionGoal(r) {
   return { totalDays, certGoal };
 }
 
+// 서버가 한 번에 돌려주는 행은 최대 1000개라, 좋아요·댓글이 그보다 많아지면 뒤쪽(최신)이
+// 잘려서 관리자 화면에 어제 올라온 좋아요·댓글이 0으로 보이던 문제(2026-12-10) — 1000개씩
+// 끊어서 끝까지 받아옴. build()는 정렬까지 마친 새 쿼리를 돌려줘야 함(정렬이 같아야 페이지가
+// 겹치거나 빠지지 않음 → 같은 값이 있을 수 있는 열이면 id 같은 고유 열을 마지막에 붙일 것)
+async function _fetchAll(build, pageSize = 1000, maxRows = 50000) {
+  const rows = [];
+  for (let from = 0; from < maxRows; from += pageSize) {
+    const { data, error } = await build().range(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}
+
 async function loadRoutines() {
   const [rRes, pRes, cRes, profRes, peopleCountRes, youthRes] = await Promise.all([
     sb.from('routines').select('*').order('created_at', { ascending: false }),
-    sb.from('routine_participants').select('*'),
-    sb.from('certifications').select('id,routine_id,user_id,created_at'),
-    sb.from('profiles_public').select('id,name'),
+    _fetchAll(() => sb.from('routine_participants').select('*').order('routine_id').order('user_id')),
+    _fetchAll(() => sb.from('certifications').select('id,routine_id,user_id,created_at').order('id')),
+    _fetchAll(() => sb.from('profiles_public').select('id,name').order('id')),
     sb.from('routine_people_count').select('routine_id,people'),
     // 참여인원·완주율 등은 청소년만 셈(끗짱 제외). 역할은 youth_ids 뷰(로그인 회원만 읽음)로 알아냄 —
     // 비로그인이거나 뷰를 못 읽으면(마이그레이션 전) null로 두고 전부 청소년으로 취급해 기존과 같게 동작
@@ -2347,10 +2362,10 @@ async function loadRoutines() {
 async function loadPosts() {
   const [postRes, likeRes, profRes, commentRes, commentLikeRes] = await Promise.all([
     sb.from('posts').select('*').order('created_at', { ascending: false }),
-    sb.from('post_likes').select('post_id,user_id'),
-    sb.from('profiles_public').select('id,name'),
-    sb.from('post_comments').select('*').order('created_at', { ascending: true }),
-    sb.from('post_comment_likes').select('comment_id,user_id'),
+    _fetchAll(() => sb.from('post_likes').select('post_id,user_id').order('post_id').order('user_id')),
+    _fetchAll(() => sb.from('profiles_public').select('id,name').order('id')),
+    _fetchAll(() => sb.from('post_comments').select('*').order('created_at', { ascending: true }).order('id')),
+    _fetchAll(() => sb.from('post_comment_likes').select('comment_id,user_id').order('comment_id').order('user_id')),
   ]);
   const posts = postRes.data || [], likes = likeRes.data || [], comments = commentRes.data || [];
   const commentLikes = commentLikeRes.data || [];
@@ -2388,11 +2403,11 @@ function _pinNotices(list) {
 
 async function loadCertFeed() {
   const [certRes, likeRes, commentRes, profRes, commentLikeRes] = await Promise.all([
-    sb.from('certifications').select('id,routine_id,user_id,content,photo_url,photo_urls,created_at').order('created_at', { ascending: false }).limit(500),
-    sb.from('cert_likes').select('cert_id,user_id'),
-    sb.from('cert_comments').select('*').order('created_at', { ascending: true }),
-    sb.from('profiles').select('id,name'),
-    sb.from('cert_comment_likes').select('comment_id,user_id'),
+    _fetchAll(() => sb.from('certifications').select('id,routine_id,user_id,content,photo_url,photo_urls,created_at').order('created_at', { ascending: false }).order('id', { ascending: false })),
+    _fetchAll(() => sb.from('cert_likes').select('cert_id,user_id').order('cert_id').order('user_id')),
+    _fetchAll(() => sb.from('cert_comments').select('*').order('created_at', { ascending: true }).order('id')),
+    _fetchAll(() => sb.from('profiles').select('id,name').order('id')),
+    _fetchAll(() => sb.from('cert_comment_likes').select('comment_id,user_id').order('comment_id').order('user_id')),
   ]);
   const certs = certRes.data || [], likes = likeRes.data || [], comments = commentRes.data || [];
   const commentLikes = commentLikeRes.data || [];
