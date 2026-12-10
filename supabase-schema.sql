@@ -5630,3 +5630,17 @@ GRANT SELECT ON routines_public TO anon, authenticated;
 -- =====================================================
 ALTER TABLE routines ALTER COLUMN show_on_youthit SET DEFAULT true;
 UPDATE routines SET show_on_youthit = true WHERE show_on_youthit = false;
+
+-- =====================================================
+-- 마이그레이션 2026-12-10e: 로그인 안 한 사람(anon)은 루틴 소개까지만 — 줌 링크 3칸 숨김
+-- 2026-09-10b의 routines_select_public(USING true) 때문에 비로그인도 meeting_link·kickoff_link·
+-- closing_link를 읽을 수 있었음. 행 공개는 그대로 두고, anon의 칸 권한만 소개용 칸으로 좁힘.
+-- (index.html은 비로그인일 때 ROUTINE_PUBLIC_COLS만 요청함 — 새 칸을 비로그인에 보이려면 둘 다 추가)
+-- =====================================================
+REVOKE SELECT ON routines FROM anon;
+GRANT SELECT (id, title, emoji, description, tag, start_date, end_date, max_people, status,
+  created_by, created_at, partner_org, eligibility, kickoff_at, closing_at, led_by, archived,
+  cover_image_url, min_people, recruit_end_date, recruit_start_date, is_free, completion_ratio_pct,
+  cert_point_amount, pinned, cert_guide, camera_only, nadaeum_enabled, application_questions,
+  example_image_url, partner_logo_url, partner_logo_color, sponsor_org, sponsor_logo_url,
+  sponsor_logo_color, show_on_youthit) ON routines TO anon;
