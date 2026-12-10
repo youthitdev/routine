@@ -5897,12 +5897,13 @@ async function openNotifHistory() {
   const rows = error ? [] : (data||[]);
   _notifHistoryRows = rows;
   list.innerHTML = rows.length ? rows.map(n=>`
-    <div onclick="closeSheet('notifHistoryBg');_openNotifRow(${n.id})" style="padding:12px 14px;background:${n.read?'#fff':'#f0f1fb'};border:0.5px solid #eee;border-radius:12px;cursor:pointer;">
+    <div onclick="closeSheet('notifHistoryBg');_openNotifRow(${n.id})" style="padding:12px 14px;background:${(n.read && !_notifFreshIds.has(n.id))?'#fff':'#f0f1fb'};border:0.5px solid #eee;border-radius:12px;cursor:pointer;">
       <div style="font-size:13px;font-weight:600;color:#111;margin-bottom:2px;">${n.title||''}</div>
       <div style="font-size:12.5px;color:#555;line-height:1.5;">${n.body||''}</div>
       <div style="font-size:10.5px;color:#bbb;margin-top:4px;">${timeAgo(new Date(n.created_at).getTime())}</div>
     </div>`).join('') : '<div style="text-align:center;padding:32px 16px;"><div style="font-size:28px;margin-bottom:8px;">🔔</div><div style="font-size:13px;color:#aaa;">아직 알림이 없어요</div></div>';
   document.getElementById('notifUnreadDot').style.display='none';
+  _notifFreshIds = new Set();
   _setAppBadge(0);
   if(rows.some(n=>!n.read)) sb.from('notifications').update({read:true}).eq('user_id',currentUser.id).eq('read',false).then(()=>{});
 }
@@ -5921,11 +5922,19 @@ function _openNotifRow(id) {
   if (certMatch && (state.certFeed||[]).some(c=>c.id===parseInt(certMatch[1]))) { openCertFeedDetail(parseInt(certMatch[1])); return; }
   state.currentRole==='youth' ? switchTab('my') : kSwitchTab('my');
 }
+// 앱을 열면(로그인 진입·다시 돌아옴) 알림을 모두 읽음 처리하고 아이콘 숫자를 지움(2026-12-10).
+// 예전엔 🔔 알림함을 열어야만 읽음 처리돼서, 잠금 화면·배너로 다 본 알림이 「안 읽음」으로 계속 쌓여
+// 아이콘 숫자가 61·743까지 커짐(서버가 다음 푸시 때 안 읽은 수를 다시 실어 보냄).
+// 이번에 새로 들어온 알림은 🔔 알림함에서 한동안 「새 알림」(파란 배경)으로 보이게 id를 기억해 둠
+let _notifFreshIds = new Set();
 async function refreshNotifUnreadDot() {
   if(!currentUser) return;
-  const { count } = await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',currentUser.id).eq('read',false);
-  document.getElementById('notifUnreadDot').style.display = count>0 ? '' : 'none';
-  _setAppBadge(count||0);
+  const { data } = await sb.from('notifications').select('id').eq('user_id',currentUser.id).eq('read',false)
+    .order('created_at',{ascending:false}).limit(30);
+  (data||[]).forEach(n => _notifFreshIds.add(n.id));
+  document.getElementById('notifUnreadDot').style.display = _notifFreshIds.size ? '' : 'none';
+  _setAppBadge(0);
+  if((data||[]).length) await sb.from('notifications').update({read:true}).eq('user_id',currentUser.id).eq('read',false);
 }
 // 홈 화면 아이콘 숫자 배지 = 안 읽은 알림 수 (지원 안 하는 브라우저는 조용히 건너뜀)
 function _setAppBadge(n) {
