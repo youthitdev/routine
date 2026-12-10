@@ -2304,9 +2304,12 @@ async function _fetchAll(build, pageSize = 1000, maxRows = 50000) {
   return { data: rows, error: null };
 }
 
+// 로그인 안 한 사람은 루틴 소개 칸까지만 읽을 수 있음(마이그레이션 2026-12-10e: 줌 링크 3칸은 anon에 권한 없음).
+// 그래서 비로그인일 때는 select('*') 대신 이 목록만 요청해야 함. 새 칸을 비로그인에도 보여주려면 여기와 GRANT 둘 다 추가
+const ROUTINE_PUBLIC_COLS = 'id,title,emoji,description,tag,start_date,end_date,max_people,status,created_by,created_at,partner_org,eligibility,kickoff_at,closing_at,led_by,archived,cover_image_url,min_people,recruit_end_date,recruit_start_date,is_free,completion_ratio_pct,cert_point_amount,pinned,cert_guide,camera_only,nadaeum_enabled,application_questions,example_image_url,partner_logo_url,partner_logo_color,sponsor_org,sponsor_logo_url,sponsor_logo_color,show_on_youthit';
 async function loadRoutines() {
   const [rRes, pRes, cRes, profRes, peopleCountRes, youthRes] = await Promise.all([
-    sb.from('routines').select('*').order('created_at', { ascending: false }),
+    sb.from('routines').select(currentUser ? '*' : ROUTINE_PUBLIC_COLS).order('created_at', { ascending: false }),
     _fetchAll(() => sb.from('routine_participants').select('*').order('routine_id').order('user_id')),
     _fetchAll(() => sb.from('certifications').select('id,routine_id,user_id,created_at').order('id')),
     _fetchAll(() => sb.from('profiles_public').select('id,name').order('id')),
