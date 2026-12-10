@@ -313,7 +313,7 @@
         <input type="number" id="rtMinPeople" min="1" max="50" placeholder="최소 인원 (선택, 미달 시 폐강 가능)" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtPinned" style="width:16px;height:16px;">📌 루틴 목록 상단에 고정</label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtShowYouthit" style="width:16px;height:16px;">🌐 유스잇 프로그램 목록에 공개 <span style="color:#888;font-size:12px;">(학교 밖 청소년 대상 루틴만 보여요)</span></label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtShowYouthit" style="width:16px;height:16px;">🌐 유스잇 프로그램 목록에 공개 <span style="color:#888;font-size:12px;">(학교 밖 청소년 대상 루틴만 보여요 · 숨길 루틴만 끄세요)</span></label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtCameraOnly" style="width:16px;height:16px;">📸 실시간 촬영만 허용 (갤러리 업로드 불가)</label>
       <div id="rtPointFieldWrap" style="margin-bottom:8px;">
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtNadaeumEnabled" checked onchange="onRtNadaeumToggle()" style="width:16px;height:16px;">✨ 나다움 포인트 지급 <span style="font-size:11px;color:#888;">(별도로 보상을 주는 루틴이면 끄세요 — 인증·후기·인증글 댓글 포인트가 안 쌓여요)</span></label>
@@ -1078,7 +1078,7 @@ async function loadData() {
     recruitStartDate: r.recruit_start_date || '', recruitEndDate: r.recruit_end_date || '',
     kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || '', kickoffLink: r.kickoff_link || '', closingLink: r.closing_link || '',
     isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false,
-    pinned: !!r.pinned, cameraOnly: !!r.camera_only, showOnYouthit: !!r.show_on_youthit,
+    pinned: !!r.pinned, cameraOnly: !!r.camera_only, showOnYouthit: r.show_on_youthit !== false,
   }));
 
   youthRows = profiles.filter(p => p.role === 'youth').map(p => ({
@@ -1531,7 +1531,7 @@ function resetRoutineForm() {
   document.getElementById('rtPointAmount').value = 10;
   document.getElementById('rtNadaeumEnabled').checked = true; onRtNadaeumToggle();
   document.getElementById('rtPinned').checked = false;
-  document.getElementById('rtShowYouthit').checked = false;
+  document.getElementById('rtShowYouthit').checked = true;
   document.getElementById('rtCameraOnly').checked = false;
   _rtToggleFreeFields();
   rtRenderLogo();
@@ -1764,9 +1764,8 @@ async function submitRoutineAdmin() {
     max_people: parseInt(maxPeople), min_people: minPeople ? parseInt(minPeople) : null,
     cover_image_url: rtCoverUrl, pinned, camera_only: cameraOnly,
   };
-  // 유스잇 공개 칸(마이그레이션 2026-12-10c)이 없던 DB에서도 저장되게 — 켰거나 원래 켜져 있던 경우만 보냄
-  const showYouthit = document.getElementById('rtShowYouthit').checked;
-  if (showYouthit || (editRoutineAdminId && (routineRows.find(x => x.id === editRoutineAdminId) || {}).showOnYouthit)) payload.show_on_youthit = showYouthit;
+  // 유스잇 공개(마이그레이션 2026-12-10c·d): 기본 켜짐, 숨길 루틴만 끔
+  payload.show_on_youthit = document.getElementById('rtShowYouthit').checked;
   if (rtExampleUrl) payload.example_image_url = rtExampleUrl;
   else if (rtExampleCleared) payload.example_image_url = null;  // 수정 중 ✕로 지운 경우만 비움(칸이 없던 옛 루틴은 안 건드림)
   // 후원 기관 칸이 없던(마이그레이션 2026-12-07g 전) 루틴은 값이 있을 때만 컬럼을 건드림

@@ -5624,3 +5624,9 @@ CREATE OR REPLACE VIEW routines_public AS
      AND r.eligibility = 'out_of_school'
      AND NOT coalesce(r.archived, false);
 GRANT SELECT ON routines_public TO anon, authenticated;
+
+-- =====================================================
+-- 마이그레이션 2026-12-10d: 유스잇 공개를 「기본 켜짐」으로 (숨길 루틴만 관리자가 끔)
+-- =====================================================
+ALTER TABLE routines ALTER COLUMN show_on_youthit SET DEFAULT true;
+UPDATE routines SET show_on_youthit = true WHERE show_on_youthit = false;
