@@ -5538,3 +5538,67 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+
+-- =====================================================
+-- [마이그레이션 2026-12-10b] 오류 자동 기록(client_errors)
+-- 요청: "오류 자동 기록부터 해줘" — 참가자가 말해주지 않아도 사진·업로드·인증 저장 실패와 앱의
+-- 예상 못 한 오류를 서버에 남겨 관리자 화면(🐞 오류 탭)에서 원인을 봄.
+--   · 남기는 것: 회원 번호(로그인 전이면 비움), 오류 종류·내용, 화면 주소, 기기·브라우저, 사진 형식·크기
+--     (글 내용·사진·파일 이름은 앱이 보내지 않음)
+--   · 쓰기: 누구나(로그인 전 화면의 오류도 받기 위해) — 단, 회원 번호는 본인 것만. 읽기·지우기: 관리자만
+--   · 넘침 방지: 같은 사람 10분에 30건, 로그인 전 전체 10분에 300건을 넘으면 조용히 버림
+--   · 보관: 90일 지나면 매일 새벽 자동 삭제(pg_cron `hankkut-client-errors-cleanup`)
+-- =====================================================
+CREATE TABLE IF NOT EXISTS client_errors (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  user_id     uuid REFERENCES auth.users ON DELETE SET NULL,
+  app         text NOT NULL DEFAULT 'app' CHECK (app IN ('app', 'admin')),
+  kind        text NOT NULL CHECK (char_length(kind) <= 40),
+  message     text CHECK (char_length(message) <= 500),
+  detail      jsonb CHECK (detail IS NULL OR octet_length(detail::text) <= 4000),
+  page        text CHECK (char_length(page) <= 200),
+  browser     text CHECK (char_length(browser) <= 60),
+  user_agent  text CHECK (char_length(user_agent) <= 400)
+);
+CREATE INDEX IF NOT EXISTS client_errors_created_idx ON client_errors (created_at DESC);
+CREATE INDEX IF NOT EXISTS client_errors_user_idx ON client_errors (user_id, created_at DESC);
+GRANT INSERT ON client_errors TO anon, authenticated;
+GRANT SELECT, DELETE ON client_errors TO authenticated;
+ALTER TABLE client_errors ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "ce_insert" ON client_errors;
+CREATE POLICY "ce_insert" ON client_errors FOR INSERT TO anon, authenticated
+  WITH CHECK (user_id IS NULL OR user_id = auth.uid());
+DROP POLICY IF EXISTS "ce_select" ON client_errors;
+CREATE POLICY "ce_select" ON client_errors FOR SELECT USING (is_admin());
+DROP POLICY IF EXISTS "ce_delete" ON client_errors;
+CREATE POLICY "ce_delete" ON client_errors FOR DELETE USING (is_admin());
+
+CREATE OR REPLACE FUNCTION guard_client_error_flood() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.user_id IS NOT NULL THEN
+    IF (SELECT count(*) FROM client_errors
+        WHERE user_id = NEW.user_id AND created_at > now() - interval '10 minutes') >= 30 THEN
+      RETURN NULL; -- 오류 없이 버림(앱에는 영향 없음)
+    END IF;
+  ELSE
+    IF (SELECT count(*) FROM client_errors
+        WHERE user_id IS NULL AND created_at > now() - interval '10 minutes') >= 300 THEN
+      RETURN NULL;
+    END IF;
+  END IF;
+  NEW.created_at := now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION guard_client_error_flood() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_guard_client_error_flood ON client_errors;
+CREATE TRIGGER trg_guard_client_error_flood BEFORE INSERT ON client_errors
+  FOR EACH ROW EXECUTE FUNCTION guard_client_error_flood();
+
+SELECT cron.unschedule('hankkut-client-errors-cleanup')
+ WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-client-errors-cleanup');
+SELECT cron.schedule('hankkut-client-errors-cleanup', '30 18 * * *',
+  $$DELETE FROM client_errors WHERE created_at < now() - interval '90 days'$$);

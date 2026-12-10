@@ -1532,6 +1532,61 @@ let signupRole = 'youth';
 const ADMINS = ['dev@youthvoice.or.kr', 'yv@youthvoice.or.kr'];
 
 // ════════════════════════════════════════════════════════
+// 오류 자동 기록(2026-12-10) — 참가자가 말해주지 않아도 원인을 볼 수 있게 서버(client_errors)에 남김.
+// 남기는 것: 회원 번호, 오류 종류·내용, 화면 주소(# 뒤는 로그인 토큰이 있을 수 있어 뺌), 기기·브라우저,
+// 사진 형식·크기. 글 내용·사진·파일 이름은 남기지 않음. 관리자만 읽음(RLS), 90일 뒤 자동 삭제.
+// 같은 오류는 한 번 열린 화면에서 한 번만, 한 화면에서 최대 15건 — 기록이 실패해도 앱 동작엔 영향 없음
+// ════════════════════════════════════════════════════════
+const _errSeen = new Set();
+let _errCount = 0;
+function _browserLabel() {
+  const ua = navigator.userAgent || '';
+  const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : '기타';
+  const app = /KAKAOTALK/i.test(ua) ? '카카오톡 안' : /Instagram/.test(ua) ? '인스타그램 안' : /NAVER/.test(ua) ? '네이버 앱 안'
+    : /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /CriOS|Chrome\//.test(ua) ? '크롬' : /Safari\//.test(ua) ? '사파리' : '기타 브라우저';
+  let standalone = false;
+  try { standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
+  return `${os} · ${app}${standalone ? ' · 홈 화면 앱' : ''}`;
+}
+function _logClientError(kind, err, extra) {
+  try {
+    const message = String((err && (err.message || err.reason)) || err || '').slice(0, 500);
+    const key = kind + '|' + message;
+    if (_errSeen.has(key) || _errCount >= 15) return;
+    _errSeen.add(key); _errCount++;
+    const detail = Object.assign({}, extra || {});
+    if (err && err.stack) detail.stack = String(err.stack).slice(0, 1500);
+    if (err && err.code) detail.code = String(err.code).slice(0, 40);
+    if (err && err.statusCode) detail.status = String(err.statusCode).slice(0, 10);
+    sb.from('client_errors').insert({
+      user_id: (currentUser && currentUser.id) || null,
+      app: 'app',
+      kind: String(kind).slice(0, 40),
+      message,
+      detail,
+      page: (location.pathname + location.search).slice(0, 200),
+      browser: _browserLabel().slice(0, 60),
+      user_agent: (navigator.userAgent || '').slice(0, 400),
+    }).then(() => {}, () => {});
+  } catch (e) {}
+}
+// 사진 파일 정보(이름은 빼고 형식·크기·확장자만)
+function _fileInfo(f) {
+  if (!f) return {};
+  const ext = ((f.name || '').match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
+  return { type: f.type || '(없음)', size_kb: Math.round((f.size || 0) / 1024), ext: ext.toLowerCase() };
+}
+window.addEventListener('error', e => {
+  // 다른 사이트 스크립트 오류("Script error.")는 내용이 없어 쓸모가 없음 — 이미지 등 파일 로드 실패도 제외
+  if (!e || !e.message || e.message === 'Script error.') return;
+  _logClientError('js_error', e.error || e.message, { src: String(e.filename || '').slice(-120), line: e.lineno, col: e.colno });
+});
+window.addEventListener('unhandledrejection', e => {
+  const r = e && e.reason;
+  _logClientError('promise_error', r instanceof Error ? r : String((r && r.message) || r || ''), {});
+});
+
+// ════════════════════════════════════════════════════════
 // 가입 직후 홈 화면 추가 안내 (iOS/안드로이드)
 // ════════════════════════════════════════════════════════
 // 안드로이드(크롬)의 설치 배너는 브라우저가 미리 준비해두는 이벤트를 우리가 가로채서
@@ -4019,7 +4074,7 @@ async function _uploadCommentPhoto(dataUrl) {
   const blob = _dataURLtoBlob(dataUrl);
   const path = `${currentUser.id}/comment_${Date.now()}.jpg`;
   const { error } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
-  if(error) { alert('사진 업로드 실패: ' + error.message); return false; }
+  if(error) { (_logClientError('photo_upload', error, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+error.message)); return false; }
   return sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl;
 }
 function _escHtml(s) {
@@ -4224,7 +4279,7 @@ async function _saveEditCert(id) {
         const ext = blob.type.split('/')[1] || 'jpg';
         const path = `${currentUser.id}/${Date.now()}_${newPhotos.length}.${ext}`;
         const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
-        if(upErr){ alert('사진 업로드 실패: '+upErr.message); return; }
+        if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); return; }
         newPhotos.push(sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl);
       } else {
         newPhotos.push(src);
@@ -4772,7 +4827,7 @@ function handleCertCameraPhoto(e) {
     const img = new Image();
     // 사진이 아닌 파일이 여기까지 들어오면 onload가 영원히 안 불려서 아무 반응 없이
     // 멈춘 것처럼 보이던 문제 — 위에서 이미 걸렀지만 이중 안전장치로 명확히 실패 알림
-    img.onerror = () => alert('사진을 불러오지 못했어요. 다른 사진으로 시도해주세요.');
+    img.onerror = () => { _logClientError('photo_load', new Error('camera image decode failed'), Object.assign({ stage: 'camera' }, _fileInfo(file))); alert('사진을 불러오지 못했어요. 다른 사진으로 시도해주세요.'); };
     img.onload = () => {
       // 원본 해상도 그대로 워터마크만 새겨서 올리면 파일이 너무 커서 느리다는 피드백(QA)
       // — 다른 사진 첨부 경로처럼 적당한 해상도로 줄인 캔버스에 그림
@@ -5074,14 +5129,23 @@ function _loadHeicLib() {
   return _heicLibPromise;
 }
 async function _resizeImageFile(file, maxDim, quality) {
+  let stage = 'decode';
   try {
     return await _resizeImageRaw(file, maxDim, quality);
   } catch (e) {
-    if (!_isHeicFile(file)) throw e;
-    // 브라우저가 HEIC를 못 읽는 경우 — JPEG로 바꾼 뒤 같은 방식으로 줄여서 올림
-    const HeicTo = await _loadHeicLib();
-    const jpg = await HeicTo({ blob: file, type: 'image/jpeg', quality: 0.9 });
-    return await _resizeImageRaw(jpg, maxDim, quality);
+    try {
+      if (!_isHeicFile(file)) throw e;
+      // 브라우저가 HEIC를 못 읽는 경우 — JPEG로 바꾼 뒤 같은 방식으로 줄여서 올림
+      stage = 'heic_lib';
+      const HeicTo = await _loadHeicLib();
+      stage = 'heic_convert';
+      const jpg = await HeicTo({ blob: file, type: 'image/jpeg', quality: 0.9 });
+      stage = 'heic_decode';
+      return await _resizeImageRaw(jpg, maxDim, quality);
+    } catch (e2) {
+      _logClientError('photo_load', e2 instanceof Error ? e2 : new Error(String(e2)), Object.assign({ stage }, _fileInfo(file)));
+      throw e2;
+    }
   }
 }
 let _certSubmitting = false;
@@ -5102,7 +5166,7 @@ async function _submitCertInner() {
       const blob = _dataURLtoBlob(certPhotos[i]);
       const path = `${currentUser.id}/${Date.now()}_${i}.jpg`;
       const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
-      if(upErr){ alert('사진 업로드 실패: '+upErr.message); if(btn){btn.disabled=false;btn.textContent='인증하기';} return; }
+      if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); if(btn){btn.disabled=false;btn.textContent='인증하기';} return; }
       photoUrls.push(sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl);
     }
     const { error } = await sb.from('certifications').insert({
@@ -5115,7 +5179,7 @@ async function _submitCertInner() {
     if(btn){ btn.disabled=false; btn.textContent='인증하기'; }
     // 서버가 「같은 인증이 바로 앞에 이미 저장됨」(duplicate_cert)으로 거절한 경우는 이미 저장된 것이니 성공으로 이어감
     const _dupCert = error && error.code==='23505' && /duplicate_cert/.test(error.message||'');
-    if(error && !_dupCert){ alert('인증 저장 실패: '+error.message); return; }
+    if(error && !_dupCert){ _logClientError('cert_save', error, { photos: photoUrls.length, routine_id: currentCertId }); alert('인증 저장 실패: '+error.message); return; }
   }
   const isYouth = state.currentRole === 'youth';
   const prevNadaeum = state.youth.nadaeum || 0;
@@ -5441,7 +5505,7 @@ async function submitPost() {
     const blob = _dataURLtoBlob(reviewPhotoFile);
     const path=`${currentUser.id}/review_${Date.now()}.jpg`;
     const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
-    if(upErr){ alert('사진 업로드 실패: '+upErr.message); if(btn){btn.disabled=false;} return; }
+    if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); if(btn){btn.disabled=false;} return; }
     photoUrl = sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl;
   }
   if(editingPostId) {
@@ -5731,7 +5795,7 @@ async function handleVerifyDoc(e) {
   const ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
   const path = `${currentUser.id}/${Date.now()}.${ext}`;
   const { error: upErr } = await sb.storage.from('verify-docs').upload(path, f, { upsert: true });
-  if(upErr) { alert('업로드 실패: ' + upErr.message); renderVerifyCard(); return; }
+  if(upErr) { _logClientError('doc_upload', upErr, _fileInfo(f)); alert('업로드 실패: ' + upErr.message); renderVerifyCard(); return; }
   const { error: updErr } = await sb.from('profiles').update({
     verify_doc_url: path, verify_status: 'pending',
   }).eq('id', currentUser.id);
@@ -5792,7 +5856,7 @@ async function handleAvatar(e) {
   const blob = _dataURLtoBlob(resized);
   const path = `${currentUser.id}/${Date.now()}.jpg`;
   const { error: upErr } = await sb.storage.from('avatars').upload(path, blob, { contentType: blob.type });
-  if(upErr) { alert('사진 업로드 실패: '+upErr.message); e.target.value=''; return; }
+  if(upErr) { (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); e.target.value=''; return; }
   const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
   const { error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', currentUser.id);
   if(error) { alert('프로필 사진 저장 실패: '+error.message); e.target.value=''; return; }
@@ -7156,7 +7220,7 @@ async function kSubmitPost() {
       const blob = _dataURLtoBlob(kPostPhotoFile);
       const path = `${currentUser.id}/post_${Date.now()}.jpg`;
       const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
-      if(upErr){ alert('사진 업로드 실패: '+upErr.message); return; }
+      if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); return; }
       postPhotoUrl = sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl;
     }
     if(editingPostId) {
@@ -7647,7 +7711,7 @@ async function submitLetter() {
     const blob = _dataURLtoBlob(letterPhotoFile);
     const path = `${currentUser.id}/letter_${Date.now()}.jpg`;
     const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
-    if(upErr){ alert('사진 업로드 실패: '+upErr.message); if(btn){btn.disabled=false;btn.textContent='편지 보내기 💌';} return; }
+    if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); if(btn){btn.disabled=false;btn.textContent='편지 보내기 💌';} return; }
     photoUrl = sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl;
   }
   const { error } = await sb.from('letters').insert({
