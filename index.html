@@ -3546,7 +3546,7 @@ function _feedChipsHtml(routineId, kind) {
   const ids = Object.keys(count).sort((a,b)=>count[b]-count[a] || String(names[a]).localeCompare(String(names[b])));
   if (ids.length < 2) return '';
   const chip = (uid, label, on) => `<button onclick="feedPickUser(${routineId},'${kind}',${uid===null?'null':`'${uid}'`})" style="flex-shrink:0;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${on?'#2E33BC':'#ddd'};background:${on?'#2E33BC':'#fff'};color:${on?'#fff':'#666'};">${label}</button>`;
-  return `<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch;">${chip(null,'전체',!_feedUser)}${ids.map(uid=>chip(uid, `${_escHtml(names[uid])} ${count[uid]}`, _feedUser===uid)).join('')}</div>`;
+  return `<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch;">${chip(null,'전체',!_feedUser)}${ids.map(uid=>chip(uid, _escHtml(names[uid]), _feedUser===uid)).join('')}</div>`;
 }
 function _feedGridSectionHtml(routineId, kind) {
   const r = state.routines.find(x=>x.id===routineId);
