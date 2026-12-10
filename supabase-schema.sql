@@ -5644,3 +5644,24 @@ GRANT SELECT (id, title, emoji, description, tag, start_date, end_date, max_peop
   cert_point_amount, pinned, cert_guide, camera_only, nadaeum_enabled, application_questions,
   example_image_url, partner_logo_url, partner_logo_color, sponsor_org, sponsor_logo_url,
   sponsor_logo_color, show_on_youthit) ON routines TO anon;
+
+-- =====================================================
+-- 마이그레이션 2026-12-10f: 유스잇 카드를 한끗루틴 카드처럼 — 후원 로고·색, 담당 끗짱 닉네임 추가
+-- (CREATE OR REPLACE VIEW는 칸을 끝에 붙이는 것만 허용 → 기존 칸 순서 그대로 두고 뒤에 추가)
+-- 끗짱 닉네임은 이미 공개 중인 profiles_public(id, name)과 같은 정보
+-- =====================================================
+CREATE OR REPLACE VIEW routines_public AS
+  SELECT r.id, r.title, r.emoji, r.description, r.tag, r.partner_org, r.sponsor_org,
+         r.cover_image_url, r.status, r.is_free,
+         r.recruit_start_date, r.recruit_end_date, r.start_date, r.end_date,
+         r.max_people, r.min_people, r.cert_point_amount, r.nadaeum_enabled,
+         r.kickoff_at, r.closing_at, r.pinned, r.created_at,
+         coalesce(pc.people, 0) AS people,
+         r.sponsor_logo_url, r.sponsor_logo_color, lp.name AS leader_name
+    FROM routines r
+    LEFT JOIN routine_people_count pc ON pc.routine_id = r.id
+    LEFT JOIN profiles lp ON lp.id = r.led_by
+   WHERE r.show_on_youthit
+     AND r.eligibility = 'out_of_school'
+     AND NOT coalesce(r.archived, false);
+GRANT SELECT ON routines_public TO anon, authenticated;
