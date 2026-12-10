@@ -1358,7 +1358,10 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div class="sheet-handle"></div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <div style="font-size:16px;font-weight:600;color:#111;">알림</div>
-        <span onclick="closeSheet('notifHistoryBg');openNotifSetting()" style="font-size:12px;color:#2E33BC;font-weight:600;cursor:pointer;">⚙️ 알림 설정</span>
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span id="notifReadAllBtn" onclick="markAllNotifRead()" style="display:none;font-size:12px;color:#555;font-weight:600;cursor:pointer;">✓ 모두 읽음</span>
+          <span onclick="closeSheet('notifHistoryBg');openNotifSetting()" style="font-size:12px;color:#2E33BC;font-weight:600;cursor:pointer;">⚙️ 알림 설정</span>
+        </div>
       </div>
       <div id="notifHistoryList" style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;"></div>
     </div>
@@ -5897,15 +5900,25 @@ async function openNotifHistory() {
   const rows = error ? [] : (data||[]);
   _notifHistoryRows = rows;
   list.innerHTML = rows.length ? rows.map(n=>`
-    <div onclick="closeSheet('notifHistoryBg');_openNotifRow(${n.id})" style="padding:12px 14px;background:${(n.read && !_notifFreshIds.has(n.id))?'#fff':'#f0f1fb'};border:0.5px solid #eee;border-radius:12px;cursor:pointer;">
+    <div class="notif-row" onclick="closeSheet('notifHistoryBg');_openNotifRow(${n.id})" style="padding:12px 14px;background:${(n.read && !_notifFreshIds.has(n.id))?'#fff':'#f0f1fb'};border:0.5px solid #eee;border-radius:12px;cursor:pointer;">
       <div style="font-size:13px;font-weight:600;color:#111;margin-bottom:2px;">${n.title||''}</div>
       <div style="font-size:12.5px;color:#555;line-height:1.5;">${n.body||''}</div>
       <div style="font-size:10.5px;color:#bbb;margin-top:4px;">${timeAgo(new Date(n.created_at).getTime())}</div>
     </div>`).join('') : '<div style="text-align:center;padding:32px 16px;"><div style="font-size:28px;margin-bottom:8px;">🔔</div><div style="font-size:13px;color:#aaa;">아직 알림이 없어요</div></div>';
+  document.getElementById('notifReadAllBtn').style.display = rows.some(n=>!n.read || _notifFreshIds.has(n.id)) ? '' : 'none';
   document.getElementById('notifUnreadDot').style.display='none';
   _notifFreshIds = new Set();
   _setAppBadge(0);
   if(rows.some(n=>!n.read)) sb.from('notifications').update({read:true}).eq('user_id',currentUser.id).eq('read',false).then(()=>{});
+}
+// 🔔 알림함의 「모두 읽음」: 새 알림(파란 배경) 표시를 지우고 DB도 읽음 처리
+function markAllNotifRead() {
+  document.querySelectorAll('#notifHistoryList .notif-row').forEach(el => { el.style.background = '#fff'; });
+  document.getElementById('notifReadAllBtn').style.display = 'none';
+  document.getElementById('notifUnreadDot').style.display = 'none';
+  _notifFreshIds = new Set();
+  _setAppBadge(0);
+  if (currentUser) sb.from('notifications').update({read:true}).eq('user_id',currentUser.id).eq('read',false).then(()=>{});
 }
 // 알림 내역함에서도 푸시와 동일한 목적지로 이동(빈도 높은 4종 — 루틴/인증/게시글) —
 // link가 없는(아직 확장 안 된) 알림 종류는 예전처럼 MY탭으로 보냄
