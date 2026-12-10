@@ -5602,3 +5602,25 @@ SELECT cron.unschedule('hankkut-client-errors-cleanup')
  WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-client-errors-cleanup');
 SELECT cron.schedule('hankkut-client-errors-cleanup', '30 18 * * *',
   $$DELETE FROM client_errors WHERE created_at < now() - interval '90 days'$$);
+
+-- =====================================================
+-- 마이그레이션 2026-12-10c: 유스잇(youthit.youthvoice.or.kr)에 공개할 루틴
+-- - routines.show_on_youthit: 관리자가 「유스잇에 공개」를 체크한 루틴만 유스잇 프로그램 목록에 나옴
+-- - routines_public 뷰: 로그인 없이 볼 수 있는 안전한 칸만(줌 링크·신청 질문·담당자 id 제외)
+--   학교 밖 청소년 대상(out_of_school)이고 보관되지 않은 루틴만
+-- =====================================================
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS show_on_youthit boolean NOT NULL DEFAULT false;
+
+CREATE OR REPLACE VIEW routines_public AS
+  SELECT r.id, r.title, r.emoji, r.description, r.tag, r.partner_org, r.sponsor_org,
+         r.cover_image_url, r.status, r.is_free,
+         r.recruit_start_date, r.recruit_end_date, r.start_date, r.end_date,
+         r.max_people, r.min_people, r.cert_point_amount, r.nadaeum_enabled,
+         r.kickoff_at, r.closing_at, r.pinned, r.created_at,
+         coalesce(pc.people, 0) AS people
+    FROM routines r
+    LEFT JOIN routine_people_count pc ON pc.routine_id = r.id
+   WHERE r.show_on_youthit
+     AND r.eligibility = 'out_of_school'
+     AND NOT coalesce(r.archived, false);
+GRANT SELECT ON routines_public TO anon, authenticated;
