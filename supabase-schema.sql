@@ -5449,3 +5449,92 @@ REVOKE EXECUTE ON FUNCTION guard_meeting_attendance() FROM PUBLIC, anon, authent
 DROP TRIGGER IF EXISTS trg_guard_meeting_attendance ON meeting_attendance;
 CREATE TRIGGER trg_guard_meeting_attendance BEFORE INSERT ON meeting_attendance
   FOR EACH ROW EXECUTE FUNCTION guard_meeting_attendance();
+
+
+-- =====================================================
+-- [마이그레이션 2026-12-10a] 담당 끗짱에게도 참가자 인증·참여 신청 알림
+-- 요청: "담당 끗짱에게는 참가자 인증 알림과 참여 신청 알림 가도록 해줘"
+-- 지금까지 「님이 인증했어요」는 같은 루틴의 승인된 참가자에게만, 「참여 신청」은 관리자에게만
+-- 가서 담당 끗짱(routines.led_by)은 앱을 열어야 현황을 알 수 있었음.
+--   · 인증: 같은 루틴 참가자가 인증하면 담당 끗짱에게도 푸시(앱 알림 목록에도 쌓임)
+--   · 참여 신청: 승인 대기 신청이 들어오면(반려 뒤 재신청 포함) 담당 끗짱에게도 푸시
+--   · 중복 방지: 담당 끗짱이 관리자이면 관리자 알림으로 이미 받으므로 보내지 않음,
+--     담당 끗짱이 그 루틴의 승인 참가자이면(참가자 알림으로 받음) 보내지 않음, 본인이 한 건 제외
+--   · 끗짱 알림이 실패해도 인증·신청 저장은 막지 않음
+-- =====================================================
+CREATE OR REPLACE FUNCTION on_cert_notify_fellow_participants()
+RETURNS TRIGGER AS $$
+DECLARE
+  certifier_name text;
+  r_title text;
+  r_leader uuid;
+  participant_id uuid;
+BEGIN
+  SELECT name INTO certifier_name FROM profiles WHERE id = NEW.user_id;
+  SELECT title, led_by INTO r_title, r_leader FROM routines WHERE id = NEW.routine_id;
+  FOR participant_id IN
+    SELECT user_id FROM routine_participants
+    WHERE routine_id = NEW.routine_id AND status = 'approved' AND user_id <> NEW.user_id
+  LOOP
+    PERFORM notify_push(
+      participant_id,
+      '📸 ' || coalesce(certifier_name, '누군가') || '님이 인증했어요',
+      '"' || coalesce(r_title, '루틴') || '"에서 함께하는 친구가 오늘 한 끗을 남겼어요!',
+      '/youthit-routine/?routine=' || NEW.routine_id
+    );
+  END LOOP;
+
+  -- 담당 끗짱(참가자도 관리자도 아니고 본인 인증도 아닐 때만)
+  IF r_leader IS NOT NULL AND r_leader <> NEW.user_id
+     AND NOT EXISTS (SELECT 1 FROM routine_participants
+                     WHERE routine_id = NEW.routine_id AND user_id = r_leader AND status = 'approved')
+     AND r_leader NOT IN (SELECT admin_user_ids()) THEN
+    BEGIN
+      PERFORM notify_push(
+        r_leader,
+        '📸 ' || coalesce(certifier_name, '누군가') || '님이 인증했어요',
+        '"' || coalesce(r_title, '루틴') || '" · ' || left(coalesce(NEW.content, ''), 40),
+        '/youthit-routine/?cert=' || NEW.id
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '담당 끗짱 인증 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION on_participant_apply_notify_admins() RETURNS TRIGGER AS $$
+DECLARE who text; r_title text; r_leader uuid;
+BEGIN
+  IF NEW.status <> 'pending' THEN RETURN NEW; END IF;
+  -- INSERT에는 OLD가 없으므로 UPDATE일 때만 이전 상태를 봄(이미 pending이던 행의 다른 수정은 알리지 않음)
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.status IS NOT DISTINCT FROM 'pending' THEN RETURN NEW; END IF;
+  END IF;
+  SELECT name INTO who FROM profiles WHERE id = NEW.user_id;
+  SELECT title, led_by INTO r_title, r_leader FROM routines WHERE id = NEW.routine_id;
+  PERFORM notify_admins(
+    '🙋 루틴 참여 신청',
+    coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '"에 신청했어요 (승인 대기)',
+    '/youthit-routine/?tab=routine',
+    ARRAY[NEW.user_id]
+  );
+
+  -- 담당 끗짱(관리자이면 위 관리자 알림으로 이미 받음, 본인 신청은 제외)
+  IF r_leader IS NOT NULL AND r_leader <> NEW.user_id
+     AND r_leader NOT IN (SELECT admin_user_ids()) THEN
+    BEGIN
+      PERFORM notify_push(
+        r_leader,
+        '🙋 루틴 참여 신청',
+        coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '"에 신청했어요 (승인 대기)',
+        '/youthit-routine/?routine=' || NEW.routine_id
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '담당 끗짱 신청 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
