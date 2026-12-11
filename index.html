@@ -314,6 +314,63 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   html:has(#completeProfileScreen:not([style*="none"])), body:has(#completeProfileScreen:not([style*="none"])) { overflow: hidden; overscroll-behavior: none; }
 }
 
+
+/* ════════ PC 화면(폭 1024px 이상) — 2026-12-11 ════════
+   폰 모양 틀을 없애고 유스잇과 같은 위쪽 메뉴(#yiTop)를 붙임. 한끗루틴 탭(홈·인증·커뮤니티·MY)은 그 아래 가로 줄로.
+   폰·태블릿(1023px 이하)은 이 블록이 전혀 적용되지 않아 지금 그대로 */
+#yiTop { display: none; }
+@media (min-width: 1024px) {
+  body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
+  #yiTop { display: block; position: sticky; top: 0; z-index: 150; height: 60px; background: #fff; border-bottom: 1px solid #E6E9F4; font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; }
+  #yiTop .yi-in { max-width: 1180px; height: 100%; margin: 0 auto; padding: 0 32px; display: flex; align-items: center; gap: 22px; }
+  #yiTop .yi-logo { display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 800; color: #5B66EA; text-decoration: none; letter-spacing: -0.5px; white-space: nowrap; }
+  #yiTop .yi-logo b { width: 28px; height: 28px; border-radius: 9px; background: #5B66EA; display: inline-flex; align-items: center; justify-content: center; }
+  #yiTop .yi-logo i { font-style: normal; color: #F57FA6; }
+  #yiTop nav { display: flex; gap: 4px; }
+  #yiTop nav a { padding: 8px 16px; border-radius: 99px; font-size: 14.5px; font-weight: 500; color: #666C8A; text-decoration: none; white-space: nowrap; }
+  #yiTop nav a:hover { background: #F5F7FD; color: #1F2440; }
+  #yiTop nav a.on { background: #E8EBFF; color: #3D3DC8; font-weight: 700; }
+  #yiTop .yi-sp { flex: 1; }
+  #yiTop .yi-me { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: #1F2440; text-decoration: none; cursor: pointer; background: none; border: 0; font-family: inherit; }
+  #yiTop .yi-av { width: 36px; height: 36px; border-radius: 50%; background: #FFC93C; color: #1F2440; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  #yiTop .yi-login { padding: 7px 16px; border-radius: 12px; background: #5B66EA; color: #fff; font-size: 13.5px; font-weight: 700; }
+
+  .app { max-width: 1180px; margin: 0 auto; min-height: calc(100vh - 60px); height: auto; border-radius: 0; box-shadow: none; overflow: visible; background: #fff; border-left: 1px solid #E6E9F4; border-right: 1px solid #E6E9F4; }
+  .tab-page.active { overflow: visible; }
+  #mainHeader { order: -2; padding: 18px 32px 14px; }
+  .header-title { font-size: 20px; }
+  .content { overflow: visible; padding-bottom: 40px; }
+  /* 아래 둥근 탭 바 → 머리글 바로 아래 가로 탭 줄(스크롤해도 위에 붙어 있음) */
+  .nav { order: -1; position: sticky; top: 60px; bottom: auto; left: auto; transform: none; width: 100%; max-width: none; border-radius: 0; box-shadow: none; border-bottom: 1px solid #E6E9F4; padding: 0 24px; gap: 4px; justify-content: flex-start; z-index: 120; }
+  .nav-item { flex: none; flex-direction: row; gap: 7px; padding: 14px 18px 12px; border-bottom: 3px solid transparent; }
+  .nav-item span { font-size: 14.5px; font-weight: 600; }
+  .nav-item i { font-size: 19px; }
+  .nav-item.active { border-bottom-color: #2E33BC; }
+  .scroll-body { padding: 24px 32px; gap: 16px; }
+  .filter-bar { padding: 10px 32px; }
+  /* 카드 목록은 화면 폭에 맞춰 여러 줄로 */
+  .routine-grid, .active-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; padding: 0 32px 20px; }
+  .routine-grid > .routine-card[style*="grid-column:1/-1"] { grid-column: auto !important; }
+  .feed-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .stats-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* 글쓰기 둥근 버튼: 폰 틀(390px) 기준 위치 → 넓은 본문 오른쪽 아래 */
+  [style*="right:calc(50% - 195px + 16px)"] { right: max(24px, calc(50% - 590px + 24px)) !important; bottom: 32px !important; }
+
+  /* 루틴 상세처럼 옆에서 밀려 들어오는 화면: 위 메뉴 아래, 가운데 760px 판으로 */
+  .overlay, .success-scr, .complete-scr { top: 60px; height: calc(100% - 60px); max-width: 760px; box-shadow: 0 0 0 100vmax rgba(20,24,50,0), 0 10px 40px rgba(20,24,50,.18); }
+  .overlay-hd { padding-top: 16px; }
+  .overlay.open, .success-scr.open, .complete-scr.open { box-shadow: 0 0 0 100vmax rgba(20,24,50,.35), 0 10px 40px rgba(20,24,50,.18); }
+  .overlay img[style*="aspect-ratio:4/3"] { aspect-ratio: 16 / 9 !important; max-height: 380px; }
+  #headerLoginBtn { display: none !important; }
+  /* 아래에서 올라오던 창 → 화면 가운데 창 */
+  .sheet-bg { align-items: center; }
+  .sheet { max-width: 560px; border-radius: 20px; padding-bottom: 24px; max-height: 80vh; transform: translateY(24px); }
+  .sheet-bg.open .sheet { transform: translateY(0); }
+  /* 로그인·소개 화면은 가운데 카드로 */
+  .splash, .onboarding { position: fixed; top: 84px; bottom: 24px; left: 50%; right: auto; width: 440px; transform: translateX(-50%); border-radius: 28px; overflow-y: auto; box-shadow: 0 0 0 100vmax rgba(20,24,50,.35), 0 14px 40px rgba(20,24,50,.18); }
+  .ys-splash { position: fixed; }
+}
+
 /* 완주 축하 화면 */
 .complete-scr { position: fixed; top: 0; left: 50%; transform: translateX(-50%) translateX(100vw); width: 100%; max-width: 390px; height: 100%; background: linear-gradient(160deg, #1a1e8a 0%, #2E33BC 50%, #4B50D4 100%); z-index: 400; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 0.35s ease; overflow: hidden; padding: 32px 24px; }
 .complete-scr.open { transform: translateX(-50%) translateX(0); }
@@ -362,6 +419,12 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 </style>
 </head>
 <body>
+<header id="yiTop"><div class="yi-in">
+  <a class="yi-logo" href="/" aria-label="유스-잇 홈"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></b><span>유스<i>-</i>잇</span></a>
+  <nav aria-label="유스-잇 메뉴"><a href="/#home">홈</a><a href="/#programs" class="on" aria-current="page">프로그램</a><a href="/#community">커뮤니티</a><a href="/#record">내 기록</a></nav>
+  <span class="yi-sp"></span>
+  <span id="yiMe"></span>
+</div></header>
 <div class="app" id="app">
 
   <!-- 나다움 토스트 -->
@@ -2209,7 +2272,15 @@ function loadState() {
 // localStorage에 저장하지 않음 — 로그인 세션 동안엔 메모리(state)에만 유지하고,
 // 앱을 다시 열 때는 loadProfileAndEnter()가 매번 서버에서 다시 채워줌.
 const PII_FIELDS = ['realName', 'birthDate', 'phone'];
+// PC 위쪽 유스-잇 메뉴의 오른쪽(내 이름 / 로그인) — 프로필이 바뀔 때마다(persistState) 다시 그림
+function _yiTopRefresh() {
+  const el = document.getElementById('yiMe'); if (!el) return;
+  if (!currentUser) { el.innerHTML = '<button class="yi-me" type="button" onclick="_guestGoLogin()"><span class="yi-login">로그인</span></button>'; return; }
+  const name = ((typeof _profileState === 'function' && _profileState()) || {}).name || '나';
+  el.innerHTML = `<a class="yi-me" href="/#profile"><span>${_escHtml(name)}님</span><span class="yi-av">${_escHtml(name.charAt(0))}</span></a>`;
+}
 function persistState() {
+  try { _yiTopRefresh(); } catch (e) {}
   const toStore = JSON.parse(JSON.stringify(state));
   ['youth', 'kkutjjang'].forEach(role => {
     if (toStore[role]) PII_FIELDS.forEach(f => delete toStore[role][f]);
@@ -2821,6 +2892,7 @@ async function enterAsGuest() {
   document.getElementById('mainContent').style.display = '';
   document.getElementById('mainNav').style.display = '';
   document.getElementById('headerLoginBtn').style.display = '';
+  try { _yiTopRefresh(); } catch (e) {}
   document.getElementById('headerNotifBtn').style.display = 'none';
   applyRole('youth');
   // 공유 링크(?routine=번호)로 들어온 로그인 전 방문자도 그 루틴 상세를 바로 볼 수 있게(2026-12-02 요청, 보기만 — 신청은 로그인 뒤)
