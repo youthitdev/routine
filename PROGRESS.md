@@ -2006,6 +2006,7 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
   - 같은 날 인스타그램 방식으로 바꿈: 당기는 만큼 내용이 내려오고 위 빈칸에 빗살 로딩 표시(.ptr-gap)가 돎, 놓으면 56px에서 돌다가 끝나면 올라감
   - 홈·커뮤니티 탭에도 같은 방식 추가(청소년 page-routine·page-comm, 끗짱 kpage-home·kpage-review) — 앱 복귀 때와 같은 데이터를 받아 지금 탭만 다시 그림(refreshMainTabInPlace). 창이 떠 있을 땐 안 됨. 같은 날 인증·MY 탭(끗짱 루틴·MY)까지 모든 아래 탭으로 넓힘
 - 옆에서 들어온 화면(.overlay)을 아래로 스크롤하면 뒤 홈 화면이 비쳐 보이던 문제(아이폰) — 화면이 떠 있는 동안 html·body 스크롤 잠금(:has(.overlay.open)), .overlay overscroll-behavior: contain, 폰 높이 100dvh
+- 루틴 인증 기록·루틴 상세: 위 바는 고정, 그 아래 내용(#feedOverlayBody·#rdBody)만 따로 스크롤(오버레이 flex 세로) + 튕김 끔 → 당겨도 위 바가 안 내려옴. 폰에선 html·body 튕김도 꺼서 아래 탭 머리글도 고정
 - DB 변경 없음
 
 ## 한끗루틴 PC 화면 1차 — 유스잇 위 메뉴 공유 (2026-12-11)

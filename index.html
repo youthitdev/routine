@@ -194,6 +194,15 @@ select:focus { outline: none; border-color: #2E33BC; }
 .overlay { overscroll-behavior: contain; }
 html:has(.overlay.open), body:has(.overlay.open) { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 1023px) { .overlay { height: 100vh; height: 100dvh; } }
+/* 인스타그램처럼 — 당겨서 새로고침·끝까지 스크롤할 때 위 바(루틴 이름)는 그대로 있고 그 아래 내용만 움직이게(2026-12-13).
+   예전엔 화면 전체(.overlay)가 스크롤 영역이라 아이폰 튕김 효과에 위 바까지 같이 끌려 내려왔음 →
+   루틴 인증 기록·루틴 상세는 위 바 + 내용(따로 스크롤)으로 나누고, 튕김은 끔(새로고침은 직접 만든 당김 효과로) */
+#routineFeedOverlay, #routineDetailOverlay { display: flex; flex-direction: column; overflow: hidden; }
+#routineFeedOverlay > .overlay-hd, #routineDetailOverlay > .overlay-hd { flex-shrink: 0; }
+#feedOverlayBody, #rdBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: none; }
+#rdCommentBar { flex-shrink: 0; }
+/* 홈·인증·커뮤니티·MY 탭도 화면 전체 튕김을 꺼서 위 머리글이 끌려 내려오지 않게 */
+@media (max-width: 1023px) { html, body { overscroll-behavior-y: none; } }
 .overlay-hd { background: var(--role-color, #2E33BC); padding: calc(16px + env(safe-area-inset-top)) 16px 16px; color: white; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
 @keyframes certCtaBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .cert-cta-blink { animation: certCtaBlink 1.3s ease-in-out infinite; }
