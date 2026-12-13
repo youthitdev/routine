@@ -8188,10 +8188,31 @@ async function refreshRoutineFeedInPlace(gap) {
   if (gap) _ptrSet(gap, 0, { anim: true });
   _feedPtrBusy = false;
 }
+// 홈·커뮤니티 탭 — 앱 복귀 때와 같은 데이터를 새로 받아 지금 탭을 그 자리에서 다시 그림(2026-12-13)
+async function refreshMainTabInPlace(gap) {
+  if (_feedPtrBusy || !currentUser) { if (gap) _ptrSet(gap, 0, { anim: true }); return; }
+  _feedPtrBusy = true;
+  if (gap) _ptrSet(gap, 56, { anim: true, spin: true });
+  const t0 = Date.now();
+  try {
+    await Promise.all([loadRoutines(), loadPosts(), loadCertFeed(), loadBanners(), loadNotices(), loadLetters(), loadAvatars()]);
+    _lastRefetchAt = Date.now();
+    const isYouth = state.currentRole === 'youth';
+    const prefix = isYouth ? 'page-' : 'kpage-';
+    const activePage = document.querySelector((isYouth ? '#youthTabs' : '#kkutjjangTabs') + ' .tab-page.active');
+    const tab = activePage && activePage.id.startsWith(prefix) ? activePage.id.slice(prefix.length) : null;
+    if (tab) { isYouth ? switchTab(tab) : kSwitchTab(tab); }
+    refreshNotifUnreadDot(); updateHeaderStreakBadge(); updateCommNavBadge();
+  } catch (e) { console.error('새로고침 실패', e); }
+  const wait = 600 - (Date.now() - t0); if (wait > 0) await new Promise(res => setTimeout(res, wait));
+  if (gap) _ptrSet(gap, 0, { anim: true });
+  _feedPtrBusy = false;
+}
 (function initFeedPullToRefresh() {
   const PULL = 70; // 손가락을 약 140px 이상 내려야 실행(실수로 안 되게)
   let startY = 0, startX = 0, active = false, dist = 0, gap = null;
-  const scrolledTop = (el) => { for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return false; return true; };
+  const scrolledTop = (el) => { if ((window.scrollY || 0) > 0) return false; for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return false; return true; };
+  let kind = 'feed';
   const cancel = () => { if (gap) _ptrSet(gap, 0, { anim: true }); active = false; gap = null; };
   document.addEventListener('touchstart', (e) => {
     active = false; dist = 0; gap = null;
@@ -8199,9 +8220,14 @@ async function refreshRoutineFeedInPlace(gap) {
     const t = e.target;
     if (t.closest('input,textarea,select,[contenteditable]')) return;
     // 청소년: 루틴 인증 기록 화면 / 끗짱: 루틴 상세 안에 인증 칸(feedSectionK)이 있을 때만
-    let body = null;
+    let body = null; kind = 'feed';
     if (t.closest('#routineFeedOverlay.open')) body = document.getElementById('feedOverlayBody');
     else if (t.closest('#routineDetailOverlay.open') && document.getElementById('feedSectionK')) body = document.getElementById('rdBody');
+    else if (!t.closest('.overlay,.sheet-bg,.nav')) {
+      // 홈·커뮤니티 탭(청소년 홈=page-routine, 끗짱 홈=kpage-home, 커뮤니티=page-comm / kpage-review). 위에 다른 화면이 떠 있으면 제외
+      const pg = t.closest('#page-routine.active,#page-comm.active,#kpage-home.active,#kpage-review.active');
+      if (pg && !document.querySelector('.overlay.open,.sheet-bg.open')) { body = pg; kind = 'main'; }
+    }
     if (!body || !body.contains(t) || !scrolledTop(t)) return;
     gap = _ptrGap(body);
     startY = e.touches[0].clientY; startX = e.touches[0].clientX; active = true;
@@ -8216,7 +8242,7 @@ async function refreshRoutineFeedInPlace(gap) {
   document.addEventListener('touchend', () => {
     if (!active) return;
     active = false;
-    if (dist >= PULL) refreshRoutineFeedInPlace(gap); else cancel();
+    if (dist >= PULL) (kind === 'main' ? refreshMainTabInPlace : refreshRoutineFeedInPlace)(gap); else cancel();
   }, { passive: true });
   document.addEventListener('touchcancel', cancel, { passive: true });
 })();
