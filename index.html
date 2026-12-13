@@ -8224,8 +8224,8 @@ async function refreshMainTabInPlace(gap) {
     if (t.closest('#routineFeedOverlay.open')) body = document.getElementById('feedOverlayBody');
     else if (t.closest('#routineDetailOverlay.open') && document.getElementById('feedSectionK')) body = document.getElementById('rdBody');
     else if (!t.closest('.overlay,.sheet-bg,.nav')) {
-      // 홈·커뮤니티 탭(청소년 홈=page-routine, 끗짱 홈=kpage-home, 커뮤니티=page-comm / kpage-review). 위에 다른 화면이 떠 있으면 제외
-      const pg = t.closest('#page-routine.active,#page-comm.active,#kpage-home.active,#kpage-review.active');
+      // 아래 탭 전부(청소년 홈·인증·커뮤니티·MY / 끗짱 홈·루틴·커뮤니티·MY). 위에 다른 화면이 떠 있으면 제외
+      const pg = t.closest('#youthTabs .tab-page.active,#kkutjjangTabs .tab-page.active');
       if (pg && !document.querySelector('.overlay.open,.sheet-bg.open')) { body = pg; kind = 'main'; }
     }
     if (!body || !body.contains(t) || !scrolledTop(t)) return;
