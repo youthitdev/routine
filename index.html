@@ -371,6 +371,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   .ys-splash { position: fixed; }
 }
 
+@keyframes ptrSpin { to { transform: rotate(360deg); } }
 /* 완주 축하 화면 */
 .complete-scr { position: fixed; top: 0; left: 50%; transform: translateX(-50%) translateX(100vw); width: 100%; max-width: 390px; height: 100%; background: linear-gradient(160deg, #1a1e8a 0%, #2E33BC 50%, #4B50D4 100%); z-index: 400; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 0.35s ease; overflow: hidden; padding: 32px 24px; }
 .complete-scr.open { transform: translateX(-50%) translateX(0); }
@@ -8141,9 +8142,35 @@ function _showPtr(mode, dist) {
 // 이번엔 ① 루틴 인증 기록(청소년 routineFeedOverlay, 끗짱 루틴 상세의 인증 칸)에서만 ② 맨 위에서 꽤 길게 당겨야 하고
 // ③ 앱을 다시 불러오지 않고 인증·루틴 데이터만 새로 받아 그 자리(필터·검색 유지)에서 다시 그림
 let _feedPtrBusy = false;
-async function refreshRoutineFeedInPlace() {
-  if (_feedPtrBusy || !currentUser) return;
-  _feedPtrBusy = true; _showPtr('loading');
+let _feedPtrRoutineIdK = null;
+// 인스타그램처럼 — 당기는 만큼 화면(내용)이 아래로 내려오고, 생긴 빈칸에 빗살 모양 로딩 표시가 돌아감.
+// 놓으면 그 높이(56px)에서 계속 돌다가, 다 불러오면 내용이 다시 위로 올라감
+const _PTR_SPIN_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">' +
+  Array.from({ length: 8 }, (_, i) => `<line x1="12" y1="2.5" x2="12" y2="7" stroke="#8a8a8a" stroke-width="2.2" stroke-linecap="round" opacity="${(0.25 + i * 0.75 / 7).toFixed(2)}" transform="rotate(${i * 45} 12 12)"/>`).join('') + '</svg>';
+function _ptrGap(body) {
+  let g = body.previousElementSibling;
+  if (!g || !g.classList.contains('ptr-gap')) {
+    g = document.createElement('div');
+    g.className = 'ptr-gap';
+    g.style.cssText = 'height:0;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;';
+    g.innerHTML = '<div class="ptr-spin" style="display:flex;">' + _PTR_SPIN_SVG + '</div>';
+    body.parentNode.insertBefore(g, body);
+  }
+  return g;
+}
+function _ptrSet(g, h, opts = {}) {
+  g.style.transition = opts.anim ? 'height 0.25s ease' : 'none';
+  g.style.height = h + 'px';
+  const sp = g.firstElementChild;
+  sp.style.opacity = Math.min(1, h / 50);
+  if (opts.spin) { sp.style.animation = 'ptrSpin 0.8s steps(8) infinite'; sp.style.transform = ''; }
+  else { sp.style.animation = 'none'; sp.style.transform = 'rotate(' + Math.round(h * 4) + 'deg)'; }
+}
+async function refreshRoutineFeedInPlace(gap) {
+  if (_feedPtrBusy || !currentUser) { if (gap) _ptrSet(gap, 0, { anim: true }); return; }
+  _feedPtrBusy = true;
+  if (gap) _ptrSet(gap, 56, { anim: true, spin: true });
+  const t0 = Date.now();
   try {
     await Promise.all([loadRoutines(), loadCertFeed(), loadNotices()]);
     _lastRefetchAt = Date.now();
@@ -8155,39 +8182,43 @@ async function refreshRoutineFeedInPlace() {
     });
     const r = state.routines.find(x => x.id === currentFeedRoutineId);
     if (r && _isOverlayOpen('routineFeedOverlay')) document.getElementById('feedOverlaySub').textContent = r.period + ' · ' + r.people + '명 참여';
-    _showPtr('done'); setTimeout(() => _showPtr('hide'), 900);
-  } catch (e) { console.error('새로고침 실패', e); _showPtr('hide'); }
+  } catch (e) { console.error('새로고침 실패', e); }
+  // 너무 빨리 끝나도 도는 모습이 잠깐은 보이게(0.6초)
+  const wait = 600 - (Date.now() - t0); if (wait > 0) await new Promise(res => setTimeout(res, wait));
+  if (gap) _ptrSet(gap, 0, { anim: true });
   _feedPtrBusy = false;
 }
-let _feedPtrRoutineIdK = null;
 (function initFeedPullToRefresh() {
-  const PULL = 70; // 손가락을 약 140px 이상 내려야 실행(실수로 안 되게 예전 40보다 길게)
-  let startY = 0, startX = 0, active = false, dist = 0, box = null;
+  const PULL = 70; // 손가락을 약 140px 이상 내려야 실행(실수로 안 되게)
+  let startY = 0, startX = 0, active = false, dist = 0, gap = null;
   const scrolledTop = (el) => { for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return false; return true; };
+  const cancel = () => { if (gap) _ptrSet(gap, 0, { anim: true }); active = false; gap = null; };
   document.addEventListener('touchstart', (e) => {
-    active = false; dist = 0; box = null;
+    active = false; dist = 0; gap = null;
     if (_feedPtrBusy || e.touches.length !== 1) return;
     const t = e.target;
     if (t.closest('input,textarea,select,[contenteditable]')) return;
     // 청소년: 루틴 인증 기록 화면 / 끗짱: 루틴 상세 안에 인증 칸(feedSectionK)이 있을 때만
-    box = t.closest('#routineFeedOverlay.open') || (t.closest('#routineDetailOverlay.open') && document.getElementById('feedSectionK') ? t.closest('#routineDetailOverlay') : null);
-    if (!box || !scrolledTop(t)) { box = null; return; }
+    let body = null;
+    if (t.closest('#routineFeedOverlay.open')) body = document.getElementById('feedOverlayBody');
+    else if (t.closest('#routineDetailOverlay.open') && document.getElementById('feedSectionK')) body = document.getElementById('rdBody');
+    if (!body || !body.contains(t) || !scrolledTop(t)) return;
+    gap = _ptrGap(body);
     startY = e.touches[0].clientY; startX = e.touches[0].clientX; active = true;
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {
     if (!active) return;
     const dy = e.touches[0].clientY - startY, dx = Math.abs(e.touches[0].clientX - startX);
-    if (dy <= 0 || dx > dy) { active = false; _showPtr('hide'); return; }
-    if (!scrolledTop(e.target)) { active = false; _showPtr('hide'); return; }
+    if (dy <= 0 || (dist < 10 && dx > dy)) { cancel(); return; }
     dist = dy * 0.5;
-    if (dist > 12) _showPtr(dist >= PULL ? 'ready' : 'pull', dist * 80 / PULL);
+    _ptrSet(gap, Math.min(dist, 110));
   }, { passive: true });
   document.addEventListener('touchend', () => {
     if (!active) return;
     active = false;
-    if (dist >= PULL) refreshRoutineFeedInPlace(); else _showPtr('hide');
+    if (dist >= PULL) refreshRoutineFeedInPlace(gap); else cancel();
   }, { passive: true });
-  document.addEventListener('touchcancel', () => { active = false; _showPtr('hide'); }, { passive: true });
+  document.addEventListener('touchcancel', cancel, { passive: true });
 })();
 </script>
 <script>
