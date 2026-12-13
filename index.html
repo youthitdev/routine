@@ -189,6 +189,11 @@ select:focus { outline: none; border-color: #2E33BC; }
 /* 오버레이 */
 .overlay { position: fixed; top: 0; left: 50%; transform: translateX(-50%) translateX(100vw); width: 100%; max-width: 390px; height: 100%; background: #fff; z-index: 200; overflow-y: auto; transition: transform 0.25s ease; }
 .overlay.open { transform: translateX(-50%) translateX(0); }
+/* 루틴 인증 기록 등 옆에서 들어온 화면을 아래로 스크롤하면, 끝에서 스크롤이 뒤 홈 화면으로 넘어가 화면이 밀리고
+   아래쪽에 홈 화면이 비쳐 보였음(2026-12-13, 아이폰) → 이런 화면이 떠 있는 동안엔 뒤 화면 스크롤을 막고, 스크롤이 뒤로 넘어가지 않게 함 */
+.overlay { overscroll-behavior: contain; }
+html:has(.overlay.open), body:has(.overlay.open) { overflow: hidden; overscroll-behavior: none; }
+@media (max-width: 1023px) { .overlay { height: 100vh; height: 100dvh; } }
 .overlay-hd { background: var(--role-color, #2E33BC); padding: calc(16px + env(safe-area-inset-top)) 16px 16px; color: white; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
 @keyframes certCtaBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .cert-cta-blink { animation: certCtaBlink 1.3s ease-in-out infinite; }
