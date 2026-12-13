@@ -191,7 +191,8 @@ select:focus { outline: none; border-color: #2E33BC; }
 .overlay.open { transform: translateX(-50%) translateX(0); }
 /* 루틴 인증 기록 등 옆에서 들어온 화면을 아래로 스크롤하면, 끝에서 스크롤이 뒤 홈 화면으로 넘어가 화면이 밀리고
    아래쪽에 홈 화면이 비쳐 보였음(2026-12-13, 아이폰) → 이런 화면이 떠 있는 동안엔 뒤 화면 스크롤을 막고, 스크롤이 뒤로 넘어가지 않게 함 */
-.overlay { overscroll-behavior: contain; }
+/* 모든 옆 화면(글 상세·알림·MY 하위 화면 등)도 튕김을 꺼서 위 바가 끌려 내려오지 않게(2026-12-13) */
+.overlay, .overlay-body, .tab-page, #mainContent, .sheet { overscroll-behavior-y: none; }
 html:has(.overlay.open), body:has(.overlay.open) { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 1023px) { .overlay { height: 100vh; height: 100dvh; } }
 /* 인스타그램처럼 — 당겨서 새로고침·끝까지 스크롤할 때 위 바(루틴 이름)는 그대로 있고 그 아래 내용만 움직이게(2026-12-13).
