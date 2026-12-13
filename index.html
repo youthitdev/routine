@@ -6578,6 +6578,7 @@ function openKRoutineFeed(routineId) {
   _openInRoutineDetail(() => _renderKRoutineFeed(routineId));
 }
 function _renderKRoutineFeed(routineId) {
+  _feedPtrRoutineIdK = routineId; // 아래로 당겨 새로고침 때 다시 그릴 루틴
   const r=state.routines.find(x=>x.id===routineId);
   _setCertFloatingBtn(null); // 끗짱 루틴 상세는 청소년의 "오늘 인증" 버튼과 무관
   const {totalDays, certGoal}=_completionGoal(r);
@@ -8126,15 +8127,68 @@ function _showPtr(mode, dist) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'ptrBar';
-    el.style.cssText = 'position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:900;background:#2E33BC;color:#fff;font-size:12px;font-weight:600;padding:8px 16px;border-radius:0 0 16px 16px;box-shadow:0 2px 10px rgba(0,0,0,0.2);pointer-events:none;transition:transform 0.2s;white-space:nowrap;';
+    el.style.cssText = 'position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translate(-50%,-120px);z-index:900;background:#2E33BC;color:#fff;font-size:12px;font-weight:600;padding:8px 16px;border-radius:0 0 16px 16px;box-shadow:0 2px 10px rgba(0,0,0,0.2);pointer-events:none;transition:transform 0.2s;white-space:nowrap;';
     document.body.appendChild(el);
   }
-  if (mode === 'hide') { el.style.transform = 'translate(-50%,-60px)'; return; }
-  el.textContent = mode === 'loading' ? '🔄 새로고침 중...' : (mode === 'ready' ? '↑ 놓으면 새로고침' : '↓ 당겨서 새로고침');
-  el.style.transition = mode === 'loading' ? 'transform 0.2s' : 'none';
-  el.style.transform = 'translate(-50%,' + (mode === 'loading' ? 0 : Math.min(dist || 0, 80) - 60) + 'px)';
+  if (mode === 'hide') { el.style.transition = 'transform 0.2s'; el.style.transform = 'translate(-50%,-120px)'; return; }
+  el.textContent = mode === 'loading' ? '🔄 새로고침 중...' : mode === 'done' ? '✓ 새로 불러왔어요' : (mode === 'ready' ? '↑ 놓으면 새로고침' : '↓ 당겨서 새로고침');
+  el.style.transition = (mode === 'loading' || mode === 'done') ? 'transform 0.2s' : 'none';
+  el.style.transform = 'translate(-50%,' + ((mode === 'loading' || mode === 'done') ? 0 : Math.min(dist || 0, 80) - 80) + 'px)';
 }
 // (당겨서 새로고침은 불편하다는 의견으로 삭제(2026-12-07) — 새로고침은 MY 메뉴 버튼, 복귀 시 자동 갱신(refetchOnResume)으로 대체)
+// 루틴 인증 기록 화면에서만 아래로 당겨 새로고침(2026-12-13, 인스타그램처럼).
+// 12/7에 지운 건 홈 등 모든 화면에서 조금만 당겨도 앱 전체를 다시 불러와(처음 화면으로 돌아감) 불편했던 것 —
+// 이번엔 ① 루틴 인증 기록(청소년 routineFeedOverlay, 끗짱 루틴 상세의 인증 칸)에서만 ② 맨 위에서 꽤 길게 당겨야 하고
+// ③ 앱을 다시 불러오지 않고 인증·루틴 데이터만 새로 받아 그 자리(필터·검색 유지)에서 다시 그림
+let _feedPtrBusy = false;
+async function refreshRoutineFeedInPlace() {
+  if (_feedPtrBusy || !currentUser) return;
+  _feedPtrBusy = true; _showPtr('loading');
+  try {
+    await Promise.all([loadRoutines(), loadCertFeed(), loadNotices()]);
+    _lastRefetchAt = Date.now();
+    ['Y', 'K'].forEach(kind => {
+      const el = document.getElementById('feedSection' + kind);
+      if (!el) return;
+      const rid = kind === 'Y' ? currentFeedRoutineId : _feedPtrRoutineIdK;
+      if (rid != null) el.innerHTML = _feedSectionHtml(rid, kind);
+    });
+    const r = state.routines.find(x => x.id === currentFeedRoutineId);
+    if (r && _isOverlayOpen('routineFeedOverlay')) document.getElementById('feedOverlaySub').textContent = r.period + ' · ' + r.people + '명 참여';
+    _showPtr('done'); setTimeout(() => _showPtr('hide'), 900);
+  } catch (e) { console.error('새로고침 실패', e); _showPtr('hide'); }
+  _feedPtrBusy = false;
+}
+let _feedPtrRoutineIdK = null;
+(function initFeedPullToRefresh() {
+  const PULL = 70; // 손가락을 약 140px 이상 내려야 실행(실수로 안 되게 예전 40보다 길게)
+  let startY = 0, startX = 0, active = false, dist = 0, box = null;
+  const scrolledTop = (el) => { for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return false; return true; };
+  document.addEventListener('touchstart', (e) => {
+    active = false; dist = 0; box = null;
+    if (_feedPtrBusy || e.touches.length !== 1) return;
+    const t = e.target;
+    if (t.closest('input,textarea,select,[contenteditable]')) return;
+    // 청소년: 루틴 인증 기록 화면 / 끗짱: 루틴 상세 안에 인증 칸(feedSectionK)이 있을 때만
+    box = t.closest('#routineFeedOverlay.open') || (t.closest('#routineDetailOverlay.open') && document.getElementById('feedSectionK') ? t.closest('#routineDetailOverlay') : null);
+    if (!box || !scrolledTop(t)) { box = null; return; }
+    startY = e.touches[0].clientY; startX = e.touches[0].clientX; active = true;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!active) return;
+    const dy = e.touches[0].clientY - startY, dx = Math.abs(e.touches[0].clientX - startX);
+    if (dy <= 0 || dx > dy) { active = false; _showPtr('hide'); return; }
+    if (!scrolledTop(e.target)) { active = false; _showPtr('hide'); return; }
+    dist = dy * 0.5;
+    if (dist > 12) _showPtr(dist >= PULL ? 'ready' : 'pull', dist * 80 / PULL);
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!active) return;
+    active = false;
+    if (dist >= PULL) refreshRoutineFeedInPlace(); else _showPtr('hide');
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { active = false; _showPtr('hide'); }, { passive: true });
+})();
 </script>
 <script>
 if('serviceWorker' in navigator) {
