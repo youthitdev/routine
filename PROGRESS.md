@@ -2000,9 +2000,15 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 카드는 한끗루틴 카드와 같은 구성(후원 로고·파트너·끗짱·D-day·인원), 홈은 「지금 모집 중이에요」(없으면 준비 중 안내)·「지금 진행 중이에요」. 마이그레이션 **2026-12-10f** 실행 완료(뷰에 sponsor_logo_url·sponsor_logo_color·leader_name 추가)
 - 관리자 루틴 만들기/수정에 「🌐 유스잇 프로그램 목록에 공개」 체크 — **기본 켜짐**(숨길 루틴만 끔). 마이그레이션 **2026-12-10d** 실행 완료(기본값 true + 기존 루틴 전부 켬)
 
+## 관리자용 알림은 관리자 앱으로만 (2026-12-14, 마이그레이션 2026-12-14a 실행·send-push 배포 완료)
+- notifications.for_admin 추가, notify_admins → notify_admin_push(for_admin=true, admin_only로 send-push 호출, 관리자 주소 없으면 /routine/admin.html)
+- send-push: admin_only면 관리자 앱 구독에만, 아이콘 숫자는 for_admin=false만 셈
+- index.html: 🔔 알림함·안 읽음 표시에서 for_admin 제외 → 한끗루틴 아이콘 숫자엔 개인 알림만
+- 확인: anon으로 for_admin 선택 시 42703 아님(컬럼 있음). 실제 관리자 알림 경로는 다음 가입·인증 때 확인 필요
+
 ## 알림 진동 끔 (2026-12-14)
 - service-worker.js: showNotification에 silent: true(소리·진동 같이 꺼짐, 진동만 따로는 불가), CACHE v8. 아이폰은 무시할 수 있음 → 그땐 기기 설정 → 알림 → 한끗루틴 → 사운드
-- 아이콘 숫자 많은 문제는 조회 SQL(안 읽은 알림 제목별 개수) 결과 대기 중
+- 아이콘 숫자 많은 문제 → 위 「관리자용 알림은 관리자 앱으로만」으로 해결
 
 ## 관리자 앱 알림 읽음 처리 · 루틴 인증 기록 당겨서 새로고침 (2026-12-13)
 - admin.html: 관리자 앱을 열거나 돌아올 때 내 notifications 를 모두 read=true → 관리자 앱만 써도 한끗루틴 아이콘 숫자(39·70)가 안 쌓임. 아이콘 숫자는 다음 푸시 때 맞는 수로 바뀜

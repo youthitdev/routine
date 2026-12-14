@@ -5987,7 +5987,7 @@ async function openNotifHistory() {
   const list = document.getElementById('notifHistoryList');
   list.innerHTML = '<div style="text-align:center;padding:24px;font-size:13px;color:#aaa;">불러오는 중...</div>';
   openSheet('notifHistoryBg');
-  const { data, error } = await sb.from('notifications').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30);
+  const { data, error } = await sb.from('notifications').select('*').eq('user_id',currentUser.id).eq('for_admin',false).order('created_at',{ascending:false}).limit(30);
   const rows = error ? [] : (data||[]);
   _notifHistoryRows = rows;
   list.innerHTML = rows.length ? rows.map(n=>`
@@ -6033,7 +6033,7 @@ function _openNotifRow(id) {
 let _notifFreshIds = new Set();
 async function refreshNotifUnreadDot() {
   if(!currentUser) return;
-  const { data } = await sb.from('notifications').select('id').eq('user_id',currentUser.id).eq('read',false)
+  const { data } = await sb.from('notifications').select('id').eq('user_id',currentUser.id).eq('read',false).eq('for_admin',false)
     .order('created_at',{ascending:false}).limit(30);
   (data||[]).forEach(n => _notifFreshIds.add(n.id));
   document.getElementById('notifUnreadDot').style.display = _notifFreshIds.size ? '' : 'none';
