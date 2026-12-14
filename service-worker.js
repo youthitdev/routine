@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hankkut-routine-v7';
+const CACHE_NAME = 'hankkut-routine-v8';
 // 앱이 놓인 경로(끝에 / 포함). 옛 주소(youthitdev.github.io/youthit-routine/)와 새 주소
 // (youthit.youthvoice.or.kr/routine/) 양쪽에서 같은 코드가 돌도록 서비스 워커 범위(scope)에서 뽑음
 const BASE = new URL(self.registration.scope).pathname;
@@ -52,6 +52,9 @@ self.addEventListener('push', e => {
     body: data.body || '',
     icon: BASE + 'icon-192.png',
     badge: BASE + 'icon-192.png',
+    // 모든 사용자 알림 진동 끔(2026-12-14 요청). 웹 알림은 진동만 따로 끌 수 없어 소리도 같이 꺼짐(silent).
+    // 아이폰은 이 값을 무시할 수 있음 — 그땐 기기 설정 → 알림 → 한끗루틴 → 사운드 끄기
+    silent: true, vibrate: [],
     data: { url: _normUrl(data.url) },
   })]));
 });
