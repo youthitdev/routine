@@ -5665,3 +5665,48 @@ CREATE OR REPLACE VIEW routines_public AS
      AND r.eligibility = 'out_of_school'
      AND NOT coalesce(r.archived, false);
 GRANT SELECT ON routines_public TO anon, authenticated;
+
+-- ════════ 2026-12-14a: 관리자용 알림은 루틴 관리자 앱으로만 ════════
+-- 관리자 알림(가입·신청·인증·댓글 등)이 한끗루틴 앱으로도 같이 가고 아이콘 숫자·🔔 알림함에도 쌓여
+-- 관리자 앱만 쓰면 한끗루틴 아이콘 숫자가 계속 크게 남았음 → for_admin 표시를 붙여 관리자 앱으로만 보내고,
+-- 한끗루틴 아이콘 숫자·알림함에서는 뺌(send-push 가 admin_only 를 보고 관리자 앱 구독에만 보냄)
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS for_admin boolean NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION notify_admin_push(target_user uuid, push_title text, push_body text, push_admin_url text)
+RETURNS void AS $$
+DECLARE
+  sr_key text;
+BEGIN
+  INSERT INTO notifications(user_id, title, body, link, for_admin) VALUES (target_user, push_title, push_body, push_admin_url, true);
+  SELECT decrypted_secret INTO sr_key FROM vault.decrypted_secrets WHERE name = 'sr_key_for_push';
+  IF sr_key IS NULL THEN RETURN; END IF;
+  PERFORM net.http_post(
+    url := 'https://ynqvhsffoesjzefitafv.supabase.co/functions/v1/send-push',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || sr_key),
+    body := jsonb_build_object('user_id', target_user, 'title', push_title, 'body', push_body,
+                               'url', '/routine/admin.html', 'admin_url', push_admin_url, 'admin_only', true)
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION notify_admin_push(uuid, text, text, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION notify_admin_push(uuid, text, text, text) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION notify_admin_push(uuid, text, text, text) FROM anon;
+
+CREATE OR REPLACE FUNCTION notify_admins(a_title text, a_body text, a_url text, skip_ids uuid[] DEFAULT '{}', a_admin_url text DEFAULT NULL)
+RETURNS void AS $$
+DECLARE aid uuid;
+BEGIN
+  FOR aid IN SELECT admin_user_ids() LOOP
+    IF NOT coalesce(aid = ANY(skip_ids), false) THEN
+      BEGIN
+        PERFORM notify_admin_push(aid, a_title, a_body, coalesce(a_admin_url, '/routine/admin.html'));
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING 'notify_admins 실패(무시): %', SQLERRM;
+      END;
+    END IF;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM anon;

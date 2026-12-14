@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
 
   let body: {
     user_id?: string; user_ids?: string[]; target?: "all" | "routine"; routine_id?: number;
-    title?: string; body?: string; url?: string; admin_url?: string;
+    title?: string; body?: string; url?: string; admin_url?: string; admin_only?: boolean;
   };
   try {
     body = await req.json();
@@ -99,6 +99,8 @@ Deno.serve(async (req) => {
 
   // 관리자 앱 구독(app='admin')은 admin_url 이 있는 알림만 받음 — 그 주소로 보냄
   subs = (subs ?? []).filter((s) => s.app !== "admin" || !!body.admin_url);
+  // 관리자용 알림(notify_admin_push, 2026-12-14)은 관리자 앱 구독에만 — 한끗루틴 앱으로는 안 보냄
+  if (body.admin_only) subs = subs.filter((s) => s.app === "admin");
 
   // 관리자가 보낸 알림이 폰 배너(그 순간 못 보면 사라짐)로만 남고 앱 안 알림 내역(🔔)엔
   // 안 남는다는 피드백(QA) — 일반 트리거 알림은 notify_push()가 notifications 테이블에도
@@ -125,7 +127,7 @@ Deno.serve(async (req) => {
   const unreadByUser = new Map<string, number>();
   await Promise.all(uniqueUserIds.map(async (uid) => {
     const { count } = await supabase.from("notifications")
-      .select("id", { count: "exact", head: true }).eq("user_id", uid).eq("read", false);
+      .select("id", { count: "exact", head: true }).eq("user_id", uid).eq("read", false).eq("for_admin", false);
     unreadByUser.set(uid, count ?? 0);
   }));
 
