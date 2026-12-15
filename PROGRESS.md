@@ -2009,7 +2009,7 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 확인(anon): gatherings_public·4개 표 읽기 200([]), gatherings 쓰기는 42501로 막힘
 - 3-2 완료(유스잇 저장소): 프로그램 목록·홈에 소모임 카드(gatherings_public), 상세 #program-g<ID>(모임 날짜·장소·모임장·출석 포인트), 신청(모임장에게 한마디)→gathering_members pending, 대기 중 취소 가능. 비로그인→로그인 후 이 화면으로, 학교 밖 확인 전→한끗루틴 서류 안내, 승인/거절 상태 표시
 - 3-3 완료(유스잇 저장소): 모임장이면 오른쪽 위 메뉴에 「🎲 내 모임」(#mygather). 새 신청(닉네임·한마디) 승인/거절(사유), 참여 확정 목록, 모임 날짜 추가·삭제(출석 없는 날짜만), 모임 날 6시간 전부터 확정 참여자 출석 체크·해제 → 트리거가 포인트 지급·회수. 이름은 profiles_public
-- 승인·거절 알림: 마이그레이션 2026-12-15b(실행 대기) — gathering_members 상태가 approved/rejected로 바뀌면 신청자에게 notify_push(한끗루틴 앱, 주소 /#program-g<ID>). service-worker v9: 한끗루틴 밖 주소는 바로 openWindow, 🔔 알림함에서도 유스잇 상세로 이동
+- 승인·거절 알림: 마이그레이션 2026-12-15b(2026-12-15 실행 완료) — gathering_members 상태가 approved/rejected로 바뀌면 신청자에게 notify_push(한끗루틴 앱, 주소 /#program-g<ID>). service-worker v9: 한끗루틴 밖 주소는 바로 openWindow, 🔔 알림함에서도 유스잇 상세로 이동
 - 남은 것: 실제 계정으로 신청→승인→출석 흐름 확인
 
 ## 한끗루틴 PC 화면 2차 (2026-12-15)
