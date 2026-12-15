@@ -410,6 +410,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   .rg-empty { padding: 6px 2px 4px !important; text-align: left !important; }
   .rg-empty br { display: none; }
   #homeBannerArea > div { height: 92px !important; }   /* 오른쪽 칸(300px)에서 글이 긴 배너도 답답하지 않게 */
+  /* 휴대폰용 줄바꿈(\n)·오른쪽 정렬이 좁은 칸에서 들쭉날쭉해져서, PC에선 왼쪽 정렬로 고르게 흘림 */
+  #homeBannerArea .hb-text { left: 16px !important; right: 16px !important; top: 16px !important; bottom: auto !important; max-width: none !important; text-align: left !important; }
+  #homeBannerArea .hb-line { white-space: normal !important; line-height: 1.45 !important; }
   /* 아래에서 올라오던 창 → 화면 가운데 창 */
   .sheet-bg { align-items: center; }
   .sheet { max-width: 560px; border-radius: 20px; padding-bottom: 24px; max-height: 80vh; transform: translateY(24px); }
@@ -2843,9 +2846,9 @@ function _renderBannerSlide(el) {
     ${bgBlock}
     ${scrim}
     ${dots}
-    <div style="position:absolute;right:12px;bottom:10px;max-width:72%;text-align:right;">
-      <div style="font-size:13px;font-weight:700;color:${textColor};${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.title}</div>
-      ${b.body ? `<div style="font-size:11.5px;color:${textColor};opacity:${imgUrl?0.9:0.85};margin-top:2px;line-height:1.35;${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.body}</div>` : ''}
+    <div class="hb-text" style="position:absolute;right:12px;bottom:10px;max-width:72%;text-align:right;">
+      <div class="hb-line" style="font-size:13px;font-weight:700;color:${textColor};${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.title}</div>
+      ${b.body ? `<div class="hb-line" style="font-size:11.5px;color:${textColor};opacity:${imgUrl?0.9:0.85};margin-top:2px;line-height:1.35;${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.body}</div>` : ''}
     </div>
   </div>`;
 }
