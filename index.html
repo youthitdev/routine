@@ -335,6 +335,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
    폰·태블릿(1023px 이하)은 이 블록이 전혀 적용되지 않아 지금 그대로 */
 #yiTop { display: none; }
 .nav-brand, .nav-tools { display: none; }
+#homeMyBox { display: none; }
+@media (min-width: 1024px) { #homeMyBox { display: block; } #homeMyBox:empty { display: none; } }
 @media (min-width: 1024px) {
   body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
   #yiTop { display: block; position: sticky; top: 0; z-index: 150; height: 60px; background: #fff; border-bottom: 1px solid #E6E9F4; font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -762,6 +764,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <!-- 루틴 -->
       <div class="tab-page active" id="page-routine">
         <div class="home-side" style="padding:12px 16px 0;">
+          <div id="homeMyBox"></div>
           <!-- 홍보 배너 (관리자 등록, 없으면 숨김) -->
           <div id="homeNoticeArea" style="display:none;"></div>
           <div id="homeBannerArea" style="display:none;"></div>
@@ -3107,6 +3110,38 @@ function _myActiveRoutines() {
 // 승인 대기 중이거나, 승인은 됐지만 시작일이 아직 안 돼서 status가 'recruit'인
 // 채로 남아있는 루틴 — 인증은 아직 못 하지만 인증탭에서 "곧 시작해요"로
 // 신청 시점부터 바로 보여주기 위함
+// PC 홈 오른쪽 칸 「내 루틴」 요약(2026-12-15) — 진행 중(오늘 인증 여부·인증하기)과 곧 시작하는 루틴. 휴대폰에서는 CSS로 숨김
+function _renderHomeMyBox() {
+  const el = document.getElementById('homeMyBox');
+  if (!el) return;
+  if (!currentUser || state.currentRole !== 'youth') { el.innerHTML = ''; return; }
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const active = _myActiveRoutines(), upcoming = _myUpcomingRoutines();
+  const done = active.filter(r => r.todayCert).length;
+  const row = (r, right) => `<div onclick="openRoutineDetail(${r.id})" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #F0F1F6;cursor:pointer;">
+      <div style="width:34px;height:34px;border-radius:10px;background:#F0F1FB;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;">${esc(r.emoji || '🌱')}</div>
+      <div style="flex:1;min-width:0;font-size:13px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title)}</div>${right}</div>`;
+  let body = '';
+  if (!active.length && !upcoming.length) {
+    body = `<div style="font-size:12.5px;color:#888;margin:6px 0 10px;">아직 참여 중인 루틴이 없어요.</div>
+      <button onclick="goToRecruitRoutines()" style="width:100%;padding:9px 0;border:0;border-radius:10px;background:#2E33BC;color:#fff;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;">모집 중인 루틴 보기</button>`;
+  } else {
+    body = active.map(r => row(r, r.todayCert
+        ? `<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:9px;background:#EAF3DE;color:#3B6D11;flex-shrink:0;">완료</span>`
+        : `<span data-rid="${r.id}" data-title="${esc(r.title)}" onclick="event.stopPropagation();selectCertRoutine(Number(this.dataset.rid),this.dataset.title)" style="font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:9px;background:#2E33BC;color:#fff;flex-shrink:0;cursor:pointer;">인증하기</span>`)).join('')
+      + upcoming.map(r => {
+        const me = (r.applicants || []).find(a => a.userId === currentUser.id);
+        const dd = _dday(r.startDate);
+        const t = me && me.status === 'pending' ? '승인 대기' : dd > 0 ? 'D-' + dd : '곧 시작';
+        return row(r, `<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:9px;background:#E6F1FB;color:#185FA5;flex-shrink:0;">${t}</span>`);
+      }).join('');
+  }
+  el.innerHTML = `<div style="border:1px solid #E6E9F4;border-radius:16px;padding:14px 14px 8px;background:#fff;">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px;">
+        <b style="font-size:14.5px;color:#111;">내 루틴</b>
+        ${active.length ? `<span style="font-size:12px;color:#888;">오늘 인증 ${done}/${active.length}</span>` : ''}
+      </div>${body}</div>`;
+}
 function _myUpcomingRoutines() {
   if (!currentUser) return [];
   return state.routines.filter(r => {
@@ -3281,6 +3316,7 @@ function _doneCmp(a, b) {
   return sa === sb2 ? 0 : (sa < sb2 ? 1 : -1);
 }
 function renderRoutineGrid(type, q) {
+  _renderHomeMyBox();
   // '참여 중'(active) 필터는 상태만이 아니라 "내가 참여자인" 루틴만 — 홈의 참여 중 목록과 기준 통일
   // '전체'는 완료 루틴도 포함해서 다 보여줌(QA: "전체에는 모든게 다 보이면 좋겠어") —
   // 단, 폐강된 루틴은 다시 봐도 의미가 없다고 판단해 계속 제외(QA: "폐강된 루틴은
