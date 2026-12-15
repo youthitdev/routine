@@ -338,9 +338,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
   #yiTop { display: block; position: sticky; top: 0; z-index: 150; height: 60px; background: #fff; border-bottom: 1px solid #E6E9F4; font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; }
   #yiTop .yi-in { max-width: 1180px; height: 100%; margin: 0 auto; padding: 0 32px; display: flex; align-items: center; gap: 22px; }
-  #yiTop .yi-logo { display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 800; color: #5B66EA; text-decoration: none; letter-spacing: -0.5px; white-space: nowrap; }
-  #yiTop .yi-logo b { width: 28px; height: 28px; border-radius: 9px; background: #5B66EA; display: inline-flex; align-items: center; justify-content: center; }
-  #yiTop .yi-logo i { font-style: normal; color: #F57FA6; }
+  #yiTop .yi-logo { display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 800; color: #2B2F8F; text-decoration: none; letter-spacing: -0.5px; white-space: nowrap; }
+  #yiTop .yi-logo svg { flex-shrink: 0; }
   #yiTop nav { display: flex; gap: 4px; }
   #yiTop nav a { padding: 8px 16px; border-radius: 99px; font-size: 14.5px; font-weight: 500; color: #666C8A; text-decoration: none; white-space: nowrap; }
   #yiTop nav a:hover { background: #F5F7FD; color: #1F2440; }
@@ -442,7 +441,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 </head>
 <body>
 <header id="yiTop"><div class="yi-in">
-  <a class="yi-logo" href="/" aria-label="유스-잇 홈"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></b><span>유스<i>-</i>잇</span></a>
+  <a class="yi-logo" href="/" aria-label="유스잇 홈"><svg width="40" height="20" viewBox="6 28 88 44" aria-hidden="true"><defs><linearGradient id="yiTopLogoG" gradientUnits="userSpaceOnUse" x1="12" y1="50" x2="88" y2="50"><stop offset="0" stop-color="#5B66EA"/><stop offset="1" stop-color="#F2457E"/></linearGradient></defs><path d="M50 50 C40 34 12 30 12 50 C12 70 40 66 50 50 C60 34 88 30 88 50 C88 70 60 66 50 50 Z" fill="none" stroke="url(#yiTopLogoG)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="50" r="7" fill="#8CC63F" stroke="#fff" stroke-width="3"/></svg><span>유스잇</span></a>
   <nav aria-label="유스-잇 메뉴"><a href="/#home">홈</a><a href="/#programs" class="on" aria-current="page">프로그램</a><a href="/#community">커뮤니티</a><a href="/#record">내 기록</a></nav>
   <span class="yi-sp"></span>
   <span id="yiMe"></span>
