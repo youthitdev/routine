@@ -195,7 +195,7 @@ select:focus { outline: none; border-color: #2E33BC; }
 /* 모든 옆 화면(글 상세·알림·MY 하위 화면 등)도 튕김을 꺼서 위 바가 끌려 내려오지 않게(2026-12-13) */
 .overlay, .overlay-body, .tab-page, #mainContent, .sheet { overscroll-behavior-y: none; }
 html:has(.overlay.open), body:has(.overlay.open) { overflow: hidden; overscroll-behavior: none; }
-@media (max-width: 1023px) { .overlay { height: 100vh; height: 100dvh; } }
+@media (max-width: 719px), (max-width: 1023px) and (hover: none), (max-width: 1023px) and (pointer: coarse) { .overlay { height: 100vh; height: 100dvh; } }
 /* 인스타그램처럼 — 당겨서 새로고침·끝까지 스크롤할 때 위 바(루틴 이름)는 그대로 있고 그 아래 내용만 움직이게(2026-12-13).
    예전엔 화면 전체(.overlay)가 스크롤 영역이라 아이폰 튕김 효과에 위 바까지 같이 끌려 내려왔음 →
    루틴 인증 기록·루틴 상세는 위 바 + 내용(따로 스크롤)으로 나누고, 튕김은 끔(새로고침은 직접 만든 당김 효과로) */
@@ -204,7 +204,7 @@ html:has(.overlay.open), body:has(.overlay.open) { overflow: hidden; overscroll-
 #feedOverlayBody, #rdBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: none; }
 #rdCommentBar { flex-shrink: 0; }
 /* 홈·인증·커뮤니티·MY 탭도 화면 전체 튕김을 꺼서 위 머리글이 끌려 내려오지 않게 */
-@media (max-width: 1023px) { html, body { overscroll-behavior-y: none; } }
+@media (max-width: 719px), (max-width: 1023px) and (hover: none), (max-width: 1023px) and (pointer: coarse) { html, body { overscroll-behavior-y: none; } }
 .overlay-hd { background: var(--role-color, #2E33BC); padding: calc(16px + env(safe-area-inset-top)) 16px 16px; color: white; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
 @keyframes certCtaBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .cert-cta-blink { animation: certCtaBlink 1.3s ease-in-out infinite; }
@@ -332,14 +332,16 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 }
 
 
-/* ════════ PC 화면(폭 1024px 이상) — 2026-12-11 ════════
+/* ════════ PC 화면(폭 1024px 이상 + 마우스 쓰는 기기는 720px 이상) — 2026-12-11, 2026-12-15 ════════
+   PC에서 창을 조금 줄였다고 휴대폰 화면으로 바뀌지 않게: 마우스 기기는 720px까지 PC 화면 유지(900px 아래는 한 칸).
+   터치 기기(폰·태블릿)는 예전처럼 1024px 기준. 아래 미디어 조건을 바꿀 땐 JS의 _PC_MQ도 같이 바꿀 것
    폰 모양 틀을 없애고 유스잇과 같은 위쪽 메뉴(#yiTop)를 붙임. 한끗루틴 탭(홈·인증·커뮤니티·MY)은 그 아래 가로 줄로.
    폰·태블릿(1023px 이하)은 이 블록이 전혀 적용되지 않아 지금 그대로 */
 #yiTop { display: none; }
 .nav-brand, .nav-tools { display: none; }
 #homeMyBox { display: none; }
-@media (min-width: 1024px) { #homeMyBox { display: block; } #homeMyBox:empty { display: none; } }
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { #homeMyBox { display: block; } #homeMyBox:empty { display: none; } }
+@media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) {
   body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
   #yiTop { display: block; position: sticky; top: 0; z-index: 150; height: 60px; background: #fff; border-bottom: 1px solid #E6E9F4; font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; }
   #yiTop .yi-in { max-width: 1180px; height: 100%; margin: 0 auto; padding: 0 32px; display: flex; align-items: center; gap: 22px; }
@@ -383,7 +385,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   [style*="right:calc(50% - 195px + 16px)"] { right: max(24px, calc(50% - 590px + 24px)) !important; bottom: 32px !important; }
 
   /* 루틴 상세처럼 옆에서 밀려 들어오는 화면: 위 메뉴 아래, 가운데 760px 판으로 */
-  .overlay, .success-scr, .complete-scr { top: 60px; height: calc(100% - 60px); max-width: 760px; box-shadow: 0 0 0 100vmax rgba(20,24,50,0), 0 10px 40px rgba(20,24,50,.18); }
+  .overlay, .success-scr, .complete-scr { top: 60px; height: calc(100% - 60px); max-width: 760px; box-shadow: 0 0 0 100vmax rgba(20,24,50,0), 0 10px 40px rgba(20,24,50,0); }   /* 닫힌 판의 그림자가 좁은 창 오른쪽 끝에 비치지 않게 */
   .overlay-hd { padding-top: 16px; }
   .overlay.open, .success-scr.open, .complete-scr.open { box-shadow: 0 0 0 100vmax rgba(20,24,50,.35), 0 10px 40px rgba(20,24,50,.18); }
   .overlay img[style*="aspect-ratio:4/3"] { aspect-ratio: 16 / 9 !important; max-height: 380px; }
@@ -487,6 +489,18 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
    .nav/.overlay/.sheet/.success-scr/.complete-scr의 기본 max-width:390px 규칙이 이 블록보다
    나중에 선언돼 있으면(동일 우선순위라 소스 순서로 승부) 오히려 이 오버라이드를 덮어써서
    완주축하화면 등에서 양옆 흰줄이 다시 보이는 버그가 있었음(2026-07-25 QA에서 발견) */
+/* 마우스 기기에서 창 폭 720~899px: 위쪽 메뉴는 그대로, 두 칸은 한 칸으로(오른쪽 칸 내용은 위·아래로) */
+@media (min-width: 720px) and (max-width: 899px) and (hover: hover) and (pointer: fine) {
+  .scroll-body { padding: 20px; }
+  #page-routine.tab-page.active { grid-template-columns: minmax(0, 1fr); padding: 18px 20px 32px; }
+  #page-routine > .home-side { grid-column: 1; grid-row: auto; position: static; margin-bottom: 14px; }
+  #page-my .my-body { grid-template-columns: minmax(0, 1fr); }
+  #page-my .my-top { grid-column: 1; grid-row: 1; }
+  #page-my .my-main { grid-column: 1; grid-row: 2; }
+  #page-my .my-bottom { grid-column: 1; grid-row: 3; }
+  #certRoutineList:has(.ct-main) { grid-template-columns: minmax(0, 1fr); }
+  #certRoutineList .ct-side { position: static; margin-top: 24px; }
+}
 @media (max-width: 480px) {
   .app, .nav, .overlay, .sheet, .success-scr, .complete-scr { max-width: 100%; }
   /* 로고 스플래시·소개·로그인 화면도 같이(2026-12-02) — 위쪽(max-width:499px 블록)에서 390px로 제한해 둔 탓에 393px 폰에서 양옆에 미세한 흰 줄이 보였음 */
@@ -8026,9 +8040,10 @@ function _openInRoutineDetail(renderFn) {
   }
 }
 
+const _PC_MQ = '(min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine)';   // CSS의 PC 블록과 같은 조건
 // PC(1024px 이상)에서는 초록 머리 줄 대신 탭 줄 양끝에 「한끗루틴」 이름과 🔥·🔔을 둠 — 폭이 바뀌면 제자리로 되돌림(2026-12-15)
 (function _pcHeaderMerge() {
-  const mq = window.matchMedia('(min-width: 1024px)');
+  const mq = window.matchMedia(_PC_MQ);
   const apply = () => {
     const title = document.querySelector('#mainHeader .header-title') || document.querySelector('#navBrandSlot .header-title');
     const streak = document.getElementById('headerStreakBadge'), bell = document.getElementById('headerNotifBtn'), login = document.getElementById('headerLoginBtn');
@@ -8056,7 +8071,7 @@ function _navPushTab(tab, isK) {
 // PC(1024px 이상) — 가운데 판(루틴 상세·글 상세 등) 바깥의 어두운 곳을 누르면 뒤 화면이 눌리던 문제(2026-12-15) →
 // 바깥을 누르면 뒤로가기처럼 맨 위 판을 닫고, 뒤 화면은 눌리지 않게 막음
 document.addEventListener('click', (e) => {
-  if (!window.matchMedia('(min-width: 1024px)').matches) return;
+  if (!window.matchMedia(_PC_MQ).matches) return;
   if (!document.querySelector('.overlay.open, .success-scr.open, .complete-scr.open')) return;
   const t = e.target;
   if (t.closest('.overlay, .success-scr, .complete-scr, .sheet-bg, .photo-lightbox, #mentionPop, #ptrBar, #yiTop, .splash, .onboarding')) return;
