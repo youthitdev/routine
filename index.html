@@ -442,7 +442,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 <body>
 <header id="yiTop"><div class="yi-in">
   <a class="yi-logo" href="/" aria-label="유스잇 홈"><svg width="40" height="20" viewBox="6 28 88 44" aria-hidden="true"><defs><linearGradient id="yiTopLogoG" gradientUnits="userSpaceOnUse" x1="12" y1="50" x2="88" y2="50"><stop offset="0" stop-color="#5B66EA"/><stop offset="1" stop-color="#F2457E"/></linearGradient></defs><path d="M50 50 C40 34 12 30 12 50 C12 70 40 66 50 50 C60 34 88 30 88 50 C88 70 60 66 50 50 Z" fill="none" stroke="url(#yiTopLogoG)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="50" r="7" fill="#8CC63F" stroke="#fff" stroke-width="3"/></svg><span>유스잇</span></a>
-  <nav aria-label="유스-잇 메뉴"><a href="/#home">홈</a><a href="/#programs" class="on" aria-current="page">프로그램</a><a href="/#community">커뮤니티</a><a href="/#record">내 기록</a></nav>
+  <nav aria-label="유스잇 메뉴"><a href="/#home">홈</a><a href="/#programs" class="on" aria-current="page">프로그램</a><a href="/#community">커뮤니티</a><a href="/#record">내 기록</a></nav>
   <span class="yi-sp"></span>
   <span id="yiMe"></span>
 </div></header>
@@ -2293,7 +2293,7 @@ function loadState() {
 // localStorage에 저장하지 않음 — 로그인 세션 동안엔 메모리(state)에만 유지하고,
 // 앱을 다시 열 때는 loadProfileAndEnter()가 매번 서버에서 다시 채워줌.
 const PII_FIELDS = ['realName', 'birthDate', 'phone'];
-// PC 위쪽 유스-잇 메뉴의 오른쪽(내 이름 / 로그인) — 프로필이 바뀔 때마다(persistState) 다시 그림
+// PC 위쪽 유스잇 메뉴의 오른쪽(내 이름 / 로그인) — 프로필이 바뀔 때마다(persistState) 다시 그림
 function _yiTopRefresh() {
   const el = document.getElementById('yiMe'); if (!el) return;
   if (!currentUser) { el.innerHTML = '<button class="yi-me" type="button" onclick="_guestGoLogin()"><span class="yi-login">로그인</span></button>'; return; }
