@@ -362,6 +362,12 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   .nav-item i { font-size: 19px; }
   .nav-item.active { border-bottom-color: #2E33BC; }
   .scroll-body { padding: 24px 32px; gap: 16px; }
+  /* PC 2차(2026-12-15) — 한 줄로 읽는 탭(인증·커뮤니티·MY, 끗짱 루틴·커뮤니티·MY)은 너무 넓게 늘어나지 않게 가운데 820px 칸으로.
+     카드가 여러 줄로 깔리는 홈만 넓게 씀 */
+  #page-cert, #page-comm, #page-my, #kpage-routine, #kpage-review, #kpage-my { max-width: 820px; margin: 0 auto; }
+  #page-cert .scroll-body, #page-comm .scroll-body, #page-my .scroll-body,
+  #kpage-routine .scroll-body, #kpage-review .scroll-body, #kpage-my .scroll-body { padding: 24px 16px; }
+  #page-comm .filter-bar, #kpage-review .filter-bar, #page-my .filter-bar, #kpage-my .filter-bar { padding: 10px 16px; }
   .filter-bar { padding: 10px 32px; }
   /* 카드 목록은 화면 폭에 맞춰 여러 줄로 */
   .routine-grid, .active-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; padding: 0 32px 20px; }
@@ -7929,6 +7935,18 @@ function _navPushTab(tab, isK) {
   _navStack.push({type:'tab', tab, isK});
   history.pushState({}, '');
 }
+// PC(1024px 이상) — 가운데 판(루틴 상세·글 상세 등) 바깥의 어두운 곳을 누르면 뒤 화면이 눌리던 문제(2026-12-15) →
+// 바깥을 누르면 뒤로가기처럼 맨 위 판을 닫고, 뒤 화면은 눌리지 않게 막음
+document.addEventListener('click', (e) => {
+  if (!window.matchMedia('(min-width: 1024px)').matches) return;
+  if (!document.querySelector('.overlay.open, .success-scr.open, .complete-scr.open')) return;
+  const t = e.target;
+  if (t.closest('.overlay, .success-scr, .complete-scr, .sheet-bg, .photo-lightbox, #mentionPop, #ptrBar, #yiTop, .splash, .onboarding')) return;
+  e.preventDefault(); e.stopPropagation();
+  const top = _navStack[_navStack.length - 1];
+  if (top && top.type === 'modal' && top.kind !== 'sheet') history.back();
+  else document.querySelectorAll('.overlay.open').forEach(o => closeOverlay(o.id));
+}, true);
 window.addEventListener('popstate', () => {
   if(_selfTriggeredBackCount > 0) { _selfTriggeredBackCount--; return; } // 이미 위에서 직접 처리한 close
   const entry = _navStack.pop();
