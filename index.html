@@ -334,6 +334,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
    폰 모양 틀을 없애고 유스잇과 같은 위쪽 메뉴(#yiTop)를 붙임. 한끗루틴 탭(홈·인증·커뮤니티·MY)은 그 아래 가로 줄로.
    폰·태블릿(1023px 이하)은 이 블록이 전혀 적용되지 않아 지금 그대로 */
 #yiTop { display: none; }
+.nav-brand, .nav-tools { display: none; }
 @media (min-width: 1024px) {
   body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
   #yiTop { display: block; position: sticky; top: 0; z-index: 150; height: 60px; background: #fff; border-bottom: 1px solid #E6E9F4; font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -383,6 +384,30 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   .overlay.open, .success-scr.open, .complete-scr.open { box-shadow: 0 0 0 100vmax rgba(20,24,50,.35), 0 10px 40px rgba(20,24,50,.18); }
   .overlay img[style*="aspect-ratio:4/3"] { aspect-ratio: 16 / 9 !important; max-height: 380px; }
   #headerLoginBtn { display: none !important; }
+  /* PC 3차(2026-12-15) — 초록 머리 줄을 없애고 「한끗루틴」 이름·🔔을 탭 줄 양끝으로 합침(_pcHeaderMerge가 옮김) */
+  #mainHeader { display: none !important; }
+  .nav-brand, .nav-tools { display: flex; align-items: center; gap: 10px; }
+  .nav-brand { margin-right: 14px; }
+  .nav-brand .header-title { font-size: 18px; font-weight: 800; color: #111; white-space: nowrap; }
+  .nav-brand .role-badge { background: #EAF3DE; color: #3B6D11; font-weight: 700; }
+  .nav-tools { margin-left: auto; }
+  .nav-tools #headerNotifBtn i { color: #555 !important; }
+  .nav-tools #notifUnreadDot { background: #FF3B30 !important; border-color: #fff !important; }
+  .nav-tools #headerStreakBadge > span { background: #FFF1E0 !important; color: #C25A00 !important; }
+  /* 청소년 홈: 왼쪽 넓은 칸(필터·루틴 카드) + 오른쪽 300px 칸(공지·배너·앱 설치·알림 안내, 스크롤해도 붙어 있음) */
+  #page-routine.tab-page.active { display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 28px; padding: 22px 32px 40px; align-items: start; }
+  #page-routine > * { grid-column: 1; min-width: 0; }
+  #page-routine > .home-side { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 128px; padding: 0 !important; display: flex; flex-direction: column; gap: 12px; }
+  #page-routine > .home-side > div:empty { display: none; }
+  #page-routine > .home-side #pushNudgeArea { margin-top: 0 !important; }
+  #page-routine > .home-filter { padding-top: 0 !important; margin-bottom: 8px; }
+  #page-routine .filter-bar { padding: 0; }
+  #page-routine #searchBarWrap { padding: 0 0 10px !important; }
+  #page-routine .routine-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); padding: 0 0 20px; }
+  /* 비어 있는 「모집 중」 구역은 큰 빈칸 대신 한 줄 안내로 */
+  .rg-empty { padding: 6px 2px 4px !important; text-align: left !important; }
+  .rg-empty br { display: none; }
+  #homeBannerArea > div { height: 92px !important; }   /* 오른쪽 칸(300px)에서 글이 긴 배너도 답답하지 않게 */
   /* 아래에서 올라오던 창 → 화면 가운데 창 */
   .sheet-bg { align-items: center; }
   .sheet { max-width: 560px; border-radius: 20px; padding-bottom: 24px; max-height: 80vh; transform: translateY(24px); }
@@ -736,14 +761,14 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 
       <!-- 루틴 -->
       <div class="tab-page active" id="page-routine">
-        <div style="padding:12px 16px 0;">
+        <div class="home-side" style="padding:12px 16px 0;">
           <!-- 홍보 배너 (관리자 등록, 없으면 숨김) -->
           <div id="homeNoticeArea" style="display:none;"></div>
           <div id="homeBannerArea" style="display:none;"></div>
           <div id="installBannerArea"></div>
           <div id="pushNudgeArea" style="margin-top:10px;"></div>
         </div>
-        <div style="display:flex;align-items:center;padding-top:12px;">
+        <div class="home-filter" style="display:flex;align-items:center;padding-top:12px;">
           <div class="filter-bar" id="routineFilterBar" style="padding-top:0;flex:1;">
             <div class="chip active" onclick="filterRoutine('all',this)">전체</div>
             <div class="chip" id="routineChipRecruit" onclick="filterRoutine('recruit',this)">모집 중</div>
@@ -1006,6 +1031,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 
   <!-- 네비게이션 -->
   <nav class="nav" id="mainNav" style="display:none;">
+    <div class="nav-brand" id="navBrandSlot"></div>
     <div id="youthNav" style="display:contents;">
       <div class="nav-item active" id="nav-routine" onclick="switchTab('routine')"><i class="ti ti-home"></i><span>홈</span></div>
       <div class="nav-item" id="nav-cert" onclick="switchTab('cert')">
@@ -1036,6 +1062,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       </div>
       <div class="nav-item" id="knav-my" onclick="kSwitchTab('my')"><i class="ti ti-user"></i><span>MY</span></div>
     </div>
+    <div class="nav-tools" id="navToolsSlot"></div>
   </nav>
 
   <!-- ══════ 오버레이들 ══════ -->
@@ -3435,7 +3462,7 @@ function renderRoutineGrid(type, q) {
   // 모집 중 구역은 비어 있어도 제목을 둠 — "지금 신청할 수 있는 게 없다"는 것도 알려줘야 함(검색 중이 아닐 때)
   if (groups.open.length || !q) {
     html += _hd('🌱 모집 중 루틴', groups.open.length, '', true)
-      + (groups.open.length ? groups.open.join('') : `<div style="grid-column:1/-1;padding:22px 16px;text-align:center;font-size:12.5px;color:#aaa;line-height:1.6;">지금 열린 루틴이 없어요.<br>곧 새 루틴이 올라올 거예요.</div>`);
+      + (groups.open.length ? groups.open.join('') : `<div class="rg-empty" style="grid-column:1/-1;padding:22px 16px;text-align:center;font-size:12.5px;color:#aaa;line-height:1.6;">지금 열린 루틴이 없어요. <br>곧 새 루틴이 올라올 거예요.</div>`);
   }
   if (groups.run.length) html += _hd('🔥 진행 중인 루틴', groups.run.length, '모집이 끝나서 새로 신청할 수는 없어요.', !html) + groups.run.join('');
   if (groups.done.length) {
@@ -7929,6 +7956,27 @@ function _openInRoutineDetail(renderFn) {
     openOverlay('routineDetailOverlay');
   }
 }
+
+// PC(1024px 이상)에서는 초록 머리 줄 대신 탭 줄 양끝에 「한끗루틴」 이름과 🔥·🔔을 둠 — 폭이 바뀌면 제자리로 되돌림(2026-12-15)
+(function _pcHeaderMerge() {
+  const mq = window.matchMedia('(min-width: 1024px)');
+  const apply = () => {
+    const title = document.querySelector('#mainHeader .header-title') || document.querySelector('#navBrandSlot .header-title');
+    const streak = document.getElementById('headerStreakBadge'), bell = document.getElementById('headerNotifBtn'), login = document.getElementById('headerLoginBtn');
+    const brand = document.getElementById('navBrandSlot'), tools = document.getElementById('navToolsSlot');
+    if (!title || !streak || !bell || !brand || !tools) return;
+    if (mq.matches) { brand.appendChild(title); tools.appendChild(streak); tools.appendChild(bell); }
+    else {
+      const row = document.querySelector('#mainHeader .header-row'); if (!row) return;
+      row.insertBefore(title, row.firstChild);
+      const box = login && login.parentNode; if (!box) return;
+      box.insertBefore(streak, login); box.appendChild(bell);
+    }
+  };
+  if (mq.addEventListener) mq.addEventListener('change', apply); else mq.addListener(apply);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
+})();
+
 function _navPushTab(tab, isK) {
   if(_poppingNav) return;
   const lastTab = [..._navStack].reverse().find(e=>e.type==='tab');
