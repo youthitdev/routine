@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hankkut-routine-v8';
+const CACHE_NAME = 'hankkut-routine-v9';
 // 앱이 놓인 경로(끝에 / 포함). 옛 주소(youthitdev.github.io/youthit-routine/)와 새 주소
 // (youthit.youthvoice.or.kr/routine/) 양쪽에서 같은 코드가 돌도록 서비스 워커 범위(scope)에서 뽑음
 const BASE = new URL(self.registration.scope).pathname;
@@ -62,6 +62,8 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = _normUrl(e.notification.data && e.notification.data.url);
+  // 유스잇 화면(예: 소모임 /#program-g7)처럼 한끗루틴 밖 주소는 그 주소를 바로 엶(2026-12-15)
+  if (!url.startsWith(BASE)) { e.waitUntil(clients.openWindow(url)); return; }
   // tab 외에 routine/post/cert 같은 구체적인 대상도 같이 실어서, 앱이 이미 열려있을 때도
   // "그 화면"으로 바로 들어갈 수 있게 함(QA 요청 — 예전엔 tab만 뽑아서 다 MY탭으로 갔음)
   const pick = (key) => { const m = url.match(new RegExp('[?&]' + key + '=(\\w+)')); return m ? m[1] : null; };

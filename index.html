@@ -6024,6 +6024,7 @@ function _openNotifRow(id) {
   if(!currentUser) return;
   const n = _notifHistoryRows.find(x=>x.id===id);
   const link = n && n.link;
+  if (link && /^\/#program-/.test(link)) { location.href = link; return; }   // 유스잇 소모임 알림 → 유스잇 상세 화면
   const routineMatch = link && link.match(/[?&]routine=(\d+)/);
   const postMatch = link && link.match(/[?&]post=(\d+)/);
   const certMatch = link && link.match(/[?&]cert=(\d+)/);

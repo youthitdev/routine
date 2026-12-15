@@ -5958,3 +5958,29 @@ SELECT g.id, g.title, g.emoji, g.description, g.cover_image_url, g.place,
   LEFT JOIN profiles lp ON lp.id = g.leader_id
  WHERE g.show_on_youthit AND NOT g.archived;
 GRANT SELECT ON gatherings_public TO anon, authenticated;
+
+-- ════════ 2026-12-15b: 소모임 승인·거절 알림 → 신청한 친구에게(한끗루틴 앱으로)
+CREATE OR REPLACE FUNCTION on_gathering_member_decided() RETURNS TRIGGER AS $$
+DECLARE g_title text;
+BEGIN
+  IF NEW.status IS NOT DISTINCT FROM OLD.status OR NEW.status NOT IN ('approved', 'rejected') THEN RETURN NEW; END IF;
+  SELECT title INTO g_title FROM gatherings WHERE id = NEW.gathering_id;
+  BEGIN
+    IF NEW.status = 'approved' THEN
+      PERFORM notify_push(NEW.user_id, '🎉 소모임 참여 확정',
+        coalesce(g_title, '소모임') || ' 참여가 확정됐어요! 모임 날짜를 확인해 주세요.',
+        '/#program-g' || NEW.gathering_id, NULL);
+    ELSE
+      PERFORM notify_push(NEW.user_id, '소모임 신청 결과',
+        coalesce(g_title, '소모임') || '에는 이번에 함께하지 못하게 됐어요.' || coalesce(' (' || nullif(NEW.reject_reason, '') || ')', ''),
+        '/#program-g' || NEW.gathering_id, NULL);
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'on_gathering_member_decided 알림 실패(무시): %', SQLERRM;
+  END;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_gathering_member_decided ON gathering_members;
+CREATE TRIGGER trg_gathering_member_decided AFTER UPDATE ON gathering_members
+  FOR EACH ROW EXECUTE FUNCTION on_gathering_member_decided();
