@@ -5773,3 +5773,188 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ════════ 2026-12-15a: 유스잇 소모임(3-1) — 모임·회차·신청·출석 ════════
+-- 운영진(관리자 앱)이 모임을 만들고 모임장(승인된 끗짱=청년·대학생)을 임명. 청소년은 유스잇에서 신청(학교 밖 확인 승인 필요),
+-- 모임장·운영진이 승인과 회차별 출석 입력. 출석하면 그 모임의 출석 포인트(기본 30p)가 나다움 포인트로 쌓임(출석 취소 시 회수)
+CREATE TABLE IF NOT EXISTS gatherings (
+  id                 bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  title              text NOT NULL,
+  emoji              text DEFAULT '🎲',
+  description        text,
+  cover_image_url    text,
+  place              text,
+  start_date         date,
+  end_date           date,
+  recruit_start_date date,
+  recruit_end_date   date,
+  max_people         int  NOT NULL DEFAULT 10,
+  attend_points      int  NOT NULL DEFAULT 30 CHECK (attend_points >= 0),
+  status             text NOT NULL DEFAULT 'recruit' CHECK (status IN ('recruit','active','done')),
+  show_on_youthit    boolean NOT NULL DEFAULT true,
+  archived           boolean NOT NULL DEFAULT false,
+  leader_id          uuid REFERENCES profiles(id) ON DELETE SET NULL,
+  created_by         uuid REFERENCES auth.users ON DELETE SET NULL,
+  created_at         timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS gathering_sessions (
+  id            bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  gathering_id  bigint NOT NULL REFERENCES gatherings(id) ON DELETE CASCADE,
+  session_at    timestamptz NOT NULL,
+  memo          text,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS gathering_members (
+  id            bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  gathering_id  bigint NOT NULL REFERENCES gatherings(id) ON DELETE CASCADE,
+  user_id       uuid   NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  status        text   NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  note          text,
+  reject_reason text,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (gathering_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS gathering_attendance (
+  id          bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  session_id  bigint NOT NULL REFERENCES gathering_sessions(id) ON DELETE CASCADE,
+  user_id     uuid   NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  checked_by  uuid,
+  points      int    NOT NULL DEFAULT 0,  -- 이 출석으로 준 포인트(회차가 지워져도 정확히 회수하려고 기록)
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (session_id, user_id)
+);
+
+-- 이 모임의 모임장인지
+CREATE OR REPLACE FUNCTION is_gathering_leader(gid bigint) RETURNS boolean AS $$
+  SELECT EXISTS (SELECT 1 FROM gatherings WHERE id = gid AND leader_id = auth.uid());
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+ALTER TABLE gatherings           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gathering_sessions   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gathering_members    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gathering_attendance ENABLE ROW LEVEL SECURITY;
+
+-- 모임·회차: 누구나 읽기(비로그인 포함), 쓰기는 운영진. 회차는 모임장도 추가·수정 가능
+DROP POLICY IF EXISTS g_select ON gatherings;
+CREATE POLICY g_select ON gatherings FOR SELECT USING (true);
+DROP POLICY IF EXISTS g_admin ON gatherings;
+CREATE POLICY g_admin ON gatherings FOR ALL USING (is_admin()) WITH CHECK (is_admin());
+DROP POLICY IF EXISTS gs_select ON gathering_sessions;
+CREATE POLICY gs_select ON gathering_sessions FOR SELECT USING (true);
+DROP POLICY IF EXISTS gs_write ON gathering_sessions;
+CREATE POLICY gs_write ON gathering_sessions FOR ALL
+  USING (is_admin() OR is_gathering_leader(gathering_id)) WITH CHECK (is_admin() OR is_gathering_leader(gathering_id));
+
+-- 신청: 본인 것·모임장·운영진만 읽기. 본인은 「대기」로만 신청·대기 중 취소. 승인/거절은 모임장·운영진
+DROP POLICY IF EXISTS gm_select ON gathering_members;
+CREATE POLICY gm_select ON gathering_members FOR SELECT
+  USING (user_id = auth.uid() OR is_admin() OR is_gathering_leader(gathering_id));
+DROP POLICY IF EXISTS gm_insert ON gathering_members;
+CREATE POLICY gm_insert ON gathering_members FOR INSERT
+  WITH CHECK ((user_id = auth.uid() AND status = 'pending') OR is_admin());
+DROP POLICY IF EXISTS gm_update ON gathering_members;
+CREATE POLICY gm_update ON gathering_members FOR UPDATE
+  USING (is_admin() OR is_gathering_leader(gathering_id)) WITH CHECK (is_admin() OR is_gathering_leader(gathering_id));
+DROP POLICY IF EXISTS gm_delete ON gathering_members;
+CREATE POLICY gm_delete ON gathering_members FOR DELETE
+  USING ((user_id = auth.uid() AND status = 'pending') OR is_admin());
+
+-- 출석: 본인·모임장·운영진 읽기, 입력·취소는 모임장·운영진
+DROP POLICY IF EXISTS ga_select ON gathering_attendance;
+CREATE POLICY ga_select ON gathering_attendance FOR SELECT
+  USING (user_id = auth.uid() OR is_admin()
+         OR is_gathering_leader((SELECT gathering_id FROM gathering_sessions s WHERE s.id = session_id)));
+DROP POLICY IF EXISTS ga_write ON gathering_attendance;
+CREATE POLICY ga_write ON gathering_attendance FOR ALL
+  USING (is_admin() OR is_gathering_leader((SELECT gathering_id FROM gathering_sessions s WHERE s.id = session_id)))
+  WITH CHECK (is_admin() OR is_gathering_leader((SELECT gathering_id FROM gathering_sessions s WHERE s.id = session_id)));
+
+-- 신청 조건(서버에서도 막음): 청소년 + 학교 밖(또는 대안학교) + 확인 서류 승인, 모집 중인 모임
+CREATE OR REPLACE FUNCTION guard_gathering_apply() RETURNS TRIGGER AS $$
+DECLARE u_role text; u_verify text; u_school text; g_status text; g_rs date; g_re date;
+BEGIN
+  IF is_admin() THEN RETURN NEW; END IF;
+  SELECT role, verify_status, school_status INTO u_role, u_verify, u_school FROM profiles WHERE id = NEW.user_id;
+  IF coalesce(u_role, '') <> 'youth' THEN RAISE EXCEPTION '소모임은 청소년 회원만 신청할 수 있어요'; END IF;
+  IF coalesce(u_school, '') NOT IN ('out_of_school', 'alternative') THEN RAISE EXCEPTION '학교 밖 청소년만 신청할 수 있어요'; END IF;
+  IF coalesce(u_verify, 'none') <> 'approved' THEN RAISE EXCEPTION '학교 밖 확인 서류가 승인된 뒤에 신청할 수 있어요'; END IF;
+  SELECT status, recruit_start_date, recruit_end_date INTO g_status, g_rs, g_re FROM gatherings WHERE id = NEW.gathering_id AND NOT archived;
+  IF g_status IS NULL OR g_status <> 'recruit' THEN RAISE EXCEPTION '지금은 신청할 수 없는 모임이에요'; END IF;
+  IF (g_rs IS NOT NULL AND (now() AT TIME ZONE 'Asia/Seoul')::date < g_rs)
+     OR (g_re IS NOT NULL AND (now() AT TIME ZONE 'Asia/Seoul')::date > g_re) THEN
+    RAISE EXCEPTION '모집 기간이 아니에요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_guard_gathering_apply ON gathering_members;
+CREATE TRIGGER trg_guard_gathering_apply BEFORE INSERT ON gathering_members
+  FOR EACH ROW EXECUTE FUNCTION guard_gathering_apply();
+
+-- 승인할 때 정원 확인
+CREATE OR REPLACE FUNCTION guard_gathering_approve() RETURNS TRIGGER AS $$
+DECLARE cap int; cnt int;
+BEGIN
+  IF NEW.status = 'approved' AND OLD.status IS DISTINCT FROM 'approved' THEN
+    SELECT max_people INTO cap FROM gatherings WHERE id = NEW.gathering_id;
+    SELECT count(*) INTO cnt FROM gathering_members WHERE gathering_id = NEW.gathering_id AND status = 'approved';
+    IF cap IS NOT NULL AND cnt >= cap THEN RAISE EXCEPTION '정원(%명)이 다 찼어요', cap; END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_guard_gathering_approve ON gathering_members;
+CREATE TRIGGER trg_guard_gathering_approve BEFORE UPDATE ON gathering_members
+  FOR EACH ROW EXECUTE FUNCTION guard_gathering_approve();
+
+-- 출석 = 승인된 참여자만, 출석하면 포인트 지급 / 취소하면 회수
+CREATE OR REPLACE FUNCTION on_gathering_attendance() RETURNS TRIGGER AS $$
+DECLARE gid bigint; pts int; g_title text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT s.gathering_id, g.attend_points, g.title INTO gid, pts, g_title
+      FROM gathering_sessions s JOIN gatherings g ON g.id = s.gathering_id WHERE s.id = NEW.session_id;
+    IF NOT EXISTS (SELECT 1 FROM gathering_members WHERE gathering_id = gid AND user_id = NEW.user_id AND status = 'approved') THEN
+      RAISE EXCEPTION '승인된 참여자만 출석 체크할 수 있어요';
+    END IF;
+    NEW.checked_by := auth.uid();
+    NEW.points := coalesce(pts, 0);
+    IF coalesce(pts, 0) > 0 THEN
+      PERFORM _mark_nadaeum_trusted();
+      UPDATE profiles SET nadaeum = nadaeum + pts WHERE id = NEW.user_id;
+      INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, pts, '소모임 출석 · ' || coalesce(g_title, ''));
+    END IF;
+    RETURN NEW;
+  ELSE
+    pts := OLD.points;
+    SELECT g.title INTO g_title
+      FROM gathering_sessions s JOIN gatherings g ON g.id = s.gathering_id WHERE s.id = OLD.session_id;
+    IF coalesce(pts, 0) > 0 THEN
+      PERFORM _mark_nadaeum_trusted();
+      UPDATE profiles SET nadaeum = greatest(0, nadaeum - pts) WHERE id = OLD.user_id;
+      INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (OLD.user_id, -pts, '소모임 출석 취소 · ' || coalesce(g_title, ''));
+    END IF;
+    RETURN OLD;
+  END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_gathering_attendance_ins ON gathering_attendance;
+CREATE TRIGGER trg_gathering_attendance_ins BEFORE INSERT ON gathering_attendance
+  FOR EACH ROW EXECUTE FUNCTION on_gathering_attendance();
+DROP TRIGGER IF EXISTS trg_gathering_attendance_del ON gathering_attendance;
+CREATE TRIGGER trg_gathering_attendance_del AFTER DELETE ON gathering_attendance
+  FOR EACH ROW EXECUTE FUNCTION on_gathering_attendance();
+
+-- 유스잇 공개 목록용(비로그인 포함): 모임장 닉네임·승인 인원·회차 수·다음 모임 날짜
+CREATE OR REPLACE VIEW gatherings_public AS
+SELECT g.id, g.title, g.emoji, g.description, g.cover_image_url, g.place,
+       g.start_date, g.end_date, g.recruit_start_date, g.recruit_end_date,
+       g.max_people, g.attend_points, g.status, g.created_at,
+       lp.name AS leader_name,
+       (SELECT count(*) FROM gathering_members m WHERE m.gathering_id = g.id AND m.status = 'approved')::int AS people,
+       (SELECT count(*) FROM gathering_sessions s WHERE s.gathering_id = g.id)::int AS session_count,
+       (SELECT min(s.session_at) FROM gathering_sessions s WHERE s.gathering_id = g.id AND s.session_at >= now()) AS next_session_at
+  FROM gatherings g
+  LEFT JOIN profiles lp ON lp.id = g.leader_id
+ WHERE g.show_on_youthit AND NOT g.archived;
+GRANT SELECT ON gatherings_public TO anon, authenticated;

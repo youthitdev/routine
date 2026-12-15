@@ -173,6 +173,7 @@
     <button class="tab-btn" id="tabYouthBtn" onclick="switchTab('youth')">청소년</button>
     <button class="tab-btn" id="tabKkBtn" onclick="switchTab('kkutjjang')">끗짱</button>
     <button class="tab-btn" id="tabObsBtn" onclick="switchTab('observer')">참관</button>
+    <button class="tab-btn" id="tabGatherBtn" onclick="switchTab('gather')">🎲 소모임</button>
     <button class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
     <button class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 푸시 알림</button>
     <button class="tab-btn" id="tabRewardBtn" onclick="switchTab('reward')">🎁 리워드</button>
@@ -605,6 +606,7 @@
 
   <div id="noticeView" style="display:none;"></div>
   <div id="errorView" style="display:none;"></div>
+  <div id="gatherView" style="display:none;"></div>
 
   <div id="bannerView" style="display:none;">
     <div class="chart-card" style="margin-bottom:16px;">
@@ -1138,12 +1140,14 @@ function switchTab(tab) {
   document.getElementById('tabBannerBtn').classList.toggle('active', tab === 'banner');
   document.getElementById('tabNoticeBtn').classList.toggle('active', tab === 'notice');
   document.getElementById('tabErrBtn').classList.toggle('active', tab === 'errors');
+  document.getElementById('tabGatherBtn').classList.toggle('active', tab === 'gather');
+  document.getElementById('gatherView').style.display = tab === 'gather' ? 'block' : 'none';
   document.getElementById('youthFilters').style.display = tab === 'youth' ? 'flex' : 'none';
   document.getElementById('kkFilters').style.display = tab === 'kkutjjang' ? 'flex' : 'none';
   document.getElementById('obsFilters').style.display = tab === 'observer' ? 'flex' : 'none';
   document.getElementById('routineFilters').style.display = tab === 'routine' ? 'flex' : 'none';
   document.getElementById('routineCreateView').style.display = tab === 'routine' ? 'block' : 'none';
-  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors') ? 'none' : 'block';
+  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors' || tab === 'gather') ? 'none' : 'block';
   document.getElementById('statsView').style.display = tab === 'stats' ? 'block' : 'none';
   document.getElementById('notifyView').style.display = tab === 'notify' ? 'block' : 'none';
   document.getElementById('rewardView').style.display = tab === 'reward' ? 'block' : 'none';
@@ -1158,6 +1162,7 @@ function switchTab(tab) {
   else if (tab === 'banner') renderBannerView();
   else if (tab === 'notice') renderNoticeView();
   else if (tab === 'errors') renderErrorView(true);
+  else if (tab === 'gather') renderGatherView(true);
   else if (tab === 'routine') { renderTable(); renderRoutineCreateView(); }
   else renderTable();
 }
@@ -3698,6 +3703,142 @@ async function downloadVerifyDocs() {
   a.href = url; a.download = `한끗루틴_인증서류_${_todayStr()}.zip`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+
+// ════════ 🎲 소모임(유스잇 3-1, 2026-12-15) — 모임 만들기·회차·모임장 임명·신청 승인 ════════
+// 표: gatherings / gathering_sessions / gathering_members / gathering_attendance (마이그레이션 2026-12-15a)
+let gatherRows = null, gatherSessions = [], gatherMembers = [], gatherNames = {}, gatherEditId = null, gatherOpenId = null, gatherLoadErr = '';
+const _gEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const G_STATUS = { recruit: '모집 중', active: '진행 중', done: '끝남' };
+async function loadGatherData() {
+  gatherLoadErr = '';
+  const [g, s, m] = await Promise.all([
+    sb.from('gatherings').select('*').eq('archived', false).order('created_at', { ascending: false }),
+    sb.from('gathering_sessions').select('*').order('session_at'),
+    sb.from('gathering_members').select('*').order('created_at'),
+  ]);
+  if (g.error) { gatherLoadErr = g.error.message; gatherRows = []; return; }
+  gatherRows = g.data || []; gatherSessions = s.data || []; gatherMembers = m.data || [];
+  const ids = [...new Set(gatherMembers.map(x => x.user_id))].filter(id => !gatherNames[id]);
+  if (ids.length) {
+    const { data } = await sb.from('profiles').select('id,name,real_name,verify_status,school_status').in('id', ids);
+    (data || []).forEach(p => { gatherNames[p.id] = p; });
+  }
+}
+async function renderGatherView(reload) {
+  const el = document.getElementById('gatherView');
+  if (reload || gatherRows === null) { el.innerHTML = '<div style="padding:24px;text-align:center;color:#aaa;font-size:13px;">불러오는 중...</div>'; await loadGatherData(); }
+  if (gatherLoadErr) { el.innerHTML = `<div class="chart-card">⚠️ 소모임 표를 불러오지 못했어요 — 마이그레이션 2026-12-15a를 실행했는지 확인해 주세요.<br><span style="font-size:12px;color:#888;">${_gEsc(gatherLoadErr)}</span></div>`; return; }
+  const ed = gatherEditId ? gatherRows.find(x => x.id === gatherEditId) : null;
+  const leaders = kkRows.filter(k => k.status === 'approved');
+  const v = (k, d = '') => ed ? _gEsc(ed[k] ?? d) : d;
+  const inp = 'width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;';
+  const lab = 'display:block;font-size:12px;color:#666;font-weight:600;margin:10px 0 4px;';
+  const form = `
+    <div class="chart-card" style="margin-bottom:16px;" id="gForm">
+      <h3>🎲 ${ed ? '소모임 수정' : '소모임 만들기'}</h3>
+      <div style="font-size:12px;color:#888;line-height:1.6;">유스잇 「프로그램 → 소모임」에 보여요. 청소년은 유스잇에서 신청하고(학교 밖 확인 승인된 청소년만), 모임장이나 운영진이 승인·출석을 입력해요. 출석하면 아래 출석 포인트가 나다움 포인트로 쌓여요.</div>
+      <div style="display:grid;grid-template-columns:80px 1fr;gap:8px;">
+        <div><label style="${lab}">이모지</label><input id="gEmoji" maxlength="4" value="${v('emoji', '🎲')}" style="${inp}text-align:center;"></div>
+        <div><label style="${lab}">모임 이름</label><input id="gTitle" maxlength="40" placeholder="[보드게임]소모임" value="${v('title')}" style="${inp}"></div>
+      </div>
+      <label style="${lab}">소개</label><textarea id="gDesc" rows="4" maxlength="2000" placeholder="어떤 모임인지, 무엇을 하는지 적어 주세요" style="${inp}">${v('description')}</textarea>
+      <label style="${lab}">장소</label><input id="gPlace" maxlength="80" placeholder="예: 유스보이스 공간(서울 마포구 …)" value="${v('place')}" style="${inp}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><label style="${lab}">모집 시작</label><input type="date" id="gRs" value="${v('recruit_start_date')}" style="${inp}"></div>
+        <div><label style="${lab}">모집 마감</label><input type="date" id="gRe" value="${v('recruit_end_date')}" style="${inp}"></div>
+        <div><label style="${lab}">활동 시작</label><input type="date" id="gS" value="${v('start_date')}" style="${inp}"></div>
+        <div><label style="${lab}">활동 끝</label><input type="date" id="gE" value="${v('end_date')}" style="${inp}"></div>
+        <div><label style="${lab}">정원(명)</label><input type="number" id="gMax" min="1" max="200" value="${ed ? ed.max_people : 10}" style="${inp}"></div>
+        <div><label style="${lab}">출석 1회 포인트 (0이면 없음)</label><input type="number" id="gPts" min="0" max="500" value="${ed ? ed.attend_points : 30}" style="${inp}"></div>
+        <div><label style="${lab}">상태</label><select id="gStatus" style="${inp}">${Object.entries(G_STATUS).map(([k, t]) => `<option value="${k}"${(ed ? ed.status : 'recruit') === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div><label style="${lab}">모임장 (승인된 끗짱 중)</label><select id="gLeader" style="${inp}"><option value="">아직 없음</option>${leaders.map(k => `<option value="${k.id}"${ed && ed.leader_id === k.id ? ' selected' : ''}>${_gEsc(k.name)}${k.realName ? ' (' + _gEsc(k.realName) + ')' : ''}</option>`).join('')}</select></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;font-weight:600;margin:12px 0;cursor:pointer;"><input type="checkbox" id="gShow" ${!ed || ed.show_on_youthit ? 'checked' : ''} style="width:16px;height:16px;"> 🌐 유스잇 프로그램 목록에 공개</label>
+      <div style="font-size:12px;color:#888;margin-bottom:10px;">모임 날짜(회차)는 저장한 뒤 아래 목록의 「회차·신청자」에서 추가해요.</div>
+      <button onclick="saveGathering()" style="padding:9px 16px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">${ed ? '수정 저장' : '소모임 만들기'}</button>
+      ${ed ? `<button onclick="gatherEditId=null;renderGatherView()" style="padding:9px 16px;background:#fff;color:#666;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;margin-left:6px;">취소</button>
+              <button onclick="archiveGathering(${ed.id})" style="padding:9px 16px;background:#fff;color:#c00;border:1px solid #f3c0c0;border-radius:8px;font-size:13px;cursor:pointer;margin-left:6px;">숨기기(보관)</button>` : ''}
+    </div>`;
+  const fmtAt = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const list = gatherRows.map(g => {
+    const ms = gatherMembers.filter(m => m.gathering_id === g.id);
+    const ss = gatherSessions.filter(x => x.gathering_id === g.id);
+    const appr = ms.filter(m => m.status === 'approved').length, pend = ms.filter(m => m.status === 'pending').length;
+    const leader = kkRows.find(k => k.id === g.leader_id);
+    const open = gatherOpenId === g.id;
+    const mRow = m => { const p = gatherNames[m.user_id] || {};
+      return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f2f2f2;font-size:13px;">
+        <div style="flex:1;"><b>${_gEsc(p.name || '알 수 없음')}</b> <span style="color:#999;">${_gEsc(p.real_name || '')}</span>
+          ${m.note ? `<div style="font-size:12px;color:#666;margin-top:2px;white-space:pre-wrap;">“${_gEsc(m.note)}”</div>` : ''}</div>
+        ${m.status === 'pending' ? `<button class="nt-btn" onclick="setGatherMember(${m.id},'approved')">승인</button><button class="nt-btn danger" onclick="setGatherMember(${m.id},'rejected')">거절</button>`
+          : `<span class="pill" style="background:${m.status === 'approved' ? '#EAF3DE;color:#3B6D11' : '#f5f5f5;color:#999'};">${m.status === 'approved' ? '✓ 승인' : '거절'}</span>`}
+      </div>`; };
+    return `<div class="chart-card" style="margin-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="font-size:22px;">${_gEsc(g.emoji || '🎲')}</div>
+        <div style="flex:1;min-width:200px;"><b style="font-size:14px;">${_gEsc(g.title)}</b>
+          <div style="font-size:12px;color:#888;margin-top:2px;">${G_STATUS[g.status] || g.status} · 모임장 ${leader ? _gEsc(leader.name) : '<span style="color:#c00;">없음</span>'} · 승인 ${appr}/${g.max_people}명${pend ? ` · <b style="color:#E07A00;">대기 ${pend}명</b>` : ''} · 회차 ${ss.length}개 · 출석 ${g.attend_points}p${g.show_on_youthit ? '' : ' · 🔒 유스잇 비공개'}</div></div>
+        <button class="nt-btn" onclick="gatherEditId=${g.id};renderGatherView();document.getElementById('gForm').scrollIntoView({behavior:'smooth'})">수정</button>
+        <button class="nt-btn" onclick="gatherOpenId=${open ? 'null' : g.id};renderGatherView()">${open ? '접기' : '회차·신청자'}</button>
+      </div>
+      ${open ? `<div style="margin-top:12px;">
+        <div style="font-size:12.5px;font-weight:700;color:#333;margin-bottom:6px;">📅 모임 날짜(회차)</div>
+        ${ss.length ? ss.map((x, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f2f2f2;font-size:13px;"><span style="color:#999;width:40px;">${i + 1}회</span><span style="flex:1;">${fmtAt(x.session_at)}${x.memo ? ' · ' + _gEsc(x.memo) : ''}</span><button class="nt-btn danger" onclick="deleteGatherSession(${x.id})">삭제</button></div>`).join('') : '<div style="font-size:12px;color:#aaa;padding:4px 0;">아직 없어요</div>'}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px;">
+          <input type="datetime-local" id="gsAt-${g.id}" style="padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          <input id="gsMemo-${g.id}" maxlength="60" placeholder="메모(선택, 예: 첫 모임)" style="flex:1;min-width:140px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          <button class="nt-btn" onclick="addGatherSession(${g.id})">회차 추가</button>
+        </div>
+        <div style="font-size:12.5px;font-weight:700;color:#333;margin-bottom:2px;">🙋 신청자 ${ms.length}명</div>
+        ${ms.length ? ms.map(mRow).join('') : '<div style="font-size:12px;color:#aaa;padding:4px 0;">아직 없어요</div>'}
+      </div>` : ''}
+    </div>`;
+  }).join('');
+  el.innerHTML = form + `<div style="font-size:13px;font-weight:700;color:#333;margin:6px 0 10px;">소모임 ${gatherRows.length}개</div>` + (list || '<div class="chart-card" style="color:#aaa;font-size:13px;">아직 만든 소모임이 없어요</div>');
+}
+async function saveGathering() {
+  const g = id => document.getElementById(id).value.trim();
+  const payload = {
+    title: g('gTitle'), emoji: g('gEmoji') || '🎲', description: g('gDesc') || null, place: g('gPlace') || null,
+    recruit_start_date: g('gRs') || null, recruit_end_date: g('gRe') || null, start_date: g('gS') || null, end_date: g('gE') || null,
+    max_people: parseInt(g('gMax'), 10) || 10, attend_points: Math.max(0, parseInt(g('gPts'), 10) || 0),
+    status: g('gStatus'), leader_id: g('gLeader') || null, show_on_youthit: document.getElementById('gShow').checked,
+  };
+  if (!payload.title) { alert('모임 이름을 적어 주세요'); return; }
+  if (payload.recruit_start_date && payload.recruit_end_date && payload.recruit_start_date > payload.recruit_end_date) { alert('모집 마감이 시작보다 빨라요'); return; }
+  if (payload.start_date && payload.end_date && payload.start_date > payload.end_date) { alert('활동 끝이 시작보다 빨라요'); return; }
+  const q = gatherEditId ? sb.from('gatherings').update(payload).eq('id', gatherEditId) : sb.from('gatherings').insert({ ...payload, created_by: currentUser.id });
+  const { error } = await q;
+  if (error) { alert('저장 실패: ' + error.message); return; }
+  gatherEditId = null; await renderGatherView(true);
+}
+async function archiveGathering(id) {
+  if (!confirm('이 소모임을 숨길까요? 유스잇과 이 목록에서 사라져요(기록은 남아요).')) return;
+  const { error } = await sb.from('gatherings').update({ archived: true }).eq('id', id);
+  if (error) { alert('실패: ' + error.message); return; }
+  gatherEditId = null; await renderGatherView(true);
+}
+async function addGatherSession(gid) {
+  const at = document.getElementById('gsAt-' + gid).value, memo = document.getElementById('gsMemo-' + gid).value.trim();
+  if (!at) { alert('날짜와 시간을 골라 주세요'); return; }
+  const { error } = await sb.from('gathering_sessions').insert({ gathering_id: gid, session_at: new Date(at).toISOString(), memo: memo || null });
+  if (error) { alert('추가 실패: ' + error.message); return; }
+  await renderGatherView(true);
+}
+async function deleteGatherSession(id) {
+  if (!confirm('이 회차를 지울까요? 이 회차의 출석 기록과 그로 받은 포인트도 함께 취소돼요.')) return;
+  const { error } = await sb.from('gathering_sessions').delete().eq('id', id);
+  if (error) { alert('삭제 실패: ' + error.message); return; }
+  await renderGatherView(true);
+}
+async function setGatherMember(id, status) {
+  let reason = null;
+  if (status === 'rejected') { reason = prompt('거절 이유(선택, 신청자에게 보여요)') ; if (reason === null) return; }
+  const { error } = await sb.from('gathering_members').update({ status, reject_reason: reason || null }).eq('id', id);
+  if (error) { alert('실패: ' + error.message); return; }
+  await renderGatherView(true);
 }
 
 (async function init() {
