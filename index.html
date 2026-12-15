@@ -105,7 +105,8 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .tab-page { display: none; }
 .tab-page.active { display: block; }
 .scroll-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
-.my-top, .my-main, .my-bottom, .ct-main, .ct-side, .ct-list { display: contents; }   /* MY 묶음: 휴대폰에선 없는 것처럼, PC에선 두 칸 */
+.my-top, .my-main, .my-bottom, .ct-main, .ct-side, .ct-list { display: contents; }
+.comm-side { display: none; }   /* 커뮤니티 오른쪽 칸 — PC에서만 */   /* MY 묶음: 휴대폰에선 없는 것처럼, PC에선 두 칸 */
 
 /* 공통 컴포넌트 */
 .section-card { background: #fff; border-radius: 16px; border: 0.5px solid #e8e8e8; overflow: hidden; }
@@ -220,6 +221,7 @@ html:has(.overlay.open), body:has(.overlay.open) { overflow: hidden; overscroll-
 body.is-observer #nav-cert,
 body.is-observer #page-comm > button[onclick*="openCommWriteWithRoutine"],
 body.is-observer #page-my .my-main,
+body.is-observer .comm-side .comm-write-btn,
 body.is-observer #page-my :is(.my-top,.my-bottom) > :not(.profile-card):not(.menu-card):not(#switchRoleArea):not(button),
 body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none !important; }
 .sheet-handle { width: 36px; height: 4px; background: #ddd; border-radius: 2px; margin: 0 auto 16px; }
@@ -439,6 +441,14 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   #certRoutineList .ct-main > .ct-hd:first-child { padding-top: 0 !important; }
   #certRoutineList .ct-main > div:first-child:not(.ct-hd) { margin: 0 0 8px !important; }
   #certRoutineList .ct-tips { margin: 0 !important; }
+  /* 커뮤니티: 왼쪽 = 분류·글 목록, 오른쪽 300px = 후기 쓰기·분류 안내(떠 있던 + 버튼 대신) */
+  #page-comm { max-width: 1080px; }
+  #page-comm.tab-page.active { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto 1fr; column-gap: 28px; padding: 22px 32px 40px; align-items: start; }
+  #page-comm > * { grid-column: 1; min-width: 0; }
+  #page-comm > .comm-side { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 128px; display: flex; flex-direction: column; gap: 12px; }
+  #page-comm > #commFilter { padding: 0 0 12px !important; }
+  #page-comm > #postList { padding: 0 0 20px !important; gap: 12px !important; }
+  #page-comm > button[onclick*="openCommWriteWithRoutine"] { display: none !important; }
   /* 아래에서 올라오던 창 → 화면 가운데 창 */
   .sheet-bg { align-items: center; }
   .sheet { max-width: 560px; border-radius: 20px; padding-bottom: 24px; max-height: 80vh; transform: translateY(24px); }
@@ -500,6 +510,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   #page-my .my-bottom { grid-column: 1; grid-row: 3; }
   #certRoutineList:has(.ct-main) { grid-template-columns: minmax(0, 1fr); }
   #certRoutineList .ct-side { position: static; margin-top: 24px; }
+  #page-comm.tab-page.active { grid-template-columns: minmax(0, 1fr); padding: 18px 20px 32px; }
+  #page-comm > .comm-side { grid-column: 1; grid-row: auto; position: static; margin-bottom: 14px; }
+  #page-comm > .comm-side > div:last-child { display: none; }
 }
 @media (max-width: 480px) {
   .app, .nav, .overlay, .sheet, .success-scr, .complete-scr { max-width: 100%; }
@@ -849,6 +862,18 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 
       <!-- 커뮤니티 -->
       <div class="tab-page" id="page-comm">
+        <div class="comm-side">
+          <div style="background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:16px;color:#fff;">
+            <div style="font-size:15px;font-weight:700;margin-bottom:4px;">이야기 남기기</div>
+            <div style="font-size:12px;opacity:.8;line-height:1.5;margin-bottom:12px;">완주한 루틴의 후기를 나눠 주세요.<br>후기를 쓰면 +30N을 받아요.</div>
+            <button onclick="openCommWriteWithRoutine(null,'review')" class="comm-write-btn" style="width:100%;padding:10px;background:#fff;color:#2E33BC;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">✏️ 후기 쓰기</button>
+          </div>
+          <div style="background:#f7f7f9;border-radius:16px;padding:6px 16px;">
+            <div style="display:flex;gap:10px;padding:10px 0;border-bottom:0.5px solid #e8e8e8;font-size:12.5px;color:#555;line-height:1.5;"><span>📢</span><span><b style="color:#111;">공지</b> 운영진·끗짱의 안내</span></div>
+            <div style="display:flex;gap:10px;padding:10px 0;border-bottom:0.5px solid #e8e8e8;font-size:12.5px;color:#555;line-height:1.5;"><span>📰</span><span><b style="color:#111;">소식</b> 끗짱이 전하는 이야기</span></div>
+            <div style="display:flex;gap:10px;padding:10px 0;font-size:12.5px;color:#555;line-height:1.5;"><span>💬</span><span><b style="color:#111;">후기</b> 루틴을 마친 친구들의 이야기</span></div>
+          </div>
+        </div>
         <div style="display:flex;gap:8px;padding:12px 16px 8px;" id="commFilter">
           <div class="chip active" onclick="filterComm('all',this)">전체</div>
           <div class="chip" onclick="filterComm('notice',this)">공지</div>
