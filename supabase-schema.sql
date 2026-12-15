@@ -5710,3 +5710,66 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM authenticated;
 REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM anon;
+
+-- ════════ 2026-12-14b: 활동 알림(인증·댓글·새 글)은 예전처럼 한끗루틴 앱으로 ════════
+-- 2026-12-14a 뒤로 관리자 앱으로만 가던 알림 중 인증·인증 댓글·커뮤니티 댓글·새 글은 관리자 주소 없이 보내던
+-- 「활동」 알림이라 예전처럼 한끗루틴 앱으로(요청). 관리자 주소가 붙은 신청·가입·끗짱 승인·서류 알림만 관리자 앱으로.
+-- 참여 신청 알림은 12/10 무렵 다시 만들면서 관리자 주소가 빠져 있어 다시 붙임
+CREATE OR REPLACE FUNCTION notify_admins(a_title text, a_body text, a_url text, skip_ids uuid[] DEFAULT '{}', a_admin_url text DEFAULT NULL)
+RETURNS void AS $$
+DECLARE aid uuid;
+BEGIN
+  FOR aid IN SELECT admin_user_ids() LOOP
+    IF NOT coalesce(aid = ANY(skip_ids), false) THEN
+      BEGIN
+        IF a_admin_url IS NULL THEN
+          PERFORM notify_push(aid, a_title, a_body, a_url);          -- 활동 알림 → 한끗루틴 앱
+        ELSE
+          PERFORM notify_admin_push(aid, a_title, a_body, a_admin_url); -- 관리 알림 → 관리자 앱만
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING 'notify_admins 실패(무시): %', SQLERRM;
+      END;
+    END IF;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION notify_admins(text, text, text, uuid[], text) FROM anon;
+
+CREATE OR REPLACE FUNCTION on_participant_apply_notify_admins() RETURNS TRIGGER AS $$
+DECLARE who text; r_title text; r_leader uuid;
+BEGIN
+  IF NEW.status <> 'pending' THEN RETURN NEW; END IF;
+  -- INSERT에는 OLD가 없으므로 UPDATE일 때만 이전 상태를 봄(이미 pending이던 행의 다른 수정은 알리지 않음)
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.status IS NOT DISTINCT FROM 'pending' THEN RETURN NEW; END IF;
+  END IF;
+  SELECT name INTO who FROM profiles WHERE id = NEW.user_id;
+  SELECT title, led_by INTO r_title, r_leader FROM routines WHERE id = NEW.routine_id;
+  PERFORM notify_admins(
+    '🙋 루틴 참여 신청',
+    coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '"에 신청했어요 (승인 대기)',
+    '/youthit-routine/?tab=routine',
+    ARRAY[NEW.user_id],
+    '/routine/admin.html?tab=routine'
+  );
+
+  -- 담당 끗짱(관리자이면 위 관리자 알림으로 이미 받음, 본인 신청은 제외)
+  IF r_leader IS NOT NULL AND r_leader <> NEW.user_id
+     AND r_leader NOT IN (SELECT admin_user_ids()) THEN
+    BEGIN
+      PERFORM notify_push(
+        r_leader,
+        '🙋 루틴 참여 신청',
+        coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '"에 신청했어요 (승인 대기)',
+        '/youthit-routine/?routine=' || NEW.routine_id
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '담당 끗짱 신청 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
