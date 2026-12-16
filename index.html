@@ -2994,6 +2994,11 @@ function _renderBannerSlide(el) {
 function openHomeBanner() {
   const b = (state.banners || [])[_bannerRotateIdx];
   if (!b || !b.link_url) return;
+  if (b.link_url === 'shop') { // 상점(PC는 openShop이 유스-잇 내 기록 상점으로 보냄). 둘러보기 중이면 로그인부터
+    if (_goRecord('shop')) return;
+    if (!currentUser) { _guestGoLogin(); return; }
+    openShop(); return;
+  }
   if (b.link_url.startsWith('routine:')) {
     const rid = parseInt(b.link_url.slice(8));
     if (state.routines.some(r => r.id === rid)) openRoutineDetail(rid);
