@@ -320,6 +320,10 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   /* 머리글을 맨 위에 붙여 둠(sticky) — 아이폰 Safari(iOS 26)는 맨 위에 붙은 요소의 색으로 상태 표시줄 영역을 물들이고, 안 붙어 있으면 흰 흐림으로 덮어
      「한끗루틴」·「로그인」이 뿌옇게 보였음(2026-12-02). sticky가 먹으려면 .app 이 스크롤 영역이 아니어야 해서 overflow:hidden → clip */
   .app { overflow: clip; }
+  /* 안드로이드에서 홈·MY 등 아래 탭이 아래로 스크롤 안 되던 문제(2026-12-16) — 폰에선 실제로 화면 전체(문서)가 스크롤되는데
+     #mainContent가 overflow:auto(스크롤 상자)이면서 overscroll-behavior:none(12-13 튕김 끔)이라, 안드로이드 크롬은 그 상자에서
+     문서로 스크롤을 넘겨주지 않음(아이폰은 넘겨줌). 폰에선 스크롤 상자가 아니게 해서 바로 문서가 스크롤되게 */
+  #mainContent { overflow-y: visible; }
   #mainHeader { position: sticky; top: 0; z-index: 45; }
   /* 회원가입처럼 긴 화면이 위아래로 안 밀리고 뒤 화면만 밀리던 문제(2026-12-02, 아이폰 Safari) —
      ① 보이는 높이(dvh)에 맞춰 스스로 스크롤 ② 스크롤이 뒤 화면으로 넘어가지 않게 ③ 아래 도구줄에 가려진 마지막 버튼까지 닿도록 아래 여백 ④ 위는 상태 표시줄(시계·배터리) 높이만큼 비워 로고·뒤로가기가 가려지지 않게 */
