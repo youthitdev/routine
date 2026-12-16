@@ -260,7 +260,11 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 .photo-lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s; display: flex; align-items: center; justify-content: center; }
 .photo-lightbox.open { opacity: 1; pointer-events: all; }
 .photo-lightbox img { max-width: 92vw; max-height: 86vh; object-fit: contain; border-radius: 8px; }
-.photo-lightbox img { touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: opacity 0.15s; }
+.photo-lightbox { touch-action: none; }
+.photo-lightbox img { touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity 0.15s; transform-origin: center center; will-change: transform; cursor: zoom-in; }
+.photo-lightbox img.zoomed { cursor: grab; }
+.photo-lightbox img.anim { transition: transform 0.2s ease, opacity 0.15s; }
+.photo-lightbox .lightbox-close, .photo-lightbox .lb-nav, .photo-lightbox .lb-count { z-index: 2; }
 .photo-lightbox .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.15); border: none; display: none; align-items: center; justify-content: center; cursor: pointer; color: #fff; font-size: 18px; }
 .photo-lightbox .lb-nav.prev { left: 10px; }
 .photo-lightbox .lb-nav.next { right: 10px; }
@@ -1658,7 +1662,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   <div id="mentionPop"></div>
 
   <!-- 인증글 사진 확대 보기 -->
-  <div class="photo-lightbox" id="photoLightboxBg" onclick="closeSheet('photoLightboxBg')">
+  <div class="photo-lightbox" id="photoLightboxBg" onclick="if(!_lbMovedRecently())closeSheet('photoLightboxBg')">
     <button class="lightbox-close" onclick="event.stopPropagation();closeSheet('photoLightboxBg')"><i class="ti ti-x" style="font-size:18px;color:#fff;"></i></button>
     <button class="lb-nav prev" onclick="event.stopPropagation();_lbStep(-1)" aria-label="이전 사진"><i class="ti ti-chevron-left"></i></button>
     <img id="photoLightboxImg" src="" onclick="event.stopPropagation()" draggable="false">
@@ -4665,7 +4669,7 @@ function _renderPostDetail(id) {
       <div style="font-size:11px;color:#bbb;flex-shrink:0;">${p.date}</div>
     </div>
     <div style="font-size:16px;font-weight:700;color:#111;margin-bottom:8px;">${_postDisplayTitle(p)}</div>
-    ${p.photoUrl?`<img src="${p.photoUrl}" style="width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;">`:''}
+    ${p.photoUrl?`<img src="${p.photoUrl}" onclick="openPhotoLightbox(this.src)" style="width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;cursor:zoom-in;">`:''}
     <div style="font-size:14px;color:#333;line-height:1.7;margin-bottom:16px;white-space:pre-wrap;">${_mentionHtml(p.content, p.mentions, p.mentionAll)}</div>
     <div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-top:0.5px solid #f0f0f0;border-bottom:0.5px solid #f0f0f0;margin-bottom:12px;">
       <div onclick="${likeFn}(${p.id})" data-post-like="${p.id}" data-pl-style="detail" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
@@ -5925,6 +5929,7 @@ function openIOSInstallSheet() { openSheet('iosInstallSheetBg'); }
 let _lbList = [], _lbIdx = 0;
 function _lbRender() {
   const img = document.getElementById('photoLightboxImg');
+  _lbZoomReset(false);
   img.src = _lbList[_lbIdx];
   document.getElementById('photoLightboxBg').classList.toggle('multi', _lbList.length > 1);
   document.getElementById('photoLightboxCount').textContent = `${_lbIdx+1} / ${_lbList.length}`;
@@ -5947,16 +5952,89 @@ function _lbOpenFromRow(el) {
   const list = Array.from(el.parentNode.querySelectorAll('img')).map(i => i.getAttribute('src'));
   openPhotoLightbox(el.getAttribute('src'), list);
 }
-(function _bindLightboxSwipe() {
+// 확대(2026-12-16): 두 손가락 벌리기·두 번 탭(PC는 휠·더블클릭)으로 1~5배, 확대 중엔 끌어서 이동.
+// 원래 크기일 때만 옆으로 밀어 다음/이전 사진
+let _lbZ = { s: 1, x: 0, y: 0 }, _lbMovedAt = 0;
+function _lbMovedRecently() { return Date.now() - _lbMovedAt < 350; }
+function _lbImg() { return document.getElementById('photoLightboxImg'); }
+function _lbCenter() { // 확대 전 사진 가운데(화면 좌표) — 배경이 화면 전체(fixed inset 0)라 offset이 곧 화면 좌표
+  const img = _lbImg();
+  return { x: img.offsetLeft + img.offsetWidth / 2, y: img.offsetTop + img.offsetHeight / 2 };
+}
+function _lbClamp() {
+  const img = _lbImg(), c = _lbCenter();
+  const hw = img.offsetWidth * _lbZ.s / 2, hh = img.offsetHeight * _lbZ.s / 2;
+  const W = window.innerWidth, H = window.innerHeight;
+  _lbZ.x = 2 * hw <= W ? 0 : Math.min(hw - c.x, Math.max(W - c.x - hw, _lbZ.x));
+  _lbZ.y = 2 * hh <= H ? 0 : Math.min(hh - c.y, Math.max(H - c.y - hh, _lbZ.y));
+}
+function _lbApply(anim) {
+  const img = _lbImg();
+  img.classList.toggle('anim', !!anim);
+  img.classList.toggle('zoomed', _lbZ.s > 1.01);
+  img.style.transform = _lbZ.s === 1 && !_lbZ.x && !_lbZ.y ? '' : `translate(${_lbZ.x}px,${_lbZ.y}px) scale(${_lbZ.s})`;
+}
+function _lbZoomReset(anim) { _lbZ = { s: 1, x: 0, y: 0 }; _lbApply(anim); }
+// 화면의 점 (px,py)를 기준으로 배율 ns로 바꿈(그 점 아래의 사진 위치가 그대로 남게)
+function _lbZoomAt(px, py, ns, anim) {
+  const c = _lbCenter();
+  ns = Math.min(5, Math.max(1, ns));
+  const qx = (px - c.x - _lbZ.x) / _lbZ.s, qy = (py - c.y - _lbZ.y) / _lbZ.s;
+  _lbZ.s = ns; _lbZ.x = px - c.x - qx * ns; _lbZ.y = py - c.y - qy * ns;
+  if (ns <= 1.01) { _lbZ = { s: 1, x: 0, y: 0 }; } else _lbClamp();
+  _lbApply(anim);
+}
+function _lbToggleAt(px, py) { if (_lbZ.s > 1.01) _lbZoomReset(true); else _lbZoomAt(px, py, 2.5, true); }
+(function _bindLightboxZoom() {
   const bg = document.getElementById('photoLightboxBg');
-  let x0 = null, y0 = null;
-  bg.addEventListener('touchstart', e => { if(e.touches.length===1){ x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } else x0 = null; }, {passive:true});
+  const img = document.getElementById('photoLightboxImg');
+  let mode = null, x0 = 0, y0 = 0, tx0 = 0, ty0 = 0, d0 = 0, lastTap = 0, lastTapX = 0, lastTapY = 0, lastTouchAt = 0, moved = false;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  bg.addEventListener('touchstart', e => {
+    lastTouchAt = Date.now();
+    if (e.touches.length === 2) { mode = 'pinch'; d0 = dist(e.touches); moved = true; }
+    else if (e.touches.length === 1) { mode = 'pan'; moved = false; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; tx0 = _lbZ.x; ty0 = _lbZ.y; }
+  }, { passive: true });
+  bg.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (mode === 'pinch' && e.touches.length === 2) {
+      const d = dist(e.touches), mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      _lbZoomAt(mx, my, _lbZ.s * d / d0, false); d0 = d; _lbMovedAt = Date.now();
+    } else if (mode === 'pan' && e.touches.length === 1) {
+      const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+      if (Math.abs(dx) + Math.abs(dy) > 8) moved = true;
+      if (_lbZ.s > 1.01) { _lbZ.x = tx0 + dx; _lbZ.y = ty0 + dy; _lbClamp(); _lbApply(false); _lbMovedAt = Date.now(); }
+    }
+  }, { passive: false });
   bg.addEventListener('touchend', e => {
-    if(x0 === null) return;
+    lastTouchAt = Date.now();
+    if (mode === 'pinch') { if (e.touches.length === 0) mode = null; else if (e.touches.length === 1) { mode = 'pan'; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; tx0 = _lbZ.x; ty0 = _lbZ.y; } if (_lbZ.s <= 1.05) _lbZoomReset(true); return; }
+    if (mode !== 'pan') return;
+    mode = null;
     const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-    x0 = null;
-    if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) _lbStep(dx < 0 ? 1 : -1);
-  }, {passive:true});
+    if (!moved && e.target === img) { // 두 번 탭
+      const now = Date.now();
+      if (now - lastTap < 300 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 30) { e.preventDefault(); _lbToggleAt(t.clientX, t.clientY); lastTap = 0; _lbMovedAt = now; }
+      else { lastTap = now; lastTapX = t.clientX; lastTapY = t.clientY; }
+      return;
+    }
+    if (moved) _lbMovedAt = Date.now();
+    if (_lbZ.s <= 1.01 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) _lbStep(dx < 0 ? 1 : -1);
+  });
+  // PC: 더블클릭·휠·끌기
+  img.addEventListener('dblclick', e => { if (Date.now() - lastTouchAt < 800) return; _lbToggleAt(e.clientX, e.clientY); });
+  bg.addEventListener('wheel', e => { e.preventDefault(); _lbZoomAt(e.clientX, e.clientY, _lbZ.s * Math.exp(-e.deltaY * 0.002), false); }, { passive: false });
+  let drag = null;
+  img.addEventListener('mousedown', e => { if (_lbZ.s <= 1.01) return; e.preventDefault(); drag = { x: e.clientX, y: e.clientY, tx: _lbZ.x, ty: _lbZ.y }; });
+  window.addEventListener('mousemove', e => { if (!drag) return; _lbZ.x = drag.tx + e.clientX - drag.x; _lbZ.y = drag.ty + e.clientY - drag.y; _lbClamp(); _lbApply(false); _lbMovedAt = Date.now(); });
+  window.addEventListener('mouseup', () => { drag = null; });
+  // 키보드: ←/→ 넘기기, Esc 닫기
+  document.addEventListener('keydown', e => {
+    if (!bg.classList.contains('open')) return;
+    if (e.key === 'Escape') closeSheet('photoLightboxBg');
+    else if (_lbZ.s <= 1.01 && e.key === 'ArrowLeft') _lbStep(-1);
+    else if (_lbZ.s <= 1.01 && e.key === 'ArrowRight') _lbStep(1);
+  });
 })();
 // "총 인증 수"/"소통 수" 클릭 시 내가 올린 인증글·글·댓글을 모아볼 수 있도록(QA 요청)
 // "소통 수"는 글쓰기·댓글만 집계함 — 좋아요는 여기 상세 화면에 안 나오므로
