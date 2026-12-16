@@ -174,6 +174,7 @@
     <button class="tab-btn" id="tabKkBtn" onclick="switchTab('kkutjjang')">끗짱</button>
     <button class="tab-btn" id="tabObsBtn" onclick="switchTab('observer')">참관</button>
     <button class="tab-btn" id="tabGatherBtn" onclick="switchTab('gather')">🎲 소모임</button>
+    <button class="tab-btn" id="tabSurveyBtn" onclick="switchTab('survey')">📋 설문</button>
     <button class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
     <button class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 푸시 알림</button>
     <button class="tab-btn" id="tabRewardBtn" onclick="switchTab('reward')">🎁 리워드</button>
@@ -607,6 +608,7 @@
   <div id="noticeView" style="display:none;"></div>
   <div id="errorView" style="display:none;"></div>
   <div id="gatherView" style="display:none;"></div>
+  <div id="surveyView" style="display:none;"></div>
 
   <div id="bannerView" style="display:none;">
     <div class="chart-card" style="margin-bottom:16px;">
@@ -1142,12 +1144,14 @@ function switchTab(tab) {
   document.getElementById('tabErrBtn').classList.toggle('active', tab === 'errors');
   document.getElementById('tabGatherBtn').classList.toggle('active', tab === 'gather');
   document.getElementById('gatherView').style.display = tab === 'gather' ? 'block' : 'none';
+  document.getElementById('tabSurveyBtn').classList.toggle('active', tab === 'survey');
+  document.getElementById('surveyView').style.display = tab === 'survey' ? 'block' : 'none';
   document.getElementById('youthFilters').style.display = tab === 'youth' ? 'flex' : 'none';
   document.getElementById('kkFilters').style.display = tab === 'kkutjjang' ? 'flex' : 'none';
   document.getElementById('obsFilters').style.display = tab === 'observer' ? 'flex' : 'none';
   document.getElementById('routineFilters').style.display = tab === 'routine' ? 'flex' : 'none';
   document.getElementById('routineCreateView').style.display = tab === 'routine' ? 'block' : 'none';
-  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors' || tab === 'gather') ? 'none' : 'block';
+  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors' || tab === 'gather' || tab === 'survey') ? 'none' : 'block';
   document.getElementById('statsView').style.display = tab === 'stats' ? 'block' : 'none';
   document.getElementById('notifyView').style.display = tab === 'notify' ? 'block' : 'none';
   document.getElementById('rewardView').style.display = tab === 'reward' ? 'block' : 'none';
@@ -1163,6 +1167,7 @@ function switchTab(tab) {
   else if (tab === 'notice') renderNoticeView();
   else if (tab === 'errors') renderErrorView(true);
   else if (tab === 'gather') renderGatherView(true);
+  else if (tab === 'survey') renderSurveyView(true);
   else if (tab === 'routine') { renderTable(); renderRoutineCreateView(); }
   else renderTable();
 }
@@ -3726,6 +3731,77 @@ async function loadGatherData() {
     (data || []).forEach(p => { gatherNames[p.id] = p; });
   }
 }
+// ── 📋 만족도 조사 결과 (2026-12-16, 마이그레이션 2026-12-16a) ──
+let svData = null, svErr = null, svRoutine = 'all';
+const SV_INTEREST_LABEL = { 5: '매우 흥미로웠다', 4: '대체로 흥미로웠다', 3: '보통이다', 2: '별로 흥미롭지 않았다', 1: '전혀 흥미롭지 않았다' };
+async function loadSurveyData() {
+  svErr = null;
+  const { data: rows, error } = await sb.from('routine_surveys').select('*').order('created_at', { ascending: false });
+  if (error) { svErr = error.message; svData = null; return; }
+  const rids = [...new Set(rows.map(r => r.routine_id))], uids = [...new Set(rows.map(r => r.user_id))];
+  const [rt, pf, rp] = await Promise.all([
+    rids.length ? sb.from('routines').select('id,title,emoji,start_date,end_date,led_by').in('id', rids) : { data: [] },
+    uids.length ? sb.from('profiles').select('id,name,real_name').in('id', uids) : { data: [] },
+    rids.length ? sb.from('routine_participants').select('routine_id').eq('status', 'approved').in('routine_id', rids) : { data: [] },
+  ]);
+  const routines = {}, people = {}, approved = {};
+  (rt.data || []).forEach(r => routines[r.id] = r);
+  (pf.data || []).forEach(p => people[p.id] = p);
+  (rp.data || []).forEach(x => approved[x.routine_id] = (approved[x.routine_id] || 0) + 1);
+  svData = { rows, routines, people, approved };
+}
+function _svEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function _svAvg(list, k) { return list.length ? (list.reduce((a, x) => a + x[k], 0) / list.length).toFixed(2) : '-'; }
+async function renderSurveyView(reload) {
+  const el = document.getElementById('surveyView');
+  if (reload || !svData) { el.innerHTML = '<div style="padding:24px;text-align:center;color:#aaa;font-size:13px;">불러오는 중...</div>'; await loadSurveyData(); }
+  if (svErr) { el.innerHTML = `<div class="chart-card">⚠️ 설문 표를 불러오지 못했어요 — 마이그레이션 2026-12-16a를 실행했는지 확인해 주세요.<br><span style="font-size:12px;color:#888;">${_svEsc(svErr)}</span></div>`; return; }
+  const d = svData;
+  const rids = Object.keys(d.routines).map(Number).sort((a, b) => String(d.routines[b].end_date || '').localeCompare(String(d.routines[a].end_date || '')));
+  if (svRoutine !== 'all' && !d.routines[svRoutine]) svRoutine = 'all';
+  const list = svRoutine === 'all' ? d.rows : d.rows.filter(x => x.routine_id === svRoutine);
+  const sel = `<select onchange="svRoutine=this.value==='all'?'all':Number(this.value);renderSurveyView()" style="padding:8px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+    <option value="all">전체 루틴 (${d.rows.length}명)</option>${rids.map(id => { const r = d.routines[id]; const n = d.rows.filter(x => x.routine_id === id).length; return `<option value="${id}"${svRoutine === id ? ' selected' : ''}>${_svEsc((r.emoji || '') + ' ' + r.title)} · 응답 ${n}/${d.approved[id] || 0}명</option>`; }).join('')}</select>`;
+  const dist = [5, 4, 3, 2, 1].map(v => { const n = list.filter(x => x.interest === v).length; return `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:3px 0;"><span style="width:130px;color:#555;">${SV_INTEREST_LABEL[v]}</span><div style="flex:1;background:#f0f1fb;border-radius:6px;height:10px;overflow:hidden;"><div style="width:${list.length ? n / list.length * 100 : 0}%;height:100%;background:#2E33BC;"></div></div><span style="width:34px;text-align:right;color:#888;">${n}명</span></div>`; }).join('');
+  const kpi = (lab, val) => `<div class="chart-card" style="flex:1;min-width:140px;text-align:center;"><div style="font-size:12px;color:#888;">${lab}</div><div style="font-size:24px;font-weight:700;color:#111;margin-top:4px;">${val}</div></div>`;
+  const rowsHtml = list.map(x => {
+    const r = d.routines[x.routine_id] || {}, p = d.people[x.user_id] || {};
+    return `<tr><td style="white-space:nowrap;">${_svEsc((x.created_at || '').slice(0, 10))}</td><td>${_svEsc((r.emoji || '') + ' ' + (r.title || ''))}</td><td style="white-space:nowrap;">${_svEsc(p.name || '')}<br><span style="color:#999;font-size:11px;">${_svEsc(p.real_name || '')}</span></td>
+      <td style="text-align:center;">${x.satisfaction}</td><td style="white-space:nowrap;">${_svEsc(SV_INTEREST_LABEL[x.interest] || x.interest)}</td><td style="text-align:center;">${x.rejoin}</td>
+      <td style="min-width:200px;white-space:pre-wrap;">${_svEsc(x.feeling)}</td><td style="min-width:160px;white-space:pre-wrap;color:#555;">${_svEsc(x.suggestion || '')}</td><td style="min-width:160px;white-space:pre-wrap;color:#993556;">${_svEsc(x.letter)}</td></tr>`;
+  }).join('');
+  el.innerHTML = `
+    <div class="chart-card" style="margin-bottom:16px;">
+      <h3>📋 루틴 만족도 조사</h3>
+      <div style="font-size:12px;color:#888;line-height:1.6;margin-bottom:12px;">루틴 마지막 날부터 7일 동안 참여자(승인된 전원)가 한끗루틴 앱에서 내요. 내면 +10N. 「끗짱에게 한마디」는 담당 끗짱의 받은 편지로도 가요. 점수·느낀 점·건의는 운영진만 봐요.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${sel}
+        <button class="export-btn" onclick="exportSurveyCSV()">📥 CSV 내보내기</button>
+        <button class="export-btn" onclick="renderSurveyView(true)">🔄 새로고침</button></div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+      ${kpi('응답', list.length + '명' + (svRoutine !== 'all' ? ` / ${d.approved[svRoutine] || 0}명` : ''))}
+      ${kpi('만족도 평균 (5점)', _svAvg(list, 'satisfaction'))}
+      ${kpi('흥미 평균 (5점)', _svAvg(list, 'interest'))}
+      ${kpi('재참여 의향 평균 (5점)', _svAvg(list, 'rejoin'))}
+    </div>
+    <div class="chart-card" style="margin-bottom:16px;"><h3>루틴 내용은 흥미로웠나요?</h3>${dist}</div>
+    <div class="chart-card" style="overflow-x:auto;">
+      <h3>응답 (${list.length})</h3>
+      ${list.length ? `<table style="width:100%;border-collapse:collapse;font-size:12.5px;" class="sv-table">
+        <thead><tr style="text-align:left;color:#888;"><th>날짜</th><th>루틴</th><th>닉네임/실명</th><th>만족</th><th>흥미</th><th>재참여</th><th>느낀 점</th><th>건의</th><th>끗짱에게 한마디</th></tr></thead>
+        <tbody>${rowsHtml}</tbody></table>` : '<div style="padding:20px;text-align:center;color:#aaa;">아직 응답이 없어요</div>'}
+    </div>`;
+  el.querySelectorAll('.sv-table th, .sv-table td').forEach(c => { c.style.padding = '8px 6px'; c.style.borderBottom = '1px solid #f0f0f0'; c.style.verticalAlign = 'top'; });
+}
+function exportSurveyCSV() {
+  if (!svData) return;
+  const d = svData, list = svRoutine === 'all' ? d.rows : d.rows.filter(x => x.routine_id === svRoutine);
+  const label = svRoutine === 'all' ? '만족도조사_전체' : '만족도조사_' + (d.routines[svRoutine]?.title || svRoutine);
+  _downloadCSV(label, ['제출일', '루틴', '루틴 기간', '닉네임', '실명', '만족도(1~5)', '흥미(1~5)', '흥미(보기)', '재참여 의향(1~5)', '느낀 점', '건의 사항', '끗짱에게 한마디'],
+    list.map(x => { const r = d.routines[x.routine_id] || {}, p = d.people[x.user_id] || {};
+      return [(x.created_at || '').slice(0, 10), r.title || '', (r.start_date || '') + '~' + (r.end_date || ''), p.name || '', p.real_name || '', x.satisfaction, x.interest, SV_INTEREST_LABEL[x.interest] || '', x.rejoin, x.feeling, x.suggestion || '', x.letter]; }));
+}
+
 async function renderGatherView(reload) {
   const el = document.getElementById('gatherView');
   if (reload || gatherRows === null) { el.innerHTML = '<div style="padding:24px;text-align:center;color:#aaa;font-size:13px;">불러오는 중...</div>'; await loadGatherData(); }

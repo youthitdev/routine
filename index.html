@@ -107,7 +107,18 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .scroll-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
 .my-top, .my-main, .my-bottom, .ct-main, .ct-side, .ct-list { display: contents; }
 .comm-side { display: none; }
-.lbl-pc { display: none; }   /* PC에서만 보이는 탭 이름(MY → 내 루틴) */   /* 커뮤니티 오른쪽 칸 — PC에서만 */   /* MY 묶음: 휴대폰에선 없는 것처럼, PC에선 두 칸 */
+.lbl-pc { display: none; }
+/* 만족도 조사 */
+.sv-q { margin-bottom: 20px; }
+.sv-t { font-size: 14px; font-weight: 600; color: #111; margin-bottom: 8px; line-height: 1.5; }
+.sv-q textarea { width: 100%; border: 1px solid #e5e5e5; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-family: inherit; resize: vertical; }
+.sv-scale { display: flex; gap: 6px; }
+.sv-scale button { flex: 1; padding: 10px 0; border: 1.5px solid #e5e5e5; background: #fff; border-radius: 10px; font-size: 15px; font-weight: 700; color: #555; cursor: pointer; }
+.sv-ends { display: flex; justify-content: space-between; font-size: 11px; color: #999; margin-top: 4px; }
+.sv-opts { display: flex; flex-direction: column; gap: 6px; }
+.sv-opts button { text-align: left; padding: 10px 12px; border: 1.5px solid #e5e5e5; background: #fff; border-radius: 10px; font-size: 13.5px; color: #333; cursor: pointer; line-height: 1.4; }
+.sv-opts button small { color: #999; font-size: 11.5px; }
+.sv-scale button.on, .sv-opts button.on { border-color: #2E33BC; background: #f0f1fb; color: #2E33BC; }   /* PC에서만 보이는 탭 이름(MY → 내 루틴) */   /* 커뮤니티 오른쪽 칸 — PC에서만 */   /* MY 묶음: 휴대폰에선 없는 것처럼, PC에선 두 칸 */
 
 /* 공통 컴포넌트 */
 .section-card { background: #fff; border-radius: 16px; border: 0.5px solid #e8e8e8; overflow: hidden; }
@@ -1314,6 +1325,36 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     </div>
   </div>
 
+  <!-- 만족도 조사 (2026-12-16) -->
+  <div class="overlay" id="surveyOverlay">
+    <div class="overlay-hd">
+      <button class="back-btn" onclick="closeOverlay('surveyOverlay')"><i class="ti ti-arrow-left" style="font-size:20px;"></i></button>
+      <div><div style="font-size:11px;opacity:0.75;" id="svRoutineTitle"></div><div style="font-size:16px;font-weight:600;">📋 만족도 조사</div></div>
+    </div>
+    <div class="overlay-body" style="padding:16px 16px 32px;">
+      <div style="background:#f0f1fb;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#444;line-height:1.6;margin-bottom:18px;">
+        루틴 어땠는지 들려주세요. 다 내면 <b style="color:#2E33BC;">나다움 +10N</b>을 드려요.<br>
+        답은 <b>운영진만</b> 봐요. <b>💌 끗짱에게 한마디</b>만 끗짱에게 닉네임과 함께 전달돼요.
+      </div>
+      <div class="sv-q"><div class="sv-t">1. 한끗루틴 참여에 만족하나요? <span class="required">*</span></div>
+        <div class="sv-scale" data-sv="satisfaction"></div><div class="sv-ends"><span>매우 불만족</span><span>매우 만족</span></div></div>
+      <div class="sv-q"><div class="sv-t">2. 루틴 내용은 재미있고 흥미로웠나요? <span class="required">*</span></div>
+        <div class="sv-opts" data-sv="interest"></div></div>
+      <div class="sv-q"><div class="sv-t">3. 다음에도 한끗루틴에 참여하고 싶나요? <span class="required">*</span></div>
+        <div class="sv-scale" data-sv="rejoin"></div><div class="sv-ends"><span>참여하고 싶지 않아요</span><span>참여하고 싶어요</span></div></div>
+      <div class="sv-q"><div class="sv-t">4. 이번 루틴을 하면서 느낀 점을 들려주세요 <span class="required">*</span></div>
+        <textarea id="svFeeling" rows="4" maxlength="2000" placeholder="좋았던 점, 달라진 점, 힘들었던 점 무엇이든 좋아요" oninput="svCheck()"></textarea></div>
+      <div class="sv-q"><div class="sv-t">5. 한끗루틴에 바라는 점이나 건의 사항이 있나요? <span style="font-size:11px;color:#aaa;font-weight:400;">(선택)</span></div>
+        <textarea id="svSuggestion" rows="3" maxlength="2000" placeholder="온라인 오리엔테이션, 공유회, 운영 방식, 앱 사용 등"></textarea></div>
+      <div class="sv-q"><div class="sv-t">6. 💌 끗짱에게 한마디 <span class="required">*</span></div>
+        <div style="font-size:11.5px;color:#888;margin:-2px 0 6px;">이 답만 끗짱에게 전달돼요 · 15자 이상</div>
+        <textarea id="svLetter" rows="4" maxlength="1000" placeholder="끗짱 덕분에 힘이 됐던 순간이나 고마웠던 점을 적어 주세요" oninput="svCheck()"></textarea>
+        <div style="text-align:right;font-size:11px;color:#aaa;margin-top:2px;"><span id="svLetterCount">0</span>자</div></div>
+      <div id="svErr" style="display:none;font-size:12.5px;color:#c00;margin:4px 0 10px;"></div>
+      <button class="primary-btn" id="svSubmit" disabled onclick="submitSurvey()">설문 내고 +10N 받기</button>
+    </div>
+  </div>
+
   <!-- 편지 작성 -->
   <div class="overlay" id="letterOverlay">
     <div class="overlay-hd">
@@ -1679,7 +1720,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <div class="complete-stat-label">완주율</div>
       </div>
     </div>
-    <button class="complete-btn-primary" onclick="openLetterFromComplete()">💌 끗짱에게 편지 쓰기</button>
+    <button class="complete-btn-primary" id="completeSurveyBtn" style="display:none;" onclick="closeCompleteSuccess();openSurvey(currentLetterRoutineId)">📋 만족도 조사하고 +10N</button>
     <button class="complete-btn-primary" style="background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.5);" onclick="closeCompleteSuccess();openReportCard(currentLetterRoutineId)">📤 완주 리포트 공유</button>
     <div onclick="closeCompleteSuccess();openReport()" style="font-size:12.5px;color:rgba(255,255,255,0.75);text-decoration:underline;cursor:pointer;margin-top:10px;">📊 내 루틴 AI 리포트도 보러가기</div>
     <button class="complete-btn-secondary" onclick="closeCompleteSuccess()">나중에 할게요</button>
@@ -1979,6 +2020,7 @@ var pendingTab = (function(){ const m = location.search.match(/tab=(\w+)/); retu
 // 알림 클릭(?post=ID, ?cert=ID)으로 들어온 경우 로그인 후 그 글/인증글을 바로 열기 위해 기억해둠
 var pendingPostId = (function(){ const m = location.search.match(/[?&]post=(\d+)/); return m ? parseInt(m[1]) : null; })();
 var pendingCertId = (function(){ const m = location.search.match(/[?&]cert=(\d+)/); return m ? parseInt(m[1]) : null; })();
+var pendingSurveyId = (function(){ const m = location.search.match(/[?&]survey=(\d+)/); return m ? parseInt(m[1]) : null; })();
 var _authEntered = false;
 async function initAuth() {
   try {
@@ -2125,6 +2167,11 @@ async function loadProfileAndEnter() {
     const ppid = pendingPostId; pendingPostId = null;
     history.replaceState(null, '', location.pathname);
     if ((state.posts||[]).some(p => p.id === ppid)) openPostDetail(ppid);
+  }
+  if (pendingSurveyId) {
+    const psid = pendingSurveyId; pendingSurveyId = null;
+    history.replaceState(null, '', location.pathname);
+    if (state.currentRole === 'youth') { switchTab('cert'); setTimeout(() => openSurvey(psid), 300); }
   }
   if (pendingCertId) {
     const pcid = pendingCertId; pendingCertId = null;
@@ -2787,7 +2834,16 @@ async function loadBanners() {
 }
 // 편지는 letters 테이블 실데이터 연결 — RLS(letters_select)가 보낸 사람 본인 또는
 // 그 루틴의 담당 끗짱/관리자에게만 자동으로 스코핑해줌
+// 만족도 조사: 내가 낸 루틴 id들(표가 아직 없으면 빈 목록)
+async function loadMySurveys() {
+  if (!currentUser) { state.mySurveys = new Set(); return; }
+  const uid = currentUser.id;
+  const { data, error } = await sb.from('routine_surveys').select('routine_id').eq('user_id', uid);
+  if (error || !currentUser || currentUser.id !== uid) return;   // 실패하면 지금 아는 것 유지
+  state.mySurveys = new Set((data || []).map(x => x.routine_id));
+}
 async function loadLetters() {
+  loadMySurveys().catch(() => {});
   if (!currentUser) { state.letters = []; return; }
   const { data, error } = await sb.from('letters').select('id,from_user_id,routine_id,content,photo_url,opened,created_at').order('created_at', { ascending: false });
   if (error) { console.error('편지 로드 실패', error); return; }
@@ -3941,7 +3997,7 @@ async function openRoutineFeed(routineId) {
       <div style="font-size:13px;color:#888;margin-bottom:14px;">함께한 ${r.people}명, 수고했어요!</div>
       ${(daysSinceEnd<=7 && isMyDoneRoutine) ? `<div style="display:flex;gap:8px;">
         ${hasReview?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:11px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기</button>`}
-        ${hasLetter?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">💌 편지 전송완료</button>`:`<button onclick="openLetterOverlay(${r.id},'${(r.title||'').replace(/'/g,"\\'")}')" style="flex:1;padding:11px 8px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">💌 편지</button>`}
+        ${_surveyBtnHtml(r, 11)}
         <button onclick="openReportCard(${r.id})" style="flex:1;padding:11px 8px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 공유</button>
       </div>` : ''}
     </div>
@@ -4777,7 +4833,7 @@ function openRoutineDetail(id) {
     <button onclick="_switchOverlayInstant('routineDetailOverlay', () => openRoutineFeed(${r.id}))" style="width:100%;padding:13px 8px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:${(withinGrace && isMyDone)?'8':'0'}px;">📸 인증 사진 보기</button>
     ${(withinGrace && isMyDone)?`<div style="display:flex;gap:8px;">
       ${hasReview?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:13px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기</button>`}
-      ${hasLetter?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">💌 편지 전송완료</button>`:`<button onclick="openLetterOverlay(${r.id},'${r.title}')" style="flex:1;padding:13px 8px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">💌 편지</button>`}
+      ${_surveyBtnHtml(r, 13)}
       <button onclick="openReportCard(${r.id})" style="flex:1;padding:13px 8px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 공유</button>
     </div>`:''}`;
   }
@@ -4915,7 +4971,7 @@ function renderCertTab() {
     </div>` : '';
   // 카드 전체 클릭은 그 루틴의 인증글 피드로 이동(참여자만 볼 수 있음, openRoutineFeed에서
   // 가드). "인증하기" 버튼만 별도로 눌러야 인증 폼이 열리도록 stopPropagation 분리
-  el.innerHTML = '<div class="ct-main">' + browsePromptHtml + (upcoming.length>0 ? `<div class="ct-hd" style="padding:14px 16px 6px;">
+  el.innerHTML = '<div class="ct-main">' + _surveyCardsHtml() + browsePromptHtml + (upcoming.length>0 ? `<div class="ct-hd" style="padding:14px 16px 6px;">
       <div style="font-size:15px;font-weight:700;color:#111;">곧 시작해요</div>
       <div style="font-size:12px;color:#888;margin-top:2px;">시작일부터 인증할 수 있어요</div>
     </div><div class="ct-list">` +
@@ -7733,6 +7789,114 @@ function openLetter(id) {
 }
 
 // ════════════════════════════════════════════════════════
+// 만족도 조사 (2026-12-16) — 루틴 마지막 날부터 7일, 승인된 참여자 전원, +10N(서버), 끗짱에게 한마디는 서버가 편지로 옮김
+// ════════════════════════════════════════════════════════
+const SV_INTEREST = [
+  [5, '매우 흥미로웠다', '매일 즐겁게 참여함'], [4, '대체로 흥미로웠다', '소소한 재미가 있었음'], [3, '보통이다', '특별히 흥미롭거나 지루하지 않음'],
+  [2, '별로 흥미롭지 않았다', '지루하거나 유익함을 느끼지 못함'], [1, '전혀 흥미롭지 않았다', '참여 동기가 전혀 생기지 않음'],
+];
+function _addDays(ymd, n) { const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+// 'open'(낼 수 있음) · 'done'(냈음) · 'none'(대상 아님/기간 아님) — 서버 guard_routine_survey와 같은 기준
+function _surveyState(r) {
+  if (!currentUser || state.currentRole !== 'youth' || _isObserver() || !r) return 'none';
+  const me = (r.participants || []).find(p => p.userId === currentUser.id);
+  if (!me) return 'none';
+  if (state.mySurveys && state.mySurveys.has(r.id)) return 'done';
+  const end = _personalPeriod(r, me).endDate;
+  if (!end) return 'none';
+  const today = _todayStr();
+  return (today >= end && today <= _addDays(end, 6)) ? 'open' : 'none';
+}
+function _surveyDaysLeft(r) {
+  const me = (r.participants || []).find(p => p.userId === currentUser.id);
+  const end = _personalPeriod(r, me).endDate;
+  return Math.round((new Date(_addDays(end, 6) + 'T00:00:00') - new Date(_todayStr() + 'T00:00:00')) / 86400000);
+}
+function _surveyBtnHtml(r, pad) {
+  const st = _surveyState(r);
+  if (st === 'done') return `<button disabled style="flex:1;padding:${pad}px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">📋 설문 완료</button>`;
+  if (st === 'open') return `<button onclick="openSurvey(${r.id})" style="flex:1;padding:${pad}px 8px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📋 설문 +10N</button>`;
+  return '';
+}
+function _surveyCardsHtml() {
+  const list = (state.routines || []).filter(r => _surveyState(r) === 'open');
+  return list.map(r => {
+    const left = _surveyDaysLeft(r);
+    return `<div class="sv-card" onclick="openSurvey(${r.id})" style="display:flex;align-items:center;gap:12px;margin:12px 16px 4px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#2E33BC,#4B50D4);color:#fff;cursor:pointer;">
+      <div style="font-size:26px;flex-shrink:0;">📋</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji||''} ${r.title} 만족도 조사</div>
+        <div style="font-size:11.5px;opacity:.8;margin-top:2px;">1분이면 끝나요 · ${left > 0 ? left + '일 남았어요' : '오늘까지예요'}</div>
+      </div>
+      <span style="flex-shrink:0;background:#fff;color:#2E33BC;font-size:12px;font-weight:700;padding:7px 12px;border-radius:10px;">+10N</span>
+    </div>`;
+  }).join('');
+}
+let _svRoutineId = null, _svAns = {}, _svBusy = false;
+function openSurvey(routineId) {
+  const r = (state.routines || []).find(x => x.id === routineId);
+  if (!r) { alert('루틴 정보를 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.'); return; }
+  const st = _surveyState(r);
+  if (st === 'done') { alert('이 루틴 설문은 이미 냈어요. 고마워요!'); return; }
+  if (st !== 'open') { alert('설문은 루틴 마지막 날부터 7일 동안 낼 수 있어요.'); return; }
+  _svRoutineId = routineId; _svAns = {};
+  document.getElementById('svRoutineTitle').textContent = `${r.emoji||''} ${r.title}`;
+  document.querySelectorAll('#surveyOverlay .sv-scale').forEach(el => {
+    el.innerHTML = [1,2,3,4,5].map(n => `<button type="button" data-v="${n}">${n}</button>`).join('');
+  });
+  document.querySelector('#surveyOverlay [data-sv="interest"]').innerHTML =
+    SV_INTEREST.map(([v, t, d]) => `<button type="button" data-v="${v}">${t} <small>(${d})</small></button>`).join('');
+  document.querySelectorAll('#surveyOverlay [data-sv] button').forEach(b => b.onclick = () => {
+    const key = b.parentElement.dataset.sv;
+    _svAns[key] = Number(b.dataset.v);
+    b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    svCheck();
+  });
+  ['svFeeling','svSuggestion','svLetter'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('svErr').style.display = 'none';
+  svCheck();
+  openOverlay('surveyOverlay');
+}
+function svCheck() {
+  const letterLen = document.getElementById('svLetter').value.trim().length;
+  document.getElementById('svLetterCount').textContent = letterLen;
+  document.getElementById('svLetterCount').style.color = letterLen >= 15 ? '#3B6D11' : '#aaa';
+  const ok = _svAns.satisfaction && _svAns.interest && _svAns.rejoin && document.getElementById('svFeeling').value.trim() && letterLen >= 15;
+  document.getElementById('svSubmit').disabled = !ok;
+}
+async function submitSurvey() {
+  if (_svBusy || !_svRoutineId) return;
+  const btn = document.getElementById('svSubmit'), err = document.getElementById('svErr');
+  _svBusy = true; btn.disabled = true; btn.textContent = '보내는 중...';
+  const prev = state.youth.nadaeum || 0;
+  const { error } = await sb.from('routine_surveys').insert({
+    routine_id: _svRoutineId, user_id: currentUser.id,
+    satisfaction: _svAns.satisfaction, interest: _svAns.interest, rejoin: _svAns.rejoin,
+    feeling: document.getElementById('svFeeling').value.trim(),
+    suggestion: document.getElementById('svSuggestion').value.trim() || null,
+    letter: document.getElementById('svLetter').value.trim(),
+  });
+  _svBusy = false; btn.textContent = '설문 내고 +10N 받기';
+  if (error) {
+    btn.disabled = false;
+    err.textContent = /duplicate|unique/i.test(error.message) ? '이 루틴 설문은 이미 냈어요.' : '설문을 보내지 못했어요: ' + error.message;
+    err.style.display = 'block';
+    return;
+  }
+  const rid = _svRoutineId;
+  (state.mySurveys = state.mySurveys || new Set()).add(rid);
+  closeOverlay('surveyOverlay');
+  const { data: fp } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
+  state.youth.nadaeum = fp?.nadaeum ?? prev + 10;
+  renderNadaeum();
+  alert('설문을 보내 줘서 고마워요! 나다움 +10N이 들어왔고, 끗짱에게 한마디도 전달했어요 💌');
+  loadLetters().catch(() => {});
+  if (document.getElementById('page-cert')?.classList.contains('active')) renderCertTab();
+  if (_isOverlayOpen('routineDetailOverlay')) openRoutineDetail(rid);
+  if (_isOverlayOpen('routineFeedOverlay') && currentFeedRoutineId === rid) openRoutineFeed(rid);
+}
+
+// ════════════════════════════════════════════════════════
 // 편지 기능
 // ════════════════════════════════════════════════════════
 let currentLetterRoutineId=null;
@@ -7754,6 +7918,8 @@ function openCompleteSuccess(routineId) {
     const rate=days>0?Math.round((myCerts/days)*100):0;
     document.getElementById('completeRate').textContent=Math.min(rate,100)+'%';
   }
+  const svBtn = document.getElementById('completeSurveyBtn');
+  if (svBtn) svBtn.style.display = (r && _surveyState(r) === 'open') ? '' : 'none';
   spawnConfetti();
   document.getElementById('completeSuccess').classList.add('open');
 }
@@ -8473,6 +8639,7 @@ if('serviceWorker' in navigator) {
       openPostDetail(parseInt(e.data.post));
       return;
     }
+    if (e.data.survey && state.currentRole === 'youth') { switchTab('cert'); openSurvey(parseInt(e.data.survey)); return; }
     if (e.data.cert && (state.certFeed||[]).some(c => c.id === parseInt(e.data.cert))) {
       openCertFeedDetail(parseInt(e.data.cert));
       return;

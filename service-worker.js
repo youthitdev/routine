@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hankkut-routine-v9';
+const CACHE_NAME = 'hankkut-routine-v10';
 // 앱이 놓인 경로(끝에 / 포함). 옛 주소(youthitdev.github.io/youthit-routine/)와 새 주소
 // (youthit.youthvoice.or.kr/routine/) 양쪽에서 같은 코드가 돌도록 서비스 워커 범위(scope)에서 뽑음
 const BASE = new URL(self.registration.scope).pathname;
@@ -67,8 +67,8 @@ self.addEventListener('notificationclick', e => {
   // tab 외에 routine/post/cert 같은 구체적인 대상도 같이 실어서, 앱이 이미 열려있을 때도
   // "그 화면"으로 바로 들어갈 수 있게 함(QA 요청 — 예전엔 tab만 뽑아서 다 MY탭으로 갔음)
   const pick = (key) => { const m = url.match(new RegExp('[?&]' + key + '=(\\w+)')); return m ? m[1] : null; };
-  const nav = { tab: pick('tab'), routine: pick('routine'), post: pick('post'), cert: pick('cert') };
-  const hasTarget = nav.tab || nav.routine || nav.post || nav.cert;
+  const nav = { tab: pick('tab'), routine: pick('routine'), post: pick('post'), cert: pick('cert'), survey: pick('survey') };
+  const hasTarget = nav.tab || nav.routine || nav.post || nav.cert || nav.survey;
   e.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
       // 관리자 앱(admin.html) 알림은 관리자 창을, 한끗루틴 앱 알림은 앱 창을 찾아 열어줌(둘이 같이 열려 있어도 섞이지 않게)

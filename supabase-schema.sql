@@ -5984,3 +5984,123 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 DROP TRIGGER IF EXISTS trg_gathering_member_decided ON gathering_members;
 CREATE TRIGGER trg_gathering_member_decided AFTER UPDATE ON gathering_members
   FOR EACH ROW EXECUTE FUNCTION on_gathering_member_decided();
+
+-- ════════ 2026-12-16a: 루틴 만족도 조사 (+10N, 끗짱에게 한마디 → 받은 편지)
+-- · 대상: 그 루틴의 승인된 참여자 전원(중간에 멈춘 사람 포함). 루틴 하나에 한 번
+-- · 기간: 루틴 마지막 날부터 7일(한국시간). 자유루틴은 개인 종료일(승인일 + 기간 - 1, 앱 _personalPeriod와 같은 계산)
+-- · 문항: 만족도(1~5) · 흥미(1~5, 5=매우 흥미로웠다) · 재참여(1~5) · 느낀 점(필수) · 건의(선택) · 끗짱에게 한마디(15자 이상)
+-- · 답은 본인·관리자만 읽음(끗짱 X). 끗짱에게 한마디만 letters로 옮겨 기존 「받은 편지」·편지 알림을 그대로 씀
+-- · 포인트 +10N은 루틴의 나다움 지급 꺼짐과 상관없이 줌. 참관 계정은 대상 아님
+-- · 알림: 마지막 날 20시, 3일 뒤 20시(아직 안 낸 사람만)
+CREATE TABLE IF NOT EXISTS routine_surveys (
+  id            bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  routine_id    bigint NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+  user_id       uuid   NOT NULL REFERENCES auth.users ON DELETE CASCADE,
+  satisfaction  int    NOT NULL CHECK (satisfaction BETWEEN 1 AND 5),
+  interest      int    NOT NULL CHECK (interest BETWEEN 1 AND 5),
+  rejoin        int    NOT NULL CHECK (rejoin BETWEEN 1 AND 5),
+  feeling       text   NOT NULL CHECK (length(btrim(feeling)) >= 1),
+  suggestion    text,
+  letter        text   NOT NULL CHECK (char_length(btrim(letter)) >= 15),
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (routine_id, user_id)
+);
+ALTER TABLE routine_surveys ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rs_select ON routine_surveys;
+CREATE POLICY rs_select ON routine_surveys FOR SELECT USING (auth.uid() = user_id OR is_admin());
+DROP POLICY IF EXISTS rs_insert ON routine_surveys;
+CREATE POLICY rs_insert ON routine_surveys FOR INSERT WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS rs_admin_delete ON routine_surveys;
+CREATE POLICY rs_admin_delete ON routine_surveys FOR DELETE USING (is_admin());
+
+-- 설문 기간(종료일 ~ +6일)
+CREATE OR REPLACE FUNCTION survey_end_date(p_routine bigint, p_user uuid) RETURNS date AS $$
+  SELECT CASE WHEN coalesce(r.is_free, false)
+              THEN (rp.approved_at AT TIME ZONE 'UTC')::date + coalesce(rp.duration_days, 1) - 1
+              ELSE r.end_date END
+    FROM routines r JOIN routine_participants rp ON rp.routine_id = r.id AND rp.user_id = p_user
+   WHERE r.id = p_routine;
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION guard_routine_survey() RETURNS TRIGGER AS $$
+DECLARE e date; today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  IF is_admin() THEN RETURN NEW; END IF;
+  IF NOT EXISTS (SELECT 1 FROM routine_participants WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id AND status = 'approved') THEN
+    RAISE EXCEPTION '이 루틴에 참여한 사람만 설문을 낼 수 있어요';
+  END IF;
+  IF EXISTS (SELECT 1 FROM profiles WHERE id = NEW.user_id AND role = 'observer') THEN
+    RAISE EXCEPTION '참관 계정은 설문 대상이 아니에요';
+  END IF;
+  e := survey_end_date(NEW.routine_id, NEW.user_id);
+  IF e IS NULL OR today < e OR today > e + 6 THEN
+    RAISE EXCEPTION '설문은 루틴 마지막 날부터 7일 동안 낼 수 있어요';
+  END IF;
+  NEW.created_at := now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_guard_routine_survey ON routine_surveys;
+CREATE TRIGGER trg_guard_routine_survey BEFORE INSERT ON routine_surveys
+  FOR EACH ROW EXECUTE FUNCTION guard_routine_survey();
+
+CREATE UNIQUE INDEX IF NOT EXISTS nadaeum_log_survey_once_per_routine
+  ON nadaeum_log (user_id, routine_id) WHERE reason = '만족도 조사';
+
+CREATE OR REPLACE FUNCTION on_routine_survey() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint;
+BEGIN
+  -- 끗짱에게 한마디 → 편지(기존 편지 알림 trg_letter_push가 끗짱에게 알림)
+  INSERT INTO letters(from_user_id, routine_id, content) VALUES (NEW.user_id, NEW.routine_id, btrim(NEW.letter));
+  -- +10N (루틴 하나에 한 번)
+  INSERT INTO nadaeum_log(user_id, amount, reason, routine_id)
+  VALUES (NEW.user_id, 10, '만족도 조사', NEW.routine_id)
+  ON CONFLICT DO NOTHING
+  RETURNING id INTO inserted_id;
+  IF inserted_id IS NOT NULL THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + 10 WHERE id = NEW.user_id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_on_routine_survey ON routine_surveys;
+CREATE TRIGGER trg_on_routine_survey AFTER INSERT ON routine_surveys
+  FOR EACH ROW EXECUTE FUNCTION on_routine_survey();
+
+-- 알림: 종료일 당일 / 3일 뒤(아직 안 낸 사람만), 같은 날 같은 알림은 한 번만
+CREATE OR REPLACE FUNCTION send_survey_notices() RETURNS void AS $$
+DECLARE
+  m record;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  FOR m IN
+    SELECT rp.routine_id, rp.user_id, r.title, survey_end_date(rp.routine_id, rp.user_id) AS e
+      FROM routine_participants rp JOIN routines r ON r.id = rp.routine_id
+      JOIN profiles p ON p.id = rp.user_id
+     WHERE rp.status = 'approved' AND coalesce(r.archived, false) = false
+       AND p.role = 'youth'
+       AND rp.user_id IS DISTINCT FROM r.led_by
+       AND NOT EXISTS (SELECT 1 FROM routine_surveys s WHERE s.routine_id = rp.routine_id AND s.user_id = rp.user_id)
+  LOOP
+    CONTINUE WHEN m.e IS NULL OR (today <> m.e AND today <> m.e + 3);
+    CONTINUE WHEN EXISTS (
+      SELECT 1 FROM notifications
+       WHERE user_id = m.user_id AND link = '/routine/?survey=' || m.routine_id
+         AND (created_at AT TIME ZONE 'Asia/Seoul')::date = today);
+    BEGIN
+      PERFORM notify_push(m.user_id,
+        CASE WHEN today = m.e THEN '📋 만족도 조사 +10N' ELSE '📋 만족도 조사, 4일 남았어요' END,
+        '"' || coalesce(m.title, '루틴') || '" 어땠는지 들려주세요. 설문을 내면 나다움 10N을 드려요!',
+        '/routine/?survey=' || m.routine_id);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'send_survey_notices 실패(무시): %', SQLERRM;
+    END;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION send_survey_notices() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION send_survey_notices() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION send_survey_notices() FROM anon;
+SELECT cron.unschedule('hankkut-survey-notices') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-survey-notices');
+SELECT cron.schedule('hankkut-survey-notices', '0 11 * * *', 'SELECT send_survey_notices()');
