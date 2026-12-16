@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
     const cnt = count ?? 0, need = goal - cnt;
     if (need <= 0) { await log(user_id, kind, key, "skipped", "이미 완주 기준 달성", tail); return json(200, { ok: false, skipped: "goal_met" }); }
     variables = { "#{이름}": name, "#{루틴명}": r.title, "#{인증수}": String(cnt), "#{남은인증}": String(need), "#{루틴번호}": String(body.routine_id) };
-    text = `[한끗루틴] ${name}님, 루틴 절반 왔어요! 완주 기준까지 ${need}번 남았어요. 오늘도 한끗!`;
+    text = `[한끗루틴] ${name}님, 벌써 절반 왔어요! ${need}번만 더 인증하면 완주예요. 오늘도 한끗 남겨요!`;
   } else if (kind === "meeting_day" || kind === "meeting_soon") {
     const { data: r } = await supabase.from("routines")
       .select("title,kickoff_at,closing_at").eq("id", body.routine_id!).single();
