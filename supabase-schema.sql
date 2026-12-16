@@ -6104,3 +6104,21 @@ REVOKE EXECUTE ON FUNCTION send_survey_notices() FROM authenticated;
 REVOKE EXECUTE ON FUNCTION send_survey_notices() FROM anon;
 SELECT cron.unschedule('hankkut-survey-notices') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-survey-notices');
 SELECT cron.schedule('hankkut-survey-notices', '0 11 * * *', 'SELECT send_survey_notices()');
+
+-- ════════ 2026-12-16b: 후기 포인트 30N → 20N, 나다움 지급을 끈 루틴도 지급(설문과 같게)
+-- · 루틴 하나에 한 번은 그대로(nadaeum_log_review_once_per_routine). 이미 받은 30N은 그대로 둠
+CREATE OR REPLACE FUNCTION award_review_nadaeum() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint;
+BEGIN
+  IF NEW.type <> 'review' OR NEW.routine_id IS NULL THEN RETURN NEW; END IF;
+  INSERT INTO nadaeum_log(user_id, amount, reason, routine_id)
+  VALUES (NEW.author_id, 20, '후기 작성', NEW.routine_id)
+  ON CONFLICT (user_id, routine_id) WHERE reason = '후기 작성' DO NOTHING
+  RETURNING id INTO inserted_id;
+  IF inserted_id IS NOT NULL THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + 20 WHERE id = NEW.author_id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

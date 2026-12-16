@@ -884,7 +884,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <div class="comm-side">
           <div style="background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:16px;color:#fff;">
             <div style="font-size:15px;font-weight:700;margin-bottom:4px;">이야기 남기기</div>
-            <div style="font-size:12px;opacity:.8;line-height:1.5;margin-bottom:12px;">완주한 루틴의 후기를 나눠 주세요.<br>후기를 쓰면 +30N을 받아요.</div>
+            <div style="font-size:12px;opacity:.8;line-height:1.5;margin-bottom:12px;">완주한 루틴의 후기를 나눠 주세요.<br>후기를 쓰면 +20N을 받아요.</div>
             <button onclick="openCommWriteWithRoutine(null,'review')" class="comm-write-btn" style="width:100%;padding:10px;background:#fff;color:#2E33BC;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">✏️ 후기 쓰기</button>
           </div>
           <div style="background:#f7f7f9;border-radius:16px;padding:6px 16px;">
@@ -929,7 +929,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
             <div class="my-points-card" onclick="_goRecord('points')" style="flex:1;min-width:0;background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;">
               <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;">내 나다움 포인트</div>
               <div style="font-size:24px;font-weight:700;color:white;margin-bottom:4px;"><span class="nadaeum-val">0N</span></div>
-              <div style="font-size:10px;color:rgba(255,255,255,0.6);line-height:1.4;">완주 기준을 채우면 인증 1회당 +10N(루틴마다 다름)이 한 번에 · 댓글 +1N(하루 5번) · 후기 +30N</div>
+              <div style="font-size:10px;color:rgba(255,255,255,0.6);line-height:1.4;">완주 기준을 채우면 인증 1회당 +10N(루틴마다 다름)이 한 번에 · 댓글 +1N(하루 5번) · 후기 +20N · 만족도 조사 +10N</div>
             </div>
             <button onclick="openShop()" style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 20px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;"><span style="font-size:28px;line-height:1;">🎁</span>상점</button>
           </div>
@@ -1427,7 +1427,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div style="background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;margin-bottom:6px;">
         <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;">내 나다움 포인트</div>
         <div style="font-size:22px;font-weight:700;color:white;" id="shopMyNadaeum">0N</div>
-        <div style="font-size:10.5px;color:rgba(255,255,255,0.55);margin-top:4px;line-height:1.5;">인증 포인트는 완주 기준을 채우면 그때까지 인증한 만큼 한 번에 들어오고, 그다음부터는 인증할 때마다 들어와요 · 댓글 +1N(하루 5번) · 후기 +30N<br>⏳ 적립 후 3개월이 지난 포인트는 소멸돼요</div>
+        <div style="font-size:10.5px;color:rgba(255,255,255,0.55);margin-top:4px;line-height:1.5;">인증 포인트는 완주 기준을 채우면 그때까지 인증한 만큼 한 번에 들어오고, 그다음부터는 인증할 때마다 들어와요 · 댓글 +1N(하루 5번) · 후기 +20N · 만족도 조사 +10N<br>⏳ 적립 후 3개월이 지난 포인트는 소멸돼요</div>
       </div>
       <div id="shopExpiryBanner" style="display:none;background:#FFF3CD;border-radius:12px;padding:10px 14px;font-size:12px;color:#856404;line-height:1.5;"></div>
       <div style="font-size:13px;font-weight:600;color:#111;margin:14px 0 8px;">교환 가능한 리워드</div>
@@ -3996,7 +3996,7 @@ async function openRoutineFeed(routineId) {
       <div style="font-size:28px;margin-bottom:6px;">🏅</div>
       <div style="font-size:13px;color:#888;margin-bottom:14px;">함께한 ${r.people}명, 수고했어요!</div>
       ${(daysSinceEnd<=7 && isMyDoneRoutine) ? `<div style="display:flex;gap:8px;">
-        ${hasReview?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:11px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기</button>`}
+        ${hasReview?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:11px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
         ${_surveyBtnHtml(r, 11)}
         <button onclick="openReportCard(${r.id})" style="flex:1;padding:11px 8px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 공유</button>
       </div>` : ''}
@@ -4832,7 +4832,7 @@ function openRoutineDetail(id) {
     </div>
     <button onclick="_switchOverlayInstant('routineDetailOverlay', () => openRoutineFeed(${r.id}))" style="width:100%;padding:13px 8px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:${(withinGrace && isMyDone)?'8':'0'}px;">📸 인증 사진 보기</button>
     ${(withinGrace && isMyDone)?`<div style="display:flex;gap:8px;">
-      ${hasReview?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:13px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기</button>`}
+      ${hasReview?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:13px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
       ${_surveyBtnHtml(r, 13)}
       <button onclick="openReportCard(${r.id})" style="flex:1;padding:13px 8px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 공유</button>
     </div>`:''}`;
