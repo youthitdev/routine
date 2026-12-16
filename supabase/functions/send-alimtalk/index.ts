@@ -7,10 +7,12 @@
 //   - meeting_soon: OT·공유회 시작 1시간 전(예약 작업이 10분마다 확인, 2026-12-09b). 템플릿 「모임1시간전안내」, 변수는 meeting_day와 같음.
 //     대체 문자(LMS)에는 제목(subject)을 붙임
 //   - routine_start: 루틴 시작일 오전 9시(한국 시간) 예약 작업이 호출(2026-12-07d). 시작일에 OT가 있는 루틴은 호출하지 않음(OT 당일 안내가 대신 감)
+//   - routine_midway: 루틴 절반 되는 날 19시(한국 시간) 예약 작업이 호출(2026-12-16c). 완주 기준을 아직 못 채웠고 남은 날에 채울 수 있는 사람만.
+//     변수 #{이름}·#{루틴명}·#{인증수}·#{남은인증}·#{루틴번호}. 인증 수·기준은 여기서 다시 계산
 //   - 알림톡을 못 받는 번호(카카오톡 미사용 등)는 솔라피가 같은 내용을 문자(SMS/LMS)로 대신 보냄
 // 권한: 관리자 계정 JWT 또는 service_role 키만 발송 가능(send-push와 동일)
 // 필요한 비밀값(supabase secrets set): SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_PF_ID(카카오 채널 연동 ID),
-//   SOLAPI_SENDER(등록된 발신번호, 숫자만), SOLAPI_TPL_PARTICIPATION, SOLAPI_TPL_VERIFY, SOLAPI_TPL_VERIFY_STUDENT(재학생 서류 승인), SOLAPI_TPL_MEETING, SOLAPI_TPL_MEETING_SOON(모임 1시간 전 안내), SOLAPI_TPL_START(루틴 시작 안내) (승인된 템플릿 ID)
+//   SOLAPI_SENDER(등록된 발신번호, 숫자만), SOLAPI_TPL_PARTICIPATION, SOLAPI_TPL_VERIFY, SOLAPI_TPL_VERIFY_STUDENT(재학생 서류 승인), SOLAPI_TPL_MEETING, SOLAPI_TPL_MEETING_SOON(모임 1시간 전 안내), SOLAPI_TPL_START(루틴 시작 안내), SOLAPI_TPL_MIDWAY(루틴 중간 응원) (승인된 템플릿 ID)
 // 비밀값이 없으면 아무것도 보내지 않고 로그만 남김(설정 전에 DB 트리거가 먼저 켜져 있어도 안전)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -93,11 +95,11 @@ Deno.serve(async (req) => {
   let body: { kind?: string; user_id?: string; routine_id?: number; meeting?: string };
   try { body = await req.json(); } catch { return json(400, { error: "JSON 본문이 필요해요" }); }
   const { kind, user_id } = body;
-  if (!user_id || (kind !== "participation_approved" && kind !== "verify_approved" && kind !== "meeting_day" && kind !== "meeting_soon" && kind !== "routine_start")) {
-    return json(400, { error: "kind(participation_approved|verify_approved|meeting_day|meeting_soon|routine_start)와 user_id가 필요해요" });
+  if (!user_id || (kind !== "participation_approved" && kind !== "verify_approved" && kind !== "meeting_day" && kind !== "meeting_soon" && kind !== "routine_start" && kind !== "routine_midway")) {
+    return json(400, { error: "kind(participation_approved|verify_approved|meeting_day|meeting_soon|routine_start|routine_midway)와 user_id가 필요해요" });
   }
-  if (kind === "routine_start" && !body.routine_id) {
-    return json(400, { error: "routine_start는 routine_id가 필요해요" });
+  if ((kind === "routine_start" || kind === "routine_midway") && !body.routine_id) {
+    return json(400, { error: "routine_start·routine_midway는 routine_id가 필요해요" });
   }
   if ((kind === "meeting_day" || kind === "meeting_soon") && (!body.routine_id || (body.meeting !== "kickoff" && body.meeting !== "closing"))) {
     return json(400, { error: "meeting_day·meeting_soon은 routine_id와 meeting(kickoff|closing)이 필요해요" });
@@ -116,11 +118,13 @@ Deno.serve(async (req) => {
     : kind === "meeting_day" ? env("SOLAPI_TPL_MEETING")
     : kind === "meeting_soon" ? env("SOLAPI_TPL_MEETING_SOON")
     : kind === "routine_start" ? env("SOLAPI_TPL_START")
+    : kind === "routine_midway" ? env("SOLAPI_TPL_MIDWAY")
     : isStudent ? env("SOLAPI_TPL_VERIFY_STUDENT") : env("SOLAPI_TPL_VERIFY");
   const key = kind === "participation_approved" ? `routine:${body.routine_id ?? ""}`
     : kind === "meeting_day" ? `meeting:${body.routine_id}:${body.meeting}`
     : kind === "meeting_soon" ? `meeting_soon:${body.routine_id}:${body.meeting}`
-    : kind === "routine_start" ? `start:${body.routine_id}` : "verify";
+    : kind === "routine_start" ? `start:${body.routine_id}`
+    : kind === "routine_midway" ? `midway:${body.routine_id}` : "verify";
   if (!apiKey || !apiSecret || !pfId || !sender || !templateId) {
     await log(user_id, kind, key, "skipped", "비밀값(SOLAPI_*)이 아직 설정되지 않음");
     return json(200, { ok: false, skipped: "not_configured" });
@@ -158,6 +162,21 @@ Deno.serve(async (req) => {
     if (!r) { await log(user_id, kind, key, "failed", "루틴을 찾지 못함", tail); return json(404, { error: "루틴 없음" }); }
     variables = { "#{이름}": name, "#{루틴명}": r.title, "#{루틴번호}": String(body.routine_id) };
     text = `[한끗루틴] ${name}님, 오늘부터 루틴이 시작돼요! 앱에서 첫 인증을 남겨 보세요.`;
+  } else if (kind === "routine_midway") {
+    const { data: r } = await supabase.from("routines")
+      .select("title,start_date,end_date,is_free,completion_ratio_pct").eq("id", body.routine_id!).single();
+    const { data: rp } = await supabase.from("routine_participants")
+      .select("duration_days").eq("routine_id", body.routine_id!).eq("user_id", user_id).single();
+    const { count } = await supabase.from("certifications")
+      .select("id", { count: "exact", head: true }).eq("routine_id", body.routine_id!).eq("user_id", user_id);
+    if (!r) { await log(user_id, kind, key, "failed", "루틴을 찾지 못함", tail); return json(404, { error: "루틴 없음" }); }
+    const days = r.is_free ? (rp?.duration_days ?? 0)
+      : Math.round((Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400000) + 1;
+    const goal = Math.max(1, Math.floor(days * (r.completion_ratio_pct ?? 67) / 100));
+    const cnt = count ?? 0, need = goal - cnt;
+    if (need <= 0) { await log(user_id, kind, key, "skipped", "이미 완주 기준 달성", tail); return json(200, { ok: false, skipped: "goal_met" }); }
+    variables = { "#{이름}": name, "#{루틴명}": r.title, "#{인증수}": String(cnt), "#{남은인증}": String(need), "#{루틴번호}": String(body.routine_id) };
+    text = `[한끗루틴] ${name}님, 루틴 절반 왔어요! 완주 기준까지 ${need}번 남았어요. 오늘도 한끗!`;
   } else if (kind === "meeting_day" || kind === "meeting_soon") {
     const { data: r } = await supabase.from("routines")
       .select("title,kickoff_at,closing_at").eq("id", body.routine_id!).single();

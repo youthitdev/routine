@@ -6122,3 +6122,58 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ════════ 2026-12-16c: 루틴 중간(절반) 동기부여 알림 — 매일 19시(한국시간)
+-- · 대상: 승인된 참여자(담당 끗짱·참관 제외), 6일 이상 루틴만. 자유루틴은 개인 기간(승인일부터 duration_days일)
+-- · 중간 날 = 시작일 + (전체일수 올림/2 - 1). 예: 14일 루틴 → 7일째, 15일 → 8일째
+-- · 완주 기준 = floor(전체일수 × completion_ratio_pct / 100) (on_cert_nadaeum_payout과 같음)
+--   ① 이미 채움 → 앱 푸시(축하)  ② 남은 날을 다 하면 채울 수 있음 → 알림톡 + 앱 푸시  ③ 채우기 어려움 → 앱 푸시(응원)
+-- · 알림톡은 send-alimtalk kind='routine_midway'(SOLAPI_TPL_MIDWAY 설정 전에는 기록만 남기고 안 보냄)
+CREATE OR REPLACE FUNCTION send_midway_notices() RETURNS void AS $$
+DECLARE
+  m record;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  days int; goal int; cnt int; left_days int; need int; mid date; lnk text;
+BEGIN
+  FOR m IN
+    SELECT rp.routine_id, rp.user_id, r.title, coalesce(r.completion_ratio_pct, 67) AS ratio,
+           CASE WHEN coalesce(r.is_free, false) THEN (rp.approved_at AT TIME ZONE 'UTC')::date ELSE r.start_date END AS s,
+           CASE WHEN coalesce(r.is_free, false) THEN rp.duration_days ELSE (r.end_date - r.start_date + 1) END AS d
+      FROM routine_participants rp JOIN routines r ON r.id = rp.routine_id
+      JOIN profiles p ON p.id = rp.user_id
+     WHERE rp.status = 'approved' AND coalesce(r.archived, false) = false
+       AND p.role = 'youth' AND rp.user_id IS DISTINCT FROM r.led_by
+  LOOP
+    CONTINUE WHEN m.s IS NULL OR m.d IS NULL OR m.d < 6;
+    days := m.d;
+    mid := m.s + ((days + 1) / 2 - 1);
+    CONTINUE WHEN today <> mid;
+    lnk := '/routine/?routine=' || m.routine_id;
+    CONTINUE WHEN EXISTS (SELECT 1 FROM notifications WHERE user_id = m.user_id AND link = lnk AND title LIKE '%절반%');
+    goal := GREATEST(1, floor(days * m.ratio / 100.0)::int);
+    SELECT count(*) INTO cnt FROM certifications WHERE routine_id = m.routine_id AND user_id = m.user_id;
+    left_days := (m.s + days - 1) - today + 1;   -- 오늘 포함 남은 날
+    need := goal - cnt;
+    BEGIN
+      IF need <= 0 THEN
+        PERFORM notify_push(m.user_id, '🎉 벌써 절반, 완주 기준도 달성!',
+          '"' || m.title || '" ' || cnt || '일 인증으로 완주 기준을 채웠어요. 남은 기간도 한끗씩 이어가 봐요!', lnk);
+      ELSIF need <= left_days THEN
+        PERFORM notify_alimtalk(m.user_id, 'routine_midway', m.routine_id);
+        PERFORM notify_push(m.user_id, '💪 루틴 절반 왔어요!',
+          '"' || m.title || '" 지금까지 ' || cnt || '일 인증! 완주 기준까지 ' || need || '번 남았어요.', lnk);
+      ELSE
+        PERFORM notify_push(m.user_id, '🌱 루틴 절반 왔어요',
+          '"' || m.title || '" 남은 ' || left_days || '일도 함께해요. 오늘 한끗부터 다시 시작해 볼까요?', lnk);
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'send_midway_notices 실패(무시): %', SQLERRM;
+    END;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION send_midway_notices() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION send_midway_notices() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION send_midway_notices() FROM anon;
+SELECT cron.unschedule('hankkut-midway') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-midway');
+SELECT cron.schedule('hankkut-midway', '0 10 * * *', 'SELECT send_midway_notices()');
