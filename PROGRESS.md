@@ -2109,3 +2109,7 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 절반 되는 날 19시(KST), 6일 이상 루틴, 자유루틴은 개인 기간. 기준 달성자 → 축하 푸시 / 남은 날로 달성 가능 → 알림톡(routine_midway)+푸시 / 어려움 → 응원 푸시
 - send-alimtalk에 kind=routine_midway 추가(변수 #{이름}·#{루틴명}·#{인증수}·#{남은인증}·#{루틴번호}, env SOLAPI_TPL_MIDWAY)
 - send-alimtalk 재배포 완료(2026-12-16). 남음: 솔라피 「루틴 중간 응원」 템플릿 검수 → `supabase secrets set SOLAPI_TPL_MIDWAY=…`
+
+### 배너 하나로 (2026-12-16, 마이그레이션 2026-12-16d 실행 완료)
+- `banners.show_on`(routine/youthit/both, 기존 배너는 routine). 관리자 「📢 배너」에 보일 곳 선택·유스-잇 미리보기·목록 칸
+- 한끗루틴은 routine·both만, 유스-잇 홈 슬라이드는 youthit·both 배너를 먼저 + 프로그램 소개 3장(이미지 배너는 사진 꽉 채움, 없으면 색 배경+📢). routine:ID 링크 → 유스-잇 `#program-ID`

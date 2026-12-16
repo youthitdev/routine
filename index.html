@@ -2829,7 +2829,9 @@ function openNotices() {
 
 // 홈 화면 홍보 배너 (관리자 등록, 루틴 홍보/공지/외부 링크 등 자유롭게)
 async function loadBanners() {
-  const { data } = await sb.from('banners').select('*').eq('active', true).order('sort_order', { ascending: true }).limit(10);
+  // 보일 곳(show_on)이 한끗루틴·둘 다인 배너만(2026-12-16d). 칸이 아직 없으면 예전처럼 전부
+  let { data, error } = await sb.from('banners').select('*').eq('active', true).in('show_on', ['routine', 'both']).order('sort_order', { ascending: true }).limit(10);
+  if (error) ({ data } = await sb.from('banners').select('*').eq('active', true).order('sort_order', { ascending: true }).limit(10));
   state.banners = data || [];
 }
 // 편지는 letters 테이블 실데이터 연결 — RLS(letters_select)가 보낸 사람 본인 또는

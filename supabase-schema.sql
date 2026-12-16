@@ -6177,3 +6177,9 @@ REVOKE EXECUTE ON FUNCTION send_midway_notices() FROM authenticated;
 REVOKE EXECUTE ON FUNCTION send_midway_notices() FROM anon;
 SELECT cron.unschedule('hankkut-midway') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-midway');
 SELECT cron.schedule('hankkut-midway', '0 10 * * *', 'SELECT send_midway_notices()');
+
+-- ════════ 2026-12-16d: 배너 하나로 — 보일 곳(한끗루틴 / 유스-잇 / 둘 다)
+-- · 기존 배너는 'routine'(지금처럼 한끗루틴에만). 유스-잇 홈 슬라이드는 youthit·both 배너를 먼저, 그 뒤에 프로그램 소개 3장
+-- · 읽기 권한은 기존 banners_select(active = true) 그대로 — 유스-잇은 비로그인(anon)으로 읽음
+ALTER TABLE banners ADD COLUMN IF NOT EXISTS show_on text NOT NULL DEFAULT 'routine'
+  CHECK (show_on IN ('routine', 'youthit', 'both'));
