@@ -2108,4 +2108,4 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 ### 루틴 중간 응원 알림 (2026-12-16, 마이그레이션 2026-12-16c 실행 완료 · cron hankkut-midway jobid 13)
 - 절반 되는 날 19시(KST), 6일 이상 루틴, 자유루틴은 개인 기간. 기준 달성자 → 축하 푸시 / 남은 날로 달성 가능 → 알림톡(routine_midway)+푸시 / 어려움 → 응원 푸시
 - send-alimtalk에 kind=routine_midway 추가(변수 #{이름}·#{루틴명}·#{인증수}·#{남은인증}·#{루틴번호}, env SOLAPI_TPL_MIDWAY)
-- 남음: send-alimtalk 재배포(사용자), 솔라피 「루틴 중간 응원」 템플릿 검수 → `supabase secrets set SOLAPI_TPL_MIDWAY=…`
+- send-alimtalk 재배포 완료(2026-12-16). 남음: 솔라피 「루틴 중간 응원」 템플릿 검수 → `supabase secrets set SOLAPI_TPL_MIDWAY=…`
