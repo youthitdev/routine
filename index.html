@@ -437,7 +437,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   .rg-empty br { display: none; }
   #homeBannerArea > div { height: 92px !important; }   /* 오른쪽 칸(300px)에서 글이 긴 배너도 답답하지 않게 */
   /* 휴대폰용 줄바꿈(\n)·오른쪽 정렬이 좁은 칸에서 들쭉날쭉해져서, PC에선 왼쪽 정렬로 고르게 흘림 */
-  #homeBannerArea .hb-text { left: 16px !important; right: 16px !important; top: 16px !important; bottom: auto !important; max-width: none !important; text-align: left !important; }
+  #homeBannerArea .hb-text { left: 16px !important; }
   #homeBannerArea .hb-line { white-space: normal !important; line-height: 1.45 !important; }
   /* MY(청소년): 왼쪽 = 숫자·달력·AI 리포트, 오른쪽 320px = 프로필·서류·포인트·메뉴 */
   #page-my { max-width: 1080px; }
@@ -2959,6 +2959,12 @@ const BANNER_PASTELS = [
   { bg: '#EAF3DE', text: '#3B6D11' }, // 그린
   { bg: '#FBEAF0', text: '#993556' }, // 레드/핑크
 ];
+// 배너 오른쪽 그림(2026-12-16e): https 주소면 투명 PNG 그림, 아니면 이모지
+function _bannerSideHtml(side) {
+  if (!side) return '';
+  if (/^https:\/\//.test(side)) return `<img src="${side.replace(/"/g, '&quot;')}" alt="" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);height:112%;max-width:40%;object-fit:contain;pointer-events:none;">`;
+  return `<div style="position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:42px;line-height:1;pointer-events:none;">${side.replace(/[<>&"]/g, '')}</div>`;
+}
 function _renderBannerSlide(el) {
   const b = (state.banners || [])[_bannerRotateIdx];
   if (!b) return;
@@ -2979,13 +2985,14 @@ function _renderBannerSlide(el) {
   const dotOn = !imgUrl ? pastel.text : (isDark ? '#1a1a1a' : '#fff');
   const dotOff = !imgUrl ? 'rgba(0,0,0,0.18)' : (isDark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.45)');
   const dots = (state.banners||[]).length>1
-    ? `<div style="position:absolute;left:12px;bottom:12px;display:flex;gap:4px;">${(state.banners||[]).map((_,i)=>`<span style="width:5px;height:5px;border-radius:50%;background:${i===_bannerRotateIdx?dotOn:dotOff};"></span>`).join('')}</div>`
+    ? `<div style="position:absolute;left:50%;transform:translateX(-50%);bottom:6px;display:flex;gap:4px;">${(state.banners||[]).map((_,i)=>`<span style="width:5px;height:5px;border-radius:50%;background:${i===_bannerRotateIdx?dotOn:dotOff};"></span>`).join('')}</div>`
     : '';
   el.innerHTML = `<div ${b.link_url ? 'onclick="openHomeBanner()"' : ''} style="position:relative;height:75px;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06);cursor:${b.link_url ? 'pointer' : 'default'};touch-action:pan-y;">
     ${bgBlock}
     ${scrim}
     ${dots}
-    <div class="hb-text" style="position:absolute;right:12px;bottom:10px;max-width:72%;text-align:right;">
+    ${_bannerSideHtml(b.side_image)}
+    <div class="hb-text" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);max-width:${b.side_image ? '64%' : '88%'};text-align:left;">
       <div class="hb-line" style="font-size:13px;font-weight:700;color:${textColor};${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.title}</div>
       ${b.body ? `<div class="hb-line" style="font-size:11.5px;color:${textColor};opacity:${imgUrl?0.9:0.85};margin-top:2px;line-height:1.35;${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.body}</div>` : ''}
     </div>

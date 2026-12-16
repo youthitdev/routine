@@ -6183,3 +6183,7 @@ SELECT cron.schedule('hankkut-midway', '0 10 * * *', 'SELECT send_midway_notices
 -- · 읽기 권한은 기존 banners_select(active = true) 그대로 — 유스-잇은 비로그인(anon)으로 읽음
 ALTER TABLE banners ADD COLUMN IF NOT EXISTS show_on text NOT NULL DEFAULT 'routine'
   CHECK (show_on IN ('routine', 'youthit', 'both'));
+
+-- ════════ 2026-12-16e: 배너 오른쪽 그림(side_image) — 투명 PNG 주소 또는 이모지 1개. 비우면 글씨만
+-- · 한끗루틴 홈 배너는 글씨 왼쪽·그림 오른쪽으로 바뀜, 유스-잇 슬라이드는 오른쪽 동그라미 자리에 그림
+ALTER TABLE banners ADD COLUMN IF NOT EXISTS side_image text;

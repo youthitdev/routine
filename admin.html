@@ -641,6 +641,15 @@
       <div id="bnImagePreviewWrap" style="display:none;margin-bottom:8px;">
         <span class="img-wrap"><img id="bnImagePreview" style="max-height:80px;max-width:100%;border-radius:8px;display:block;"><button type="button" class="img-x" onclick="clearBannerImage()" aria-label="이미지 삭제" title="이미지 삭제">✕</button></span>
       </div>
+      <div style="margin-bottom:10px;">
+        <div style="font-size:12px;color:#888;margin-bottom:6px;font-weight:600;">오른쪽 그림 <span style="color:#aaa;font-weight:400;">(선택 · 배경이 투명한 PNG 또는 이모지 1개 · 비우면 글씨만)</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="bnSide" oninput="_updateBannerPreview()" placeholder="이모지(예: 🎁 🙋 🌱) 또는 그림 주소" style="flex:1;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          <input type="file" id="bnSideFile" accept="image/png,image/webp,image/*" style="display:none;" onchange="handleBannerSideUpload(event)">
+          <button type="button" onclick="document.getElementById('bnSideFile').click()" style="padding:9px 14px;background:#fff;color:#2E33BC;border:1px solid #2E33BC;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">🖼️ 그림 업로드</button>
+        </div>
+        <div id="bnSideQuick" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div>
+      </div>
       <div style="margin-bottom:8px;">
         <div style="font-size:12px;color:#888;margin-bottom:6px;">기본 배경 <span style="color:#aaa;">(이미지를 안 올릴 때 골라 쓸 수 있어요 · 누르면 글씨 색상도 어울리게 바뀌어요)</span></div>
         <div id="bnBgSwatches" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
@@ -2659,6 +2668,7 @@ async function renderBannerView() {
   bannerRows = data || [];
   renderBannerList();
   if (!editingBannerId) setBannerWhere(bnWhere);
+  _renderBannerSideQuick();
   _renderBannerBgSwatches();
   _updateBannerPreview();
   const sel = document.getElementById('bnRoutineSelect');
@@ -2707,6 +2717,24 @@ function _updateBannerRoutineImageHint() {
   } else {
     hint.style.display = 'none';
   }
+}
+// 오른쪽 그림 업로드(배너 이미지와 같은 banner-images 버킷)
+async function handleBannerSideUpload(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const ext = (file.name.split('.').pop() || 'png').toLowerCase();
+  const path = `side_${Date.now()}.${ext}`;
+  const { error: upErr } = await sb.storage.from('banner-images').upload(path, file);
+  if (upErr) { alert('그림 업로드 실패: ' + upErr.message); return; }
+  document.getElementById('bnSide').value = sb.storage.from('banner-images').getPublicUrl(path).data.publicUrl;
+  _updateBannerPreview();
+}
+const BN_SIDE_QUICK = ['🎁', '🙋', '🌱', '📣', '🎉', '🏃', '📸', '💌'];
+function _renderBannerSideQuick() {
+  const el = document.getElementById('bnSideQuick'); if (!el) return;
+  el.innerHTML = BN_SIDE_QUICK.map(e => `<button type="button" onclick="document.getElementById('bnSide').value='${e}';_updateBannerPreview()" style="width:36px;height:36px;border:1px solid #ddd;border-radius:8px;background:#fff;font-size:20px;cursor:pointer;">${e}</button>`).join('')
+    + `<button type="button" onclick="document.getElementById('bnSide').value='';_updateBannerPreview()" style="padding:0 10px;height:36px;border:1px solid #ddd;border-radius:8px;background:#fff;font-size:12px;color:#888;cursor:pointer;">없음</button>`;
 }
 async function handleBannerImageUpload(e) {
   const file = e.target.files[0];
@@ -2793,19 +2821,30 @@ function _updateBannerPreview() {
   const scrim = !img ? '' : isDark
     ? `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0) 40%,rgba(255,255,255,0.6) 100%);"></div>`
     : `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,0.55) 100%);"></div>`;
+  const side = (document.getElementById('bnSide')?.value || '').trim();
   const yi = document.getElementById('bnPreviewYi');
-  if (yi) yi.innerHTML = bnWhere === 'routine' ? '' : _bannerPreviewYi(title, body, img, isDark);
+  if (yi) yi.innerHTML = bnWhere === 'routine' ? '' : _bannerPreviewYi(title, body, img, isDark, side);
   box.style.display = bnWhere === 'youthit' ? 'none' : '';
   box.innerHTML = `<div style="font-size:11px;color:#aaa;margin-bottom:4px;">🌱 한끗루틴 홈</div><div style="position:relative;height:75px;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06);">
-    ${bg}${scrim}
-    <div style="position:absolute;right:12px;bottom:10px;max-width:72%;text-align:right;">
+    ${bg}${scrim}${_bnSideHtml(side, false)}
+    <div style="position:absolute;left:14px;top:50%;transform:translateY(-50%);max-width:${side ? '64%' : '88%'};text-align:left;">
       <div style="font-size:13px;font-weight:700;color:${color};${shadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${esc(title.trim()) || '<span style="opacity:.45;">제목을 입력하면 여기에 보여요</span>'}</div>
       ${body.trim() ? `<div style="font-size:11.5px;color:${color};opacity:${img ? 0.9 : 0.85};margin-top:2px;line-height:1.35;${shadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${esc(body.trim())}</div>` : ''}
     </div>
   </div>`;
 }
 // 유스-잇 홈 슬라이드 미리보기(유스-잇 index.html의 배너 슬라이드와 같은 모양)
-function _bannerPreviewYi(title, body, img, isDark) {
+function _bnSideHtml(side, yi) {
+  if (!side) return '';
+  const esc = t => String(t).replace(/[<>&"]/g, '');
+  if (/^https?:\/\//.test(side)) return yi
+    ? `<img src="${esc(side)}" style="position:absolute;right:4%;top:50%;transform:translateY(-50%);height:88%;max-width:38%;object-fit:contain;">`
+    : `<img src="${esc(side)}" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);height:112%;max-width:40%;object-fit:contain;">`;
+  return yi
+    ? `<div style="position:absolute;right:8%;top:50%;transform:translateY(-50%);width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:60px;">${esc(side)}</div>`
+    : `<div style="position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:42px;line-height:1;">${esc(side)}</div>`;
+}
+function _bannerPreviewYi(title, body, img, isDark, side) {
   const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const t = esc(title.trim()) || '<span style="opacity:.45;">제목을 입력하면 여기에 보여요</span>';
   const link = document.getElementById('bnLink').value.trim();
@@ -2814,7 +2853,7 @@ function _bannerPreviewYi(title, body, img, isDark) {
     ? `<img src="${esc(img)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;"><div style="position:absolute;inset:0;background:linear-gradient(90deg,${isDark ? 'rgba(255,255,255,.85),rgba(255,255,255,.1)' : 'rgba(0,0,0,.6),rgba(0,0,0,.05)'} 75%);"></div>`
     : `<div style="position:absolute;inset:0;background:linear-gradient(120deg,#E3E6FF,#fff 130%);"></div>`;
   return `<div style="font-size:11px;color:#aaa;margin-bottom:4px;">🏠 유스-잇 홈 (PC 기준 축소 · 휴대폰에선 세로로 길어져요)</div>
-    <div style="position:relative;width:560px;max-width:100%;height:190px;border-radius:20px;overflow:hidden;">${bg}
+    <div style="position:relative;width:560px;max-width:100%;height:190px;border-radius:20px;overflow:hidden;">${bg}${_bnSideHtml(side, true)}
       <div style="position:relative;padding:22px 26px;display:flex;flex-direction:column;gap:6px;height:100%;box-sizing:border-box;justify-content:center;max-width:70%;">
         <div style="font-size:22px;font-weight:800;color:${col};line-height:1.25;white-space:pre-line;word-break:keep-all;">${t}</div>
         ${body.trim() ? `<div style="font-size:13px;color:${col};opacity:.85;white-space:pre-line;">${esc(body.trim())}</div>` : ''}
@@ -2842,6 +2881,7 @@ function startEditBanner(id) {
   document.getElementById('bnBodyCount').textContent = (b.body || '').length;
   document.getElementById('bnImage').value = b.image_url || '';
   document.getElementById('bnLink').value = b.link_url || '';
+  document.getElementById('bnSide').value = b.side_image || '';
   document.getElementById('bnOrder').value = b.sort_order;
   _showBannerImagePreview(b.image_url);
   _updateBannerRoutineImageHint();
@@ -2855,7 +2895,7 @@ function startEditBanner(id) {
 }
 function cancelEditBanner() {
   editingBannerId = null;
-  ['bnTitle', 'bnBody', 'bnImage', 'bnLink'].forEach(id => document.getElementById(id).value = '');
+  ['bnTitle', 'bnBody', 'bnImage', 'bnLink', 'bnSide'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('bnBodyCount').textContent = '0';
   document.getElementById('bnOrder').value = '0';
   _showBannerImagePreview(null);
@@ -3071,7 +3111,8 @@ async function submitBanner() {
   const link_url = document.getElementById('bnLink').value.trim();
   const sort_order = parseInt(document.getElementById('bnOrder').value) || 0;
   if (!title) { alert('제목을 입력해주세요.'); return; }
-  const payload = { title, body: body || null, image_url: image_url || null, link_url: link_url || null, sort_order, text_color: bnTextColor, show_on: bnWhere };
+  const side_image = document.getElementById('bnSide').value.trim();
+  const payload = { title, body: body || null, image_url: image_url || null, link_url: link_url || null, sort_order, text_color: bnTextColor, show_on: bnWhere, side_image: side_image || null };
   const { error } = editingBannerId
     ? await sb.from('banners').update(payload).eq('id', editingBannerId)
     : await sb.from('banners').insert(payload);
