@@ -106,7 +106,8 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .tab-page.active { display: block; }
 .scroll-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
 .my-top, .my-main, .my-bottom, .ct-main, .ct-side, .ct-list { display: contents; }
-.comm-side { display: none; }   /* 커뮤니티 오른쪽 칸 — PC에서만 */   /* MY 묶음: 휴대폰에선 없는 것처럼, PC에선 두 칸 */
+.comm-side { display: none; }
+.lbl-pc { display: none; }   /* PC에서만 보이는 탭 이름(MY → 내 루틴) */   /* 커뮤니티 오른쪽 칸 — PC에서만 */   /* MY 묶음: 휴대폰에선 없는 것처럼, PC에선 두 칸 */
 
 /* 공통 컴포넌트 */
 .section-card { background: #fff; border-radius: 16px; border: 0.5px solid #e8e8e8; overflow: hidden; }
@@ -453,6 +454,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   #page-comm > #commFilter { padding: 0 0 12px !important; }
   #page-comm > #postList { padding: 0 0 20px !important; gap: 12px !important; }
   #page-comm > button[onclick*="openCommWriteWithRoutine"] { display: none !important; }
+  /* 사람 단위(포인트·상점·내 정보)는 유스-잇 「내 기록」으로 — PC의 MY 탭은 「내 루틴」(2026-12-16) */
+  #nav-my .lbl-m { display: none; } #nav-my .lbl-pc { display: inline; }
+  #page-my .my-points-card { cursor: pointer; }
   /* 아래에서 올라오던 창 → 화면 가운데 창 */
   .sheet-bg { align-items: center; }
   .sheet { max-width: 560px; border-radius: 20px; padding-bottom: 24px; max-height: 80vh; transform: translateY(24px); }
@@ -911,7 +915,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <div id="verifyCard"></div>
           <input type="file" id="verifyDocInput" accept="image/*,.pdf" style="display:none;" onchange="handleVerifyDoc(event)">
           <div style="display:flex;gap:8px;">
-            <div style="flex:1;min-width:0;background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;">
+            <div class="my-points-card" onclick="_goRecord('points')" style="flex:1;min-width:0;background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;">
               <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;">내 나다움 포인트</div>
               <div style="font-size:24px;font-weight:700;color:white;margin-bottom:4px;"><span class="nadaeum-val">0N</span></div>
               <div style="font-size:10px;color:rgba(255,255,255,0.6);line-height:1.4;">인증 +10N(루틴별 상이) · 댓글 +1N · 후기 +30N</div>
@@ -1127,7 +1131,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         </span>
         <span>커뮤니티</span>
       </div>
-      <div class="nav-item" id="nav-my" onclick="switchTab('my')"><i class="ti ti-user"></i><span>MY</span></div>
+      <div class="nav-item" id="nav-my" onclick="switchTab('my')"><i class="ti ti-user"></i><span class="lbl-m">MY</span><span class="lbl-pc">내 루틴</span></div>
     </div>
     <div id="kkutjjangNav" style="display:none;contents;">
       <div class="nav-item active" id="knav-home" onclick="kSwitchTab('home')"><i class="ti ti-home"></i><span>홈</span></div>
@@ -5161,7 +5165,13 @@ function renderNadaeum() {
 }
 
 // ── 상점 ─────────────────────────────
+// PC에선 포인트·상점을 유스-잇 「내 기록」에서(같은 데이터). 휴대폰 앱은 앱 안 상점 창 그대로(2026-12-16 결정)
+function _goRecord(tab) {
+  if (window.matchMedia(_PC_MQ).matches) { location.href = '/#' + tab; return true; }
+  return false;
+}
 async function openShop() {
+  if (_goRecord('shop')) return;
   document.getElementById('shopMyNadaeum').textContent = (state.youth.nadaeum||0)+'N';
   document.getElementById('shopRewardList').innerHTML = `<div style="padding:20px;text-align:center;font-size:13px;color:#aaa;">불러오는 중...</div>`;
   document.getElementById('shopMyRedemptions').innerHTML = '';
