@@ -2125,3 +2125,9 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 상점 배너 재료(배경 jpg, 선물상자 투명 png)는 사용자 다운로드 폴더에 전달
 - (2026-12-17) 「루틴 중간 응원」 템플릿 승인, SOLAPI_TPL_MIDWAY 등록 완료 → 알림톡 발송 켜짐. 실발송은 다음 루틴 절반 날 alimtalk_log로 확인
 - (2026-12-17) 상점 배너 등록(id 6, 맨 앞 sort 0, 보일 곳 둘 다, 연결 shop, 배경 banner-bg/shop-bg.jpg + 오른쪽 그림 banner-bg/shop-gift.png). 기존 배너 3·4·5에 오른쪽 이모지 🙋🌱🏃
+
+### PC 유스-잇 ↔ 한끗루틴 자연스럽게 오가기 (2026-12-17)
+- 두 사이트 모두 PC 조건(1024px 이상 또는 마우스 쓰는 720px 이상)에서 교차 문서 View Transition(`@view-transition { navigation: auto }`), 위쪽 메뉴에 `view-transition-name: yi-top` → 메뉴는 고정, 내용만 0.18초 전환
+- 한끗루틴 #yiTop을 유스-잇 .top과 픽셀 단위로 맞춤(Jua 28px 로고, 15px 메뉴, 높이 68.6px, 로그인·가입하기 버튼, 역할 칩, 38px 아바타). 같은 Google Fonts 주소라 캐시 공유
+- PC 한끗루틴은 파란 시작 화면(2초) 생략
+- Speculation Rules: 유스-잇은 /routine/* 링크, 한끗루틴은 유스-잇(/) 링크를 마우스 올리면 미리 불러옴
