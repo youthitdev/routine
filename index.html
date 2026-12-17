@@ -438,6 +438,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   #homeBannerArea > div { height: 92px !important; }   /* 오른쪽 칸(300px)에서 글이 긴 배너도 답답하지 않게 */
   /* 휴대폰용 줄바꿈(\n)·오른쪽 정렬이 좁은 칸에서 들쭉날쭉해져서, PC에선 왼쪽 정렬로 고르게 흘림 */
   #homeBannerArea .hb-text { left: 16px !important; }
+  /* 오른쪽 그림이 있으면 그림과 겹치지 않게 글 폭을 줄이고, 관리자가 넣은 줄바꿈(\n)을 그대로 살림 */
+  #homeBannerArea .hb-text.has-side { max-width: 60% !important; }
+  #homeBannerArea .hb-text.has-side .hb-line { white-space: pre-line !important; }
   #homeBannerArea .hb-line { white-space: normal !important; line-height: 1.45 !important; }
   /* MY(청소년): 왼쪽 = 숫자·달력·AI 리포트, 오른쪽 320px = 프로필·서류·포인트·메뉴 */
   #page-my { max-width: 1080px; }
@@ -2992,7 +2995,7 @@ function _renderBannerSlide(el) {
     ${scrim}
     ${dots}
     ${_bannerSideHtml(b.side_image)}
-    <div class="hb-text" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);max-width:${b.side_image ? '64%' : '88%'};text-align:left;">
+    <div class="hb-text${b.side_image ? ' has-side' : ''}" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);max-width:${b.side_image ? '64%' : '88%'};text-align:left;">
       <div class="hb-line" style="font-size:13px;font-weight:700;color:${textColor};${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.title}</div>
       ${b.body ? `<div class="hb-line" style="font-size:11.5px;color:${textColor};opacity:${imgUrl?0.9:0.85};margin-top:2px;line-height:1.35;${textShadow}white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;">${b.body}</div>` : ''}
     </div>
