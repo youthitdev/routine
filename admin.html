@@ -580,7 +580,7 @@
       </div>
       <div style="overflow-x:auto;">
         <table>
-          <thead><tr><th style="width:24px;"><input type="checkbox" id="redemptionCheckAll" onchange="toggleAllRedemptions(this)"></th><th>신청자</th><th>연락처(받을 번호)</th><th>리워드</th><th>신청일</th><th>상태</th><th></th></tr></thead>
+          <thead><tr><th style="width:24px;"><input type="checkbox" id="redemptionCheckAll" onchange="toggleAllRedemptions(this)"></th><th>신청자</th><th>연락처(받을 번호)</th><th>리워드</th><th>신청일</th><th>상태</th><th>발송 메모</th><th></th></tr></thead>
           <tbody id="redemptionListBody"></tbody>
         </table>
       </div>
@@ -920,7 +920,7 @@ async function enter() {
   await loadData();
   // 알림을 눌러 들어온 경우(?tab=…) 그 탭으로 바로 이동, 아니면(접속·새로고침) 루틴 탭에서 시작
   const _t = new URLSearchParams(location.search).get('tab');
-  const _okT = _t && document.getElementById('tab' + {youth:'Youth',kkutjjang:'Kk',observer:'Obs',routine:'Routine'}[_t] + 'Btn');
+  const _okT = _t && document.getElementById('tab' + {youth:'Youth',kkutjjang:'Kk',observer:'Obs',routine:'Routine',reward:'Reward'}[_t] + 'Btn');
   switchTab(_okT ? _t : 'routine');
   // 알림 링크의 ?tab=…을 쓴 뒤 주소에서 지움 — 안 지우면 새로고침해도 계속 그 탭으로 열림
   if (_t) { try { const u = new URL(location.href); u.searchParams.delete('tab'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) {} }
@@ -2572,10 +2572,11 @@ function renderRedemptionList() {
       <td>${rd.ship_phone ? `${rd.ship_phone}${rd.phone_differs ? ' <span class="pill" style="background:#FFF3CD;color:#856404;">가입 번호와 다름</span>' : ''}` : (p.phone || '-')}</td>
       <td>${rw ? rw.title : '(삭제된 리워드)'}</td>
       <td>${(rd.requested_at || '').slice(0, 10)}</td>
-      <td><span class="pill" style="background:${rd.status === 'fulfilled' ? '#EAF3DE' : '#FFF3CD'};color:${rd.status === 'fulfilled' ? '#3B6D11' : '#856404'};">${rd.status === 'fulfilled' ? '발송완료' : '대기'}</span></td>
+      <td><span class="pill" style="background:${rd.status === 'fulfilled' ? '#EAF3DE' : '#FFF3CD'};color:${rd.status === 'fulfilled' ? '#3B6D11' : '#856404'};">${rd.status === 'fulfilled' ? '발송완료' : '대기'}</span>${rd.fulfilled_at ? `<div style="font-size:11px;color:#999;margin-top:2px;">${rd.fulfilled_at.slice(0, 10)}</div>` : ''}</td>
+      <td style="font-size:12px;color:#555;max-width:220px;white-space:pre-line;word-break:break-all;">${rd.admin_note ? _escNote(rd.admin_note) : '<span style="color:#ccc;">-</span>'} <button onclick="editRedemptionNote(${rd.id})" title="메모 고치기" style="border:none;background:none;cursor:pointer;font-size:12px;color:#888;">✏️</button></td>
       <td>${isPending ? `<button onclick="fulfillRedemption(${rd.id})" style="padding:5px 10px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:11px;cursor:pointer;">발송완료 처리</button> <button onclick="cancelRedemption(${rd.id})" style="padding:5px 10px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;">회수</button>` : '-'}</td>
     </tr>`;
-  }).join('') : `<tr class="empty-row"><td colspan="7">교환 신청이 없어요</td></tr>`;
+  }).join('') : `<tr class="empty-row"><td colspan="8">교환 신청이 없어요</td></tr>`;
   renderRedemptionBulkBar();
 }
 function toggleAllRedemptions(el) {
@@ -3143,9 +3144,20 @@ function _notifyRedemptionFulfilled(rd) {
     body: rw ? `"${rw.title}" 발송이 완료됐어요.` : '신청하신 리워드 발송이 완료됐어요.',
   }}).catch(() => {});
 }
+// 발송 메모(2026-12-17a): 보낸 상품권·발송 방법 등. 「못 받았어요」 문의 때 확인용, 청소년에게는 안 보임
+function _escNote(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+async function editRedemptionNote(id) {
+  const rd = redemptionRows.find(r => r.id === id); if (!rd) return;
+  const note = prompt('발송 메모 (보낸 상품권, 발송 방법 등)', rd.admin_note || '');
+  if (note === null) return;
+  const { error } = await sb.from('reward_redemptions').update({ admin_note: note.trim() || null }).eq('id', id);
+  if (error) { alert('저장 실패: ' + error.message); return; }
+  await renderRewardView();
+}
 async function fulfillRedemption(id) {
-  if (!confirm('발송 완료로 처리할까요?')) return;
-  const { error } = await sb.from('reward_redemptions').update({ status: 'fulfilled', fulfilled_at: new Date().toISOString() }).eq('id', id);
+  const note = prompt('발송 완료로 처리할까요?\n발송 메모를 남겨 두면 나중에 문의가 와도 확인하기 쉬워요. (선택, 예: 편의점 5천원권 기프티콘 · 카톡 선물)', '');
+  if (note === null) return;
+  const { error } = await sb.from('reward_redemptions').update({ status: 'fulfilled', fulfilled_at: new Date().toISOString(), admin_note: note.trim() || null }).eq('id', id);
   if (error) { alert('처리 실패: ' + error.message); return; }
   const rd = redemptionRows.find(r => r.id === id);
   if (rd) _notifyRedemptionFulfilled(rd);
@@ -3154,8 +3166,9 @@ async function fulfillRedemption(id) {
 async function bulkFulfillRedemptions() {
   const ids = [...document.querySelectorAll('.redemption-check:checked')].map(cb => parseInt(cb.dataset.id));
   if (!ids.length) return;
-  if (!confirm(`선택한 ${ids.length}건을 발송완료로 처리할까요?`)) return;
-  const { error } = await sb.from('reward_redemptions').update({ status: 'fulfilled', fulfilled_at: new Date().toISOString() }).in('id', ids);
+  const note = prompt(`선택한 ${ids.length}건을 발송완료로 처리할까요?\n발송 메모(선택)는 ${ids.length}건 모두에 똑같이 들어가요.`, '');
+  if (note === null) return;
+  const { error } = await sb.from('reward_redemptions').update({ status: 'fulfilled', fulfilled_at: new Date().toISOString(), admin_note: note.trim() || null }).in('id', ids);
   if (error) { alert('처리 실패: ' + error.message); return; }
   ids.forEach(id => {
     const rd = redemptionRows.find(r => r.id === id);

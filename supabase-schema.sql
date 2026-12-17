@@ -6187,3 +6187,28 @@ ALTER TABLE banners ADD COLUMN IF NOT EXISTS show_on text NOT NULL DEFAULT 'rout
 -- ════════ 2026-12-16e: 배너 오른쪽 그림(side_image) — 투명 PNG 주소 또는 이모지 1개. 비우면 글씨만
 -- · 한끗루틴 홈 배너는 글씨 왼쪽·그림 오른쪽으로 바뀜, 유스-잇 슬라이드는 오른쪽 동그라미 자리에 그림
 ALTER TABLE banners ADD COLUMN IF NOT EXISTS side_image text;
+
+-- ════════ 2026-12-17a: 리워드 교환 — 새 신청 관리자 알림 + 발송 메모
+-- · 교환 신청이 들어오면 관리자에게 푸시(관리자 앱은 「🎁 리워드」 탭으로 열림)
+-- · admin_note: 발송완료 처리할 때 운영진이 남기는 메모(보낸 상품권·발송일 등). 청소년에게는 보이지 않음
+ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS admin_note text;
+
+CREATE OR REPLACE FUNCTION on_redemption_notify_admins() RETURNS TRIGGER AS $$
+DECLARE nm text; ttl text; cst int;
+BEGIN
+  SELECT name INTO nm FROM profiles WHERE id = NEW.user_id;
+  SELECT title, cost INTO ttl, cst FROM rewards WHERE id = NEW.reward_id;
+  PERFORM notify_admins(
+    '🎁 리워드 교환 신청',
+    coalesce(nm, '누군가') || '님 · ' || coalesce(ttl, '리워드') || coalesce(' (' || cst || 'N)', ''),
+    '/routine/', ARRAY[NEW.user_id], '/routine/admin.html?tab=reward'
+  );
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'on_redemption_notify_admins 실패(무시): %', SQLERRM;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_redemption_notify_admins ON reward_redemptions;
+CREATE TRIGGER trg_redemption_notify_admins AFTER INSERT ON reward_redemptions
+  FOR EACH ROW EXECUTE FUNCTION on_redemption_notify_admins();
