@@ -1466,7 +1466,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="sheet-handle"></div>
       <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:4px;">🎁 교환 신청</div>
-      <div style="font-size:12.5px;color:#666;line-height:1.6;margin-bottom:14px;"><b id="rwdTitle"></b> · <span id="rwdCost"></span>N이 차감돼요.<br>본인 확인을 위해 이름과 생년월일을 한 번 더 적어 주세요.</div>
+      <div style="font-size:12.5px;color:#666;line-height:1.6;margin-bottom:14px;"><b id="rwdTitle"></b> · <span id="rwdCost"></span>N이 차감돼요.<br>본인 확인을 위해 이름과 생년월일을 한 번 더 적어 주세요.<div style="margin-top:8px;padding:8px 10px;background:#F4F5FF;border-radius:10px;color:#3D3DC8;">📦 상품권은 <b>매달 15일쯤, 말일쯤</b> 두 번 모아서 보내요.<br><span style="font-size:11.5px;color:#666;">오늘 신청하면 <b id="rwdShipDay"></b> 보내 드려요.</span></div></div>
       <div style="margin-bottom:12px;"><div class="field-label">이름(실명)</div><input type="text" id="rwdName" placeholder="이름(실명)" autocomplete="off"></div>
       <div style="margin-bottom:12px;"><div class="field-label">생년월일</div><input type="date" id="rwdBirth"></div>
       <div style="margin-bottom:12px;"><div class="field-label">상품권을 받을 휴대폰번호</div><input type="tel" id="rwdPhone" placeholder="'-' 없이 입력" oninput="rwdPhoneInput()" autocomplete="off"></div>
@@ -5355,6 +5355,20 @@ function renderShopRewards(rewards) {
     </div>`;
   }).join('') : `<div style="padding:20px;text-align:center;font-size:13px;color:#aaa;background:#f5f5f7;border-radius:12px;">아직 교환할 수 있는 리워드가 없어요</div>`;
 }
+// 발송 회차(2026-12-17): 한 달 두 번 — 1~14일 신청 → 15일, 15일~말일 전날 → 말일, 말일 신청 → 다음 달 15일 (한국 시간 기준)
+function _shipDate(iso) {
+  const k = new Date(new Date(iso || Date.now()).getTime() + 9 * 3600e3);
+  const y = k.getUTCFullYear(), m = k.getUTCMonth(), d = k.getUTCDate();
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const t = d < 15 ? new Date(Date.UTC(y, m, 15)) : d < last ? new Date(Date.UTC(y, m, last)) : new Date(Date.UTC(y, m + 1, 15));
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+}
+function _kstMD(iso) { const k = new Date(new Date(iso).getTime() + 9 * 3600e3); return `${k.getUTCMonth() + 1}/${k.getUTCDate()}`; }
+function _shipLabel(iso) { const t = _shipDate(iso); return `${t.m}/${t.d}쯤`; }
+function _shipPassed(iso) {
+  const t = _shipDate(iso), k = new Date(Date.now() + 9 * 3600e3);
+  return Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) > Date.UTC(t.y, t.m - 1, t.d);
+}
 function renderShopRedemptions(redemptions) {
   document.getElementById('shopMyRedemptions').innerHTML = redemptions.length ? redemptions.map(rd => `
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#f5f5f7;border-radius:10px;">
@@ -5362,7 +5376,7 @@ function renderShopRedemptions(redemptions) {
         <div style="font-size:12.5px;color:#111;font-weight:500;">${rd.rewards?.title || '(삭제된 리워드)'}</div>
         <div style="font-size:11px;color:#999;margin-top:1px;">${(rd.requested_at||'').slice(0,10)} 신청</div>
       </div>
-      <span style="font-size:11px;padding:3px 9px;border-radius:10px;background:${rd.status==='fulfilled'?'#EAF3DE':'#FFF3CD'};color:${rd.status==='fulfilled'?'#3B6D11':'#856404'};">${rd.status==='fulfilled'?'발송완료':'대기 중'}</span>
+      <span style="font-size:11px;padding:3px 9px;border-radius:10px;white-space:nowrap;background:${rd.status==='fulfilled'?'#EAF3DE':'#FFF3CD'};color:${rd.status==='fulfilled'?'#3B6D11':'#856404'};">${rd.status==='fulfilled' ? '발송완료' + (rd.fulfilled_at ? ' ' + _kstMD(rd.fulfilled_at) : '') : (_shipPassed(rd.requested_at) ? '곧 보내 드려요' : _shipLabel(rd.requested_at) + ' 발송 예정')}</span>
     </div>`).join('') : `<div style="padding:16px;text-align:center;font-size:12.5px;color:#aaa;">아직 교환한 리워드가 없어요</div>`;
 }
 // 교환 신청: 이름·생년월일을 한 번 더 입력받아 가입 정보와 맞아야 교환됨(서버 guard_redemption이 최종 검증,
@@ -5373,6 +5387,7 @@ function redeemReward(rewardId, cost, title) {
   _redeemCtx = { rewardId, cost, title };
   document.getElementById('rwdTitle').textContent = title;
   document.getElementById('rwdCost').textContent = cost;
+  { const _sd = _shipDate(); document.getElementById('rwdShipDay').textContent = `${_sd.m}월 ${_sd.d}일쯤`; }
   ['rwdName', 'rwdBirth', 'rwdPhone'].forEach(id => { document.getElementById(id).value = ''; });
   document.getElementById('rwdOk').checked = false;
   document.getElementById('rwdWarn').style.display = 'none';
@@ -5407,7 +5422,8 @@ async function submitRedeem() {
   const { data: freshProfile } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
   state.youth.nadaeum = freshProfile?.nadaeum ?? (state.youth.nadaeum - cost);
   renderNadaeum();
-  alert('교환 신청 완료! ' + ph.slice(0, 3) + '-****-' + ph.slice(-4) + ' 번호로 담당 끗짱/관리자가 확인 후 전달해드려요.');
+  const _sd = _shipDate();
+  alert('교환 신청을 받았어요! ' + ph.slice(0, 3) + '-****-' + ph.slice(-4) + ' 번호로 ' + _sd.m + '월 ' + _sd.d + '일쯤 보내 드려요.\n상품권은 매달 15일쯤, 말일쯤 두 번 모아서 보내요.');
   openShop();
 }
 
