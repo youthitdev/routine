@@ -6271,3 +6271,32 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, auth AS $$
 $$;
 REVOKE ALL ON FUNCTION admin_user_emails() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION admin_user_emails() TO authenticated;
+
+-- ============================================================
+-- 2026-12-18e  청소년 확인 서류 보관기한(심사 후 30일)
+-- · verify_reviewed_at: 승인·반려된 시각(다시 대기로 바뀌면 비움) — 트리거가 채움
+-- · 관리자가 verify-docs 파일을 지울 수 있게(관리자 앱이 열릴 때 30일 지난 서류를 지움)
+-- · 이미 심사가 끝난 서류는 오늘을 심사일로 보고 30일 뒤부터 지움
+-- ============================================================
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS verify_reviewed_at timestamptz;
+
+CREATE OR REPLACE FUNCTION set_verify_reviewed_at() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.verify_status IS DISTINCT FROM OLD.verify_status THEN
+    IF NEW.verify_status IN ('approved','rejected') THEN NEW.verify_reviewed_at := now();
+    ELSE NEW.verify_reviewed_at := NULL; END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_set_verify_reviewed_at ON profiles;
+CREATE TRIGGER trg_set_verify_reviewed_at BEFORE UPDATE OF verify_status ON profiles
+  FOR EACH ROW EXECUTE FUNCTION set_verify_reviewed_at();
+
+UPDATE profiles SET verify_reviewed_at = now()
+  WHERE verify_status IN ('approved','rejected') AND verify_reviewed_at IS NULL;
+
+DROP POLICY IF EXISTS "verify_docs_delete_own" ON storage.objects;
+CREATE POLICY "verify_docs_delete_own" ON storage.objects FOR DELETE USING (
+  bucket_id = 'verify-docs' AND ((storage.foldername(name))[1] = auth.uid()::text OR is_admin())
+);

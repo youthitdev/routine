@@ -1057,6 +1057,7 @@ async function loadData() {
   const emRes = await sb.rpc('admin_user_emails');
   (emRes.data || []).forEach(e => { if (e.email) emailById[e.id] = e.email; });
   const _email = p => emailById[p.id] || p.contact_email || '';
+  _purgeOldVerifyDocs(profiles); // 처리방침 4항: 서류 심사 끝나고 30일 지난 파일 삭제(마이그레이션 2026-12-18e)
   const nameById = {};
   profileById = {};
   profiles.forEach(p => { nameById[p.id] = p.name; profileById[p.id] = { name: p.name, realName: p.real_name || '', phone: p.phone || '' }; });
@@ -3648,6 +3649,18 @@ function exportCSV(tab) {
 
 // 학교밖 청소년 인증서류(사진/PDF)는 verify-docs 버킷에 비공개로 저장돼 있어서,
 // signed URL을 받아와야 열람 가능함(공개 URL 아님)
+// 청소년 확인 서류 보관기한 — 승인·반려(verify_reviewed_at)로부터 30일이 지나면 파일을 지우고 경로를 비움.
+// 관리자 앱을 열 때마다 조용히 실행(서버 예약 작업 대신). 심사 결과(verify_status·school_status)는 남김.
+async function _purgeOldVerifyDocs(profiles) {
+  const cut = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const old = profiles.filter(p => p.verify_doc_url && p.verify_reviewed_at && ['approved','rejected'].includes(p.verify_status) && new Date(p.verify_reviewed_at).getTime() < cut);
+  for (const p of old) {
+    const { error } = await sb.storage.from('verify-docs').remove([p.verify_doc_url]);
+    if (error) { console.warn('서류 삭제 실패', p.id, error.message); continue; }
+    await sb.from('profiles').update({ verify_doc_url: null }).eq('id', p.id);
+    p.verify_doc_url = null;
+  }
+}
 async function viewVerifyDoc(path) {
   const { data, error } = await sb.storage.from('verify-docs').createSignedUrl(path, 600);
   if (error) { alert('서류 불러오기 실패: ' + error.message); return; }
