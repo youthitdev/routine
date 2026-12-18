@@ -6215,3 +6215,40 @@ CREATE TRIGGER trg_redemption_notify_admins AFTER INSERT ON reward_redemptions
 
 -- ════════ 2026-12-18a: 만족도 조사 6번(선택) 「앞으로 한끗루틴에서 진행했으면 하는 루틴」
 ALTER TABLE routine_surveys ADD COLUMN IF NOT EXISTS wish_routine text;
+
+-- ════════ 2026-12-18b: 청소년 신규 가입 이벤트 +50N (2027-01-31까지, 한국 시간)
+-- · 지급 시점: 가입 완료 순간 = 회원가입 관리자 알림과 같은 기준(이메일은 INSERT 때, 카카오는 추가 정보 입력을 마쳐 privacy_agreed_at이 채워질 때)
+-- · 청소년(role='youth')만. 끗짱·참관 제외. 한 사람에 한 번(유니크 인덱스)
+-- · 기간이 지나면 트리거는 그대로 두어도 지급되지 않음
+CREATE UNIQUE INDEX IF NOT EXISTS nadaeum_log_signup_event_once
+  ON nadaeum_log (user_id) WHERE reason = '신규 가입 이벤트';
+
+CREATE OR REPLACE FUNCTION on_profile_signup_event_nadaeum() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint;
+BEGIN
+  IF (now() AT TIME ZONE 'Asia/Seoul')::date > DATE '2027-01-31' THEN RETURN NEW; END IF;
+  IF coalesce(NEW.role, '') <> 'youth' THEN RETURN NEW; END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.privacy_agreed_at IS NULL THEN RETURN NEW; END IF;
+  ELSE
+    IF OLD.privacy_agreed_at IS NOT NULL OR NEW.privacy_agreed_at IS NULL THEN RETURN NEW; END IF;
+  END IF;
+  INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.id, 50, '신규 가입 이벤트')
+  ON CONFLICT (user_id) WHERE reason = '신규 가입 이벤트' DO NOTHING
+  RETURNING id INTO inserted_id;
+  IF inserted_id IS NOT NULL THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = coalesce(nadaeum, 0) + 50 WHERE id = NEW.id;
+    BEGIN
+      PERFORM notify_push(NEW.id, '🎉 가입 축하 +50N',
+        '한끗루틴에 온 걸 환영해요! 나다움 포인트 50N을 드렸어요. 모은 포인트는 상점에서 상품으로 바꿀 수 있어요.', '/routine/');
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '가입 축하 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_profile_signup_event_nadaeum ON profiles;
+CREATE TRIGGER trg_profile_signup_event_nadaeum AFTER INSERT OR UPDATE OF privacy_agreed_at ON profiles
+  FOR EACH ROW EXECUTE FUNCTION on_profile_signup_event_nadaeum();
