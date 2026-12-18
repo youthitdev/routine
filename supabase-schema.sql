@@ -6400,3 +6400,10 @@ SELECT (SELECT count(*) FROM pg_trigger WHERE tgname = 'on_auth_user_created') A
        (SELECT count(*) FROM profiles p JOIN auth.users u ON u.id = p.id
          WHERE p.privacy_agreed_at IS NULL AND NULLIF(u.raw_user_meta_data->>'real_name','') IS NOT NULL) AS 남은_빈동의_이메일가입,
        (SELECT count(*) FROM profiles WHERE privacy_agreed_at IS NULL) AS 전체_빈동의;
+
+-- ============================================================
+-- 2026-12-18h  결과보고서 제출용 개인정보 제3자 제공 동의(루틴 신청 때)
+-- 루틴마다 받는 기관(후원·파트너)이 달라 신청 기록에 동의 시각과 그때 안내한 기관 이름을 남김
+-- ============================================================
+ALTER TABLE routine_participants ADD COLUMN IF NOT EXISTS third_party_agreed_at timestamptz;
+ALTER TABLE routine_participants ADD COLUMN IF NOT EXISTS third_party_orgs text;
