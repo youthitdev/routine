@@ -42,7 +42,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 @media (min-width: 500px) {
   body { align-items: center; padding: 24px 0; min-height: 100vh; box-sizing: border-box; }
   .app { min-height: 0; height: min(844px, calc(100vh - 48px)); border-radius: 40px; box-shadow: 0 8px 40px rgba(0,0,0,0.15); overflow: hidden; }
-  .tab-page.active { overflow-y: auto; }
+  /* PC 창을 줄였을 때(폰 모양 틀) 휠 스크롤이 안 되던 문제(2026-12-18) — 탭 화면이 내용만큼 늘어나는 빈 스크롤 상자인데
+     overscroll-behavior:none이라 휠이 바깥 스크롤 상자(#mainContent)로 넘어가지 않았음 → 탭 화면은 스크롤 상자가 아니게 */
+  .tab-page.active { overflow-y: visible; }
+  /* 창이 길면 아래 탭이 폰 틀 밖(창 맨 아래)에 떠 있던 문제 — 틀 안쪽 아래에 붙임 */
+  .app > #mainNav { position: absolute; bottom: 14px; }   /* PC에선 #mainNav가 위쪽 줄(#yiTop) 안으로 옮겨져 이 규칙이 안 걸림 */
 }
 
 /* 로그인 */
