@@ -6338,3 +6338,65 @@ DROP TRIGGER IF EXISTS trg_profile_signup_event_nadaeum ON profiles;
 CREATE TRIGGER trg_profile_signup_event_nadaeum
   AFTER INSERT OR UPDATE OF privacy_agreed_at, real_name, birth_date, phone, region_sido ON profiles
   FOR EACH ROW EXECUTE FUNCTION on_profile_signup_event_nadaeum();
+
+-- ============================================================
+-- 2026-12-18g  가입 트리거 복구 + 빈 동의 시각 채우기 (2026-12-18 실행 완료)
+-- 원인: 서버에 on_auth_user_created(auth.users) 트리거가 없어 이메일 가입자 프로필을 앱 폴백이 만들며 privacy_agreed_at·marketing_agreed를 빠뜨림
+-- 결과: 트리거 1, 빈 동의(이메일 가입) 0, 전체 빈 동의 2(추가 정보 미완료 카카오 계정)
+-- ============================================================
+-- 1) 가입 트리거 함수: 이메일 가입(실명이 메타데이터에 있음)이면 동의 시각 기록 — 끗짱 이메일 가입도 포함
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER AS $$
+DECLARE v_role text;
+BEGIN
+  v_role := CASE WHEN NEW.raw_user_meta_data->>'role' IN ('kkutjjang', 'observer')
+                 THEN NEW.raw_user_meta_data->>'role' ELSE 'youth' END;
+  INSERT INTO profiles (id, name, role, real_name, birth_date, phone, region_sido, region_sigugun, school_status, kkutjjang_status, privacy_agreed_at, marketing_agreed)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'name', NEW.raw_user_meta_data->>'full_name', '익명'),
+    v_role,
+    NEW.raw_user_meta_data->>'real_name',
+    NULLIF(NEW.raw_user_meta_data->>'birth_date','')::date,
+    NEW.raw_user_meta_data->>'phone',
+    NEW.raw_user_meta_data->>'region_sido',
+    NEW.raw_user_meta_data->>'region_sigugun',
+    NEW.raw_user_meta_data->>'school_status',
+    CASE
+      WHEN v_role = 'youth' THEN 'none'
+      WHEN v_role = 'observer' THEN 'pending'
+      WHEN NEW.email IN ('dev@youthvoice.or.kr','yv@youthvoice.or.kr') THEN 'approved'
+      WHEN (now() AT TIME ZONE 'Asia/Seoul')::date = DATE '2026-09-21' THEN 'approved'
+      ELSE 'pending'
+    END,
+    CASE WHEN NULLIF(NEW.raw_user_meta_data->>'real_name','') IS NOT NULL THEN now() ELSE NULL END,
+    COALESCE((NEW.raw_user_meta_data->>'marketing_agreed')::boolean, false)
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- 2) 트리거 다시 걸기
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+
+-- 3) 비어 있는 동의 시각 채우기 — 가입 화면(필수 동의)을 거친 이메일 가입자만, 가입 시각으로.
+--    관리자 「새 가입」 알림·가입 이벤트 지급이 다시 울리지 않게 이 작업 동안만 두 트리거를 끔
+ALTER TABLE profiles DISABLE TRIGGER trg_profile_signup_notify_admins;
+ALTER TABLE profiles DISABLE TRIGGER trg_profile_signup_event_nadaeum;
+UPDATE profiles p SET privacy_agreed_at = p.created_at,
+       marketing_agreed = COALESCE((u.raw_user_meta_data->>'marketing_agreed')::boolean, p.marketing_agreed, false)
+FROM auth.users u
+WHERE u.id = p.id AND p.privacy_agreed_at IS NULL
+  AND NULLIF(u.raw_user_meta_data->>'real_name','') IS NOT NULL;
+ALTER TABLE profiles ENABLE TRIGGER trg_profile_signup_notify_admins;
+ALTER TABLE profiles ENABLE TRIGGER trg_profile_signup_event_nadaeum;
+
+-- 4) 확인
+SELECT (SELECT count(*) FROM pg_trigger WHERE tgname = 'on_auth_user_created') AS 가입트리거,
+       (SELECT count(*) FROM profiles p JOIN auth.users u ON u.id = p.id
+         WHERE p.privacy_agreed_at IS NULL AND NULLIF(u.raw_user_meta_data->>'real_name','') IS NOT NULL) AS 남은_빈동의_이메일가입,
+       (SELECT count(*) FROM profiles WHERE privacy_agreed_at IS NULL) AS 전체_빈동의;

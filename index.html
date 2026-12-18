@@ -2140,6 +2140,9 @@ async function loadProfileAndEnter() {
       // 2026-09-21 유스보이스 팝업 행사일엔 현장 가입 끗짱도 바로 승인(서버 트리거
       // handle_new_user()의 로직과 동일 — 이건 트리거가 안 돌았을 때만 쓰이는 폴백)
       kkutjjang_status: (meta.role || 'youth') !== 'kkutjjang' ? 'none' : (ADMINS.includes(currentUser.email) || _todayStr() === '2026-09-21') ? 'approved' : 'pending',
+      // 가입 화면(필수 동의 체크)을 거친 이메일 가입은 실명이 메타데이터에 있음 → 동의 시각 기록(서버 트리거와 같은 기준). 카카오는 추가 정보 화면에서 기록
+      privacy_agreed_at: meta.real_name ? new Date().toISOString() : null,
+      marketing_agreed: meta.marketing_agreed === true || meta.marketing_agreed === 'true',
     }).select().single();
     if (insertErr) { showAuthMsg('⚠️ 프로필 생성 실패: ' + insertErr.message); return; }
     profile = created;
