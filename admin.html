@@ -2673,12 +2673,13 @@ async function renderBannerView() {
   _renderBannerBgSwatches();
   _updateBannerPreview();
   const sel = document.getElementById('bnRoutineSelect');
-  sel.innerHTML = '<option value="">루틴·상점 선택 (선택하면 연결 링크에 자동 입력)</option><option value="shop">🎁 상점 (나다움 포인트 교환)</option>'
+  sel.innerHTML = '<option value="">루틴·상점 선택 (선택하면 연결 링크에 자동 입력)</option><option value="shop">🎁 상점 (나다움 포인트 교환)</option><option value="signup">📝 회원가입 (로그인 안 한 사람에게만 보임)</option>'
     + routineRows.filter(r => !r.archived).map(r => `<option value="${r.id}">${r.title} (${R_STATUS_LABEL[r.status]||r.status})</option>`).join('');
 }
 function _bannerLinkLabel(linkUrl) {
   if (!linkUrl) return '-';
   if (linkUrl === 'shop') return '🎁 상점';
+  if (linkUrl === 'signup') return '📝 회원가입';
   if (linkUrl.startsWith('routine:')) {
     const rid = parseInt(linkUrl.slice(8));
     const r = routineRows.find(x => x.id === rid);
@@ -2703,7 +2704,7 @@ function renderBannerList() {
 }
 function onBannerRoutineSelect(value) {
   if (!value) return;
-  document.getElementById('bnLink').value = value === 'shop' ? 'shop' : 'routine:' + value;
+  document.getElementById('bnLink').value = (value === 'shop' || value === 'signup') ? value : 'routine:' + value;
   document.getElementById('bnRoutineSelect').value = '';
   _updateBannerRoutineImageHint();
   _updateBannerPreview();

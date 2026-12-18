@@ -2870,7 +2870,8 @@ async function loadBanners() {
   // 보일 곳(show_on)이 한끗루틴·둘 다인 배너만(2026-12-16d). 칸이 아직 없으면 예전처럼 전부
   let { data, error } = await sb.from('banners').select('*').eq('active', true).in('show_on', ['routine', 'both']).order('sort_order', { ascending: true }).limit(10);
   if (error) ({ data } = await sb.from('banners').select('*').eq('active', true).order('sort_order', { ascending: true }).limit(10));
-  state.banners = data || [];
+  // 회원가입 배너(link_url='signup')는 로그인 안 한 사람에게만, 가입 이벤트 기간에만(2026-12-18)
+  state.banners = (data || []).filter(b => b.link_url !== 'signup' || (!currentUser && _signupEventOn()));
 }
 // 편지는 letters 테이블 실데이터 연결 — RLS(letters_select)가 보낸 사람 본인 또는
 // 그 루틴의 담당 끗짱/관리자에게만 자동으로 스코핑해줌
@@ -3039,6 +3040,10 @@ function openHomeBanner() {
     if (_goRecord('shop')) return;
     if (!currentUser) { _guestGoLogin(); return; }
     openShop(); return;
+  }
+  if (b.link_url === 'signup') {
+    if (currentUser) return;
+    _guestGoLogin(); showAuthTab('signup'); return;
   }
   if (b.link_url.startsWith('routine:')) {
     const rid = parseInt(b.link_url.slice(8));
