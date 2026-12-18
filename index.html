@@ -48,6 +48,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 /* 로그인 */
 .splash { position: absolute; inset: 0; background: #2E33BC; display: flex; flex-direction: column; align-items: center; justify-content: safe center; z-index: 500; transition: opacity 0.3s; padding: 32px 28px; overflow-y: auto; }
 .splash.hide { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
+.splash > * { flex-shrink: 0; }   /* 내용이 화면보다 길 때 로그인/회원가입 탭이 눌려 사라지지 않게(스크롤로 보이게) */
 .splash-logo { font-size: 32px; font-weight: 700; color: white; letter-spacing: -1px; }
 .splash-sub { font-size: 13px; color: rgba(255,255,255,0.7); margin-top: 6px; margin-bottom: 32px; }
 .splash-btn { width: 100%; padding: 14px; border-radius: 14px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; margin-bottom: 10px; }
@@ -639,6 +640,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     <button class="back-btn" onclick="backFromAuth()" id="authBackBtn" style="position:absolute;top:calc(20px + env(safe-area-inset-top, 0px));left:20px;z-index:5;"><i class="ti ti-arrow-left" style="font-size:22px;"></i></button>
     <div class="splash-logo">한끗루틴</div>
     <div class="splash-sub">오늘 하루도 한끗씩 ✦</div>
+    <!-- 신규 가입 이벤트(2026-12-18b, 2027-01-31까지) — 기간이 지나면 _signupEventOn()이 숨김 -->
+    <div id="signupEvent" style="display:none;width:100%;box-sizing:border-box;margin:-14px 0 16px;padding:10px 14px;border-radius:14px;background:#FFE27A;color:#2E33BC;font-size:13px;font-weight:700;line-height:1.5;text-align:center;">🎉 1월 31일까지 청소년으로 가입하면 <span style="white-space:nowrap;">나다움 +50N!</span><div style="font-size:11.5px;font-weight:500;color:#555;">모은 포인트는 상점에서 상품으로 바꿀 수 있어요</div></div>
     <div class="auth-tabs">
       <button class="auth-tab active" id="tabLogin" onclick="showAuthTab('login')">로그인</button>
       <button class="auth-tab" id="tabSignup" onclick="showAuthTab('signup')">회원가입</button>
@@ -2312,6 +2315,15 @@ async function doSignup() {
   else { sessionStorage.setItem('hankkut_just_signed_up', '1'); showAuthMsg('✅ 가입 완료! 자동 로그인 중...'); }
 }
 
+// 신규 가입 이벤트 기간(한국 시간 2027-01-31까지) — 서버 트리거(on_profile_signup_event_nadaeum)와 같은 날짜
+function _signupEventOn() {
+  const k = new Date(Date.now() + 9 * 3600e3);
+  return k.toISOString().slice(0, 10) <= '2027-01-31';
+}
+function _renderSignupEvent() {
+  const el = document.getElementById('signupEvent'); if (el) el.style.display = _signupEventOn() ? '' : 'none';
+}
+_renderSignupEvent();
 function showAuthTab(tab) {
   document.getElementById('authFormLogin').style.display = tab === 'login' ? 'flex' : 'none';
   document.getElementById('authFormSignup').style.display = tab === 'signup' ? 'flex' : 'none';
