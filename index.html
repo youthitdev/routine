@@ -3237,6 +3237,12 @@ async function enterAsGuest() {
     const gr = state.routines.find(x => x.id === pid);
     if (gr && gr.status !== 'cancelled') openRoutineDetail(pid);
   }
+  // 유스-잇 커뮤니티 후기 카드(?post=번호)로 들어온 로그인 전 방문자 — 커뮤니티 탭에서 그 글을 바로 엶(보기만)
+  if (pendingPostId) {
+    const ppid = pendingPostId; pendingPostId = null;
+    history.replaceState(null, '', location.pathname);
+    if ((state.posts||[]).some(p => p.id === ppid)) { switchTab('comm'); openPostDetail(ppid); }
+  }
 }
 function _guestPromptHtml(msg) {
   return `<div style="padding:100px 24px 0;text-align:center;">
