@@ -1368,7 +1368,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <textarea id="svFeeling" rows="4" maxlength="2000" placeholder="좋았던 점, 달라진 점, 힘들었던 점 무엇이든 좋아요" oninput="svCheck()"></textarea></div>
       <div class="sv-q"><div class="sv-t">5. 한끗루틴에 바라는 점이나 건의 사항이 있나요? <span style="font-size:11px;color:#aaa;font-weight:400;">(선택)</span></div>
         <textarea id="svSuggestion" rows="3" maxlength="2000" placeholder="온라인 오리엔테이션, 공유회, 운영 방식, 앱 사용 등"></textarea></div>
-      <div class="sv-q"><div class="sv-t">6. 💌 끗짱에게 한마디 <span class="required">*</span></div>
+      <div class="sv-q"><div class="sv-t">6. 앞으로 한끗루틴에서 진행했으면 하는 루틴을 자유롭게 남겨주세요 <span style="font-size:11px;color:#aaa;font-weight:400;">(선택)</span></div>
+        <textarea id="svWish" rows="3" maxlength="1000" placeholder="예: 아침 스트레칭, 하루 한 줄 영어, 동네 산책 사진"></textarea></div>
+      <div class="sv-q"><div class="sv-t">7. 💌 끗짱에게 한마디 <span class="required">*</span></div>
         <div style="font-size:11.5px;color:#888;margin:-2px 0 6px;">이 답만 끗짱에게 전달돼요 · 15자 이상</div>
         <textarea id="svLetter" rows="4" maxlength="1000" placeholder="끗짱 덕분에 힘이 됐던 순간이나 고마웠던 점을 적어 주세요" oninput="svCheck()"></textarea>
         <div style="text-align:right;font-size:11px;color:#aaa;margin-top:2px;"><span id="svLetterCount">0</span>자</div></div>
@@ -7982,7 +7984,7 @@ function openSurvey(routineId) {
     b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     svCheck();
   });
-  ['svFeeling','svSuggestion','svLetter'].forEach(id => { document.getElementById(id).value = ''; });
+  ['svFeeling','svSuggestion','svWish','svLetter'].forEach(id => { document.getElementById(id).value = ''; });
   document.getElementById('svErr').style.display = 'none';
   svCheck();
   openOverlay('surveyOverlay');
@@ -8004,6 +8006,7 @@ async function submitSurvey() {
     satisfaction: _svAns.satisfaction, interest: _svAns.interest, rejoin: _svAns.rejoin,
     feeling: document.getElementById('svFeeling').value.trim(),
     suggestion: document.getElementById('svSuggestion').value.trim() || null,
+    wish_routine: document.getElementById('svWish').value.trim() || null,
     letter: document.getElementById('svLetter').value.trim(),
   });
   _svBusy = false; btn.textContent = '설문 내고 +10N 받기';

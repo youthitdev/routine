@@ -3866,7 +3866,7 @@ async function renderSurveyView(reload) {
     const r = d.routines[x.routine_id] || {}, p = d.people[x.user_id] || {};
     return `<tr><td style="white-space:nowrap;">${_svEsc((x.created_at || '').slice(0, 10))}</td><td>${_svEsc((r.emoji || '') + ' ' + (r.title || ''))}</td><td style="white-space:nowrap;">${_svEsc(p.name || '')}<br><span style="color:#999;font-size:11px;">${_svEsc(p.real_name || '')}</span></td>
       <td style="text-align:center;">${x.satisfaction}</td><td style="white-space:nowrap;">${_svEsc(SV_INTEREST_LABEL[x.interest] || x.interest)}</td><td style="text-align:center;">${x.rejoin}</td>
-      <td style="min-width:200px;white-space:pre-wrap;">${_svEsc(x.feeling)}</td><td style="min-width:160px;white-space:pre-wrap;color:#555;">${_svEsc(x.suggestion || '')}</td><td style="min-width:160px;white-space:pre-wrap;color:#993556;">${_svEsc(x.letter)}</td></tr>`;
+      <td style="min-width:200px;white-space:pre-wrap;">${_svEsc(x.feeling)}</td><td style="min-width:160px;white-space:pre-wrap;color:#555;">${_svEsc(x.suggestion || '')}</td><td style="min-width:140px;white-space:pre-wrap;color:#2E33BC;">${_svEsc(x.wish_routine || '')}</td><td style="min-width:160px;white-space:pre-wrap;color:#993556;">${_svEsc(x.letter)}</td></tr>`;
   }).join('');
   el.innerHTML = `
     <div class="chart-card" style="margin-bottom:16px;">
@@ -3886,7 +3886,7 @@ async function renderSurveyView(reload) {
     <div class="chart-card" style="overflow-x:auto;">
       <h3>응답 (${list.length})</h3>
       ${list.length ? `<table style="width:100%;border-collapse:collapse;font-size:12.5px;" class="sv-table">
-        <thead><tr style="text-align:left;color:#888;"><th>날짜</th><th>루틴</th><th>닉네임/실명</th><th>만족</th><th>흥미</th><th>재참여</th><th>느낀 점</th><th>건의</th><th>끗짱에게 한마디</th></tr></thead>
+        <thead><tr style="text-align:left;color:#888;"><th>날짜</th><th>루틴</th><th>닉네임/실명</th><th>만족</th><th>흥미</th><th>재참여</th><th>느낀 점</th><th>건의</th><th>바라는 루틴</th><th>끗짱에게 한마디</th></tr></thead>
         <tbody>${rowsHtml}</tbody></table>` : '<div style="padding:20px;text-align:center;color:#aaa;">아직 응답이 없어요</div>'}
     </div>`;
   el.querySelectorAll('.sv-table th, .sv-table td').forEach(c => { c.style.padding = '8px 6px'; c.style.borderBottom = '1px solid #f0f0f0'; c.style.verticalAlign = 'top'; });
@@ -3895,9 +3895,9 @@ function exportSurveyCSV() {
   if (!svData) return;
   const d = svData, list = svRoutine === 'all' ? d.rows : d.rows.filter(x => x.routine_id === svRoutine);
   const label = svRoutine === 'all' ? '만족도조사_전체' : '만족도조사_' + (d.routines[svRoutine]?.title || svRoutine);
-  _downloadCSV(label, ['제출일', '루틴', '루틴 기간', '닉네임', '실명', '만족도(1~5)', '흥미(1~5)', '흥미(보기)', '재참여 의향(1~5)', '느낀 점', '건의 사항', '끗짱에게 한마디'],
+  _downloadCSV(label, ['제출일', '루틴', '루틴 기간', '닉네임', '실명', '만족도(1~5)', '흥미(1~5)', '흥미(보기)', '재참여 의향(1~5)', '느낀 점', '건의 사항', '바라는 루틴', '끗짱에게 한마디'],
     list.map(x => { const r = d.routines[x.routine_id] || {}, p = d.people[x.user_id] || {};
-      return [(x.created_at || '').slice(0, 10), r.title || '', (r.start_date || '') + '~' + (r.end_date || ''), p.name || '', p.real_name || '', x.satisfaction, x.interest, SV_INTEREST_LABEL[x.interest] || '', x.rejoin, x.feeling, x.suggestion || '', x.letter]; }));
+      return [(x.created_at || '').slice(0, 10), r.title || '', (r.start_date || '') + '~' + (r.end_date || ''), p.name || '', p.real_name || '', x.satisfaction, x.interest, SV_INTEREST_LABEL[x.interest] || '', x.rejoin, x.feeling, x.suggestion || '', x.wish_routine || '', x.letter]; }));
 }
 
 async function renderGatherView(reload) {

@@ -6212,3 +6212,6 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 DROP TRIGGER IF EXISTS trg_redemption_notify_admins ON reward_redemptions;
 CREATE TRIGGER trg_redemption_notify_admins AFTER INSERT ON reward_redemptions
   FOR EACH ROW EXECUTE FUNCTION on_redemption_notify_admins();
+
+-- ════════ 2026-12-18a: 만족도 조사 6번(선택) 「앞으로 한끗루틴에서 진행했으면 하는 루틴」
+ALTER TABLE routine_surveys ADD COLUMN IF NOT EXISTS wish_routine text;
