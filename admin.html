@@ -738,6 +738,67 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 const sb = supabase.createClient(SB_URL, SB_KEY, {
   auth: { storageKey: 'sb-ynqvhsffoesjzefitafv-admin-auth-token' },
 });
+// ════════════════════════════════════════════════════════
+// 인증 사진 비공개(2026-12-18) — cert-photos 버킷을 비공개로 바꿔서, 저장된 공개 주소(/object/public/cert-photos/...)는
+// 그대로 두고 화면에 그릴 때 로그인한 사람용 「잠깐만 쓰는 주소」(1시간)로 바꿔 보여 줌. 로그인 전이면 자물쇠 그림.
+const _CP_MARK = '/storage/v1/object/public/cert-photos/';
+const _CP_LOCK = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#eceef3"/><text x="150" y="140" font-size="44" text-anchor="middle">🔒</text><text x="150" y="190" font-size="17" fill="#8a8fa3" text-anchor="middle" font-family="sans-serif">로그인하면 볼 수 있어요</text></svg>');
+const _cpCache = new Map();      // 파일 경로 → { url, exp }
+const _cpWait = new Map();       // 파일 경로 → 기다리는 img 목록
+let _cpTimer = null;
+function _cpPath(u) {
+  const s = String(u || ''); const i = s.indexOf(_CP_MARK);
+  if (i < 0) return null;
+  try { return decodeURIComponent(s.slice(i + _CP_MARK.length).split('?')[0]); } catch (e) { return null; }
+}
+async function _cpFlush() {
+  _cpTimer = null;
+  const paths = [..._cpWait.keys()]; if (!paths.length) return;
+  const waiting = new Map(_cpWait); _cpWait.clear();
+  let map = {};
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      for (let i = 0; i < paths.length; i += 100) {
+        const { data } = await sb.storage.from('cert-photos').createSignedUrls(paths.slice(i, i + 100), 3600);
+        (data || []).forEach(d => { if (d && d.signedUrl && d.path) map[d.path] = d.signedUrl; });
+      }
+    }
+  } catch (e) { console.warn('사진 주소 만들기 실패', e); }
+  const exp = Date.now() + 50 * 60 * 1000;
+  waiting.forEach((imgs, p) => {
+    const url = map[p];
+    if (url) _cpCache.set(p, { url, exp });
+    imgs.forEach(img => { img.src = url || _CP_LOCK; });
+  });
+}
+function _cpFix(img) {
+  const p = _cpPath(img.getAttribute('src')); if (!p) return;
+  const c = _cpCache.get(p);
+  if (c && c.exp > Date.now()) { img.src = c.url; return; }
+  img.removeAttribute('src');
+  if (!_cpWait.has(p)) _cpWait.set(p, []);
+  _cpWait.get(p).push(img);
+  if (!_cpTimer) _cpTimer = setTimeout(_cpFlush, 0);
+}
+// 내려받기(ZIP) 등 코드에서 주소가 필요할 때
+async function _cpSign(u) {
+  const p = _cpPath(u); if (!p) return u;
+  const c = _cpCache.get(p); if (c && c.exp > Date.now()) return c.url;
+  const { data } = await sb.storage.from('cert-photos').createSignedUrl(p, 3600);
+  if (data && data.signedUrl) { _cpCache.set(p, { url: data.signedUrl, exp: Date.now() + 50 * 60 * 1000 }); return data.signedUrl; }
+  return u;
+}
+new MutationObserver(muts => {
+  for (const m of muts) {
+    if (m.type === 'attributes') { if (m.target.tagName === 'IMG') _cpFix(m.target); continue; }
+    m.addedNodes.forEach(n => {
+      if (n.nodeType !== 1) return;
+      if (n.tagName === 'IMG') _cpFix(n);
+      else if (n.querySelectorAll) n.querySelectorAll('img[src*="/object/public/cert-photos/"]').forEach(_cpFix);
+    });
+  }
+}).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 const ADMINS = ['dev@youthvoice.or.kr', 'yv@youthvoice.or.kr'];
 
 // 프로필 사진 — 관리자가 청소년/끗짱 목록에서 다른 계정의 사진을 대신 올려줄 수 있게
@@ -3788,7 +3849,7 @@ function downloadRoutinePhotos() {
       const { c, url, i } = items[n];
       _exportStatus(`사진 내려받는 중... ${n + 1} / ${items.length}`);
       try {
-        const resp = await fetch(url);
+        const resp = await fetch(await _cpSign(url));
         if (!resp.ok) throw new Error('bad');
         const blob = await resp.blob();
         const ext = ((url.split('?')[0].split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg').slice(0, 4);

@@ -2187,3 +2187,8 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - `routine_participants.third_party_agreed_at`·`third_party_orgs`에 기록. 처리방침 8항 「제3자 제공」 추가(뒤 항목 번호 +1)
 - 기존 참여자(오늘 전 신청)는 동의 없음 → 기존 루틴 보고서는 따로 동의를 받거나 실명 제외 필요
 - 2026-12-18 되돌림: 기존 참여자 동의 창·결과보고서 실명 가림, 그리고 신청 때 제3자 제공 동의 칸·처리방침 8항까지 모두 뺌(사용자 결정: 혼란 우려). `routine_participants.third_party_agreed_at`·`third_party_orgs` 칸은 DB에 남아 있지만 쓰지 않음
+
+### 인증 사진 비공개 (2026-12-18, 마이그레이션 2026-12-18i 실행 완료)
+- `cert-photos` 버킷(인증·후기·댓글·편지·끗짱 글 사진) public=false, 조회 정책은 로그인 사용자(`auth.uid() IS NOT NULL`)
+- 앱(index·admin): DB에 저장된 공개 주소는 그대로 두고 `MutationObserver`가 `<img>`를 찾아 1시간 서명 주소로 바꿈(`_cpFix`/`_cpFlush`, 50분 캐시, 100개씩 묶어 요청). 로그인 전엔 🔒「로그인하면 볼 수 있어요」 그림. 관리자 사진 ZIP은 `_cpSign`으로 받음
+- 확인 필요: 로그인 상태에서 피드·후기·댓글·편지 사진이 보이는지

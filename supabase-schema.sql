@@ -6407,3 +6407,13 @@ SELECT (SELECT count(*) FROM pg_trigger WHERE tgname = 'on_auth_user_created') A
 -- ============================================================
 ALTER TABLE routine_participants ADD COLUMN IF NOT EXISTS third_party_agreed_at timestamptz;
 ALTER TABLE routine_participants ADD COLUMN IF NOT EXISTS third_party_orgs text;
+
+-- ============================================================
+-- 2026-12-18i  인증 사진 비공개 — cert-photos 버킷(인증·후기·댓글·편지·끗짱 글 사진)을 로그인한 사람만 보게
+-- 앱은 저장된 공개 주소를 화면에 그릴 때 1시간짜리 서명 주소로 바꿔 보여 줌(_cpFix). 로그인 전에는 자물쇠 그림
+-- ============================================================
+UPDATE storage.buckets SET public = false WHERE id = 'cert-photos';
+DROP POLICY IF EXISTS "cert_photos_select_all" ON storage.objects;
+CREATE POLICY "cert_photos_select_all" ON storage.objects FOR SELECT USING (
+  bucket_id = 'cert-photos' AND auth.uid() IS NOT NULL
+);
