@@ -4819,6 +4819,7 @@ function openRoutineDetail(id) {
     ${(r.status==='recruit'||r.status==='active')?`<div onclick="shareRoutineLink(${r.id},'${(r.title||'').replace(/'/g,"\\'")}')" style="font-size:13px;color:#2E33BC;background:#E6F1FB;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">🔗</div>`:''}
   </div>
   ${(currentUser && ((r.participants||[]).some(p=>p.userId===currentUser.id) || state.loginType==='both' || _isObserver()))?_routineNoticesHtml(r.id,'0 0 14px'):''}
+  ${r.people>0?`<div style="display:flex;align-items:center;gap:8px;background:#F0F1FB;border-radius:12px;padding:11px 14px;margin-bottom:16px;font-size:14px;color:#2E33BC;font-weight:600;">👥 ${r.status==='done'?`이 루틴은 ${r.people}명이 함께했어요`:`현재 이 루틴은 ${r.people}명이 함께 하고 있어요`}</div>`:''}
   <div style="font-size:13px;color:#888;margin-bottom:6px;">루틴 소개</div>
   <div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:16px;white-space:pre-wrap;">${r.desc}</div>
   ${(r.certGuide||r.exampleImageUrl)?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
