@@ -772,6 +772,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <input type="date" id="cpBirth" class="auth-input" oninput="_toggleDateLabel(this)">
         <span class="date-label-overlay" id="cpBirthLabel">생년월일</span>
       </div>
+      <input type="email" id="cpEmail" class="auth-input" placeholder="이메일" autocomplete="email" inputmode="email">
       <input type="tel" id="cpPhone" class="auth-input" placeholder="휴대폰번호 ('-' 없이 입력)">
       <div style="display:flex;gap:6px;" id="cpRegionWrap">
         <select id="cpSido" class="auth-input" style="flex:1;" onchange="populateSigugunSelect('cpSido','cpSigugun')"><option value="">시/도 선택</option></select>
@@ -2399,6 +2400,7 @@ function showCompleteProfile(profile) {
   document.getElementById('cpName').value = (profile.name && profile.name !== '익명') ? profile.name : kakaoName;
   // 카카오 설정 이름이 실명인 경우가 많아 실명 칸도 같이 채워둠(수정 가능)
   document.getElementById('cpRealName').value = kakaoName;
+  document.getElementById('cpEmail').value = profile.contact_email || currentUser?.email || '';
   // 카카오로 시작하기 전에 회원가입 탭에서 골라뒀던 청소년/끗짱 선택을 이어받음
   const savedRole = sessionStorage.getItem('hankkut_kakao_role');
   sessionStorage.removeItem('hankkut_kakao_role');
@@ -2411,6 +2413,7 @@ async function submitCompleteProfile() {
   const realName = document.getElementById('cpRealName').value.trim();
   const birthDate = document.getElementById('cpBirth').value;
   const phone = document.getElementById('cpPhone').value.trim();
+  const contactEmail = document.getElementById('cpEmail').value.trim();
   const sido = document.getElementById('cpSido').value;
   const sigugun = document.getElementById('cpSigugun').value;
   const schoolStatus = document.getElementById('cpSchoolStatus').value;
@@ -2419,7 +2422,8 @@ async function submitCompleteProfile() {
   const agreeMarketing = document.getElementById('cpAgreeMarketing').checked;
   const isYouthCp = cpRole === 'youth';
   // doSignup()과 동일한 이유(QA 요청) — 끗짱은 생년월일/거주지역/만14세 동의가 선택사항
-  if (!name || !realName || !phone) return msg('모든 항목을 입력해주세요');
+  if (!name || !realName || !phone || !contactEmail) return msg('모든 항목을 입력해주세요');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) return msg('이메일 주소를 확인해주세요');
   if (isYouthCp && (!birthDate || !sido || !sigugun)) return msg('모든 항목을 입력해주세요');
   if (!agreePrivacy || (isYouthCp && !agreeAge)) return msg('필수 동의 항목에 체크해주세요');
   if (isYouthCp) {
@@ -2429,7 +2433,7 @@ async function submitCompleteProfile() {
   if (isYouthCp && !schoolStatus) return msg('재학 상태를 선택해주세요');
   msg('저장 중...');
   const payload = {
-    name, real_name: realName, birth_date: isYouthCp ? birthDate : null, phone,
+    name, real_name: realName, birth_date: isYouthCp ? birthDate : null, phone, contact_email: contactEmail,
     region_sido: isYouthCp ? sido : null, region_sigugun: isYouthCp ? sigugun : null,
     role: cpRole,
     school_status: cpRole === 'youth' ? schoolStatus : null,

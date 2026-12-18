@@ -6252,3 +6252,10 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 DROP TRIGGER IF EXISTS trg_profile_signup_event_nadaeum ON profiles;
 CREATE TRIGGER trg_profile_signup_event_nadaeum AFTER INSERT OR UPDATE OF privacy_agreed_at ON profiles
   FOR EACH ROW EXECUTE FUNCTION on_profile_signup_event_nadaeum();
+
+-- ============================================================
+-- 2026-12-18c  카카오 가입자 연락 이메일
+-- 카카오 로그인은 이메일을 받지 않아서, 추가 정보 화면에서 받은 이메일을 profiles.contact_email 에 저장
+-- (이메일로 가입한 사람은 로그인 이메일이 따로 있으니 비워 둠)
+-- ============================================================
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS contact_email text;
