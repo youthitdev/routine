@@ -771,6 +771,19 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     </div>
   </div>
 
+  <!-- 기존 참여자 결과보고서 제3자 제공 동의(2026-12-18) -->
+  <div class="sheet-bg" id="thirdPartySheetBg" style="z-index:590;">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:700;color:#111;margin-bottom:8px;">📄 결과보고서 제출 동의를 부탁해요</div>
+      <div style="font-size:13px;color:#444;line-height:1.6;margin-bottom:12px;">참여한 루틴이 끝나면 후원·협력 기관에 결과보고서를 내요. 보고서에 <b>실명, 닉네임, 참여 루틴, 인증 횟수·완주 여부, 후기</b>를 넣어도 될까요? 받는 기관은 사업 보고·정산 기간 동안만 보관해요.</div>
+      <div id="tpList" style="font-size:13px;color:#111;margin-bottom:12px;"></div>
+      <div style="font-size:12px;color:#888;line-height:1.5;margin-bottom:14px;">동의하지 않아도 지금 루틴은 그대로 할 수 있어요. 대신 보고서에는 실명 없이 들어가요. <a href="javascript:void(0)" onclick="openSheet('policySheetBg')" style="color:#2E33BC;text-decoration:underline;">처리방침 8항</a></div>
+      <button class="primary-btn" onclick="answerThirdParty(true)">동의해요</button>
+      <button onclick="answerThirdParty(false)" style="width:100%;margin-top:8px;padding:12px;border:none;background:none;color:#888;font-size:13px;cursor:pointer;font-family:inherit;">동의하지 않아요</button>
+    </div>
+  </div>
+
   <!-- 끗짱 승인 대기 화면 -->
   <div class="splash" id="kkPendingScreen" style="display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 32px;">
     <div id="kkPendingIcon" style="font-size:52px;margin-bottom:18px;">⏳</div>
@@ -2219,6 +2232,7 @@ async function loadProfileAndEnter() {
   refreshNotifUnreadDot();
   updateCommNavBadge();
   updateHeaderStreakBadge();
+  if (state.currentRole === 'youth') setTimeout(_maybeAskThirdParty, 1500);
   if (pendingRoutineId && state.currentRole === 'youth') {
     const pid = pendingRoutineId; pendingRoutineId = null;
     history.replaceState(null, '', location.pathname);
@@ -4982,6 +4996,37 @@ function openApplyOverlay(id){
   document.getElementById('applyThirdParty').checked=false;
   document.getElementById('applyThirdPartyText').textContent=_thirdPartyText(r);
   openOverlay('applyRoutineOverlay');
+}
+// 기존 참여자(2026-12-18 전 신청)에게 결과보고서 제3자 제공 동의를 한 번 받음 — 동의/미동의 모두 기록하면 다시 묻지 않음
+async function _maybeAskThirdParty(){
+  try {
+    if (!currentUser || state.currentRole !== 'youth') return;
+    if (sessionStorage.getItem('hankkut_tp_asked')) return;
+    const { data } = await sb.from('routine_participants').select('routine_id,status')
+      .eq('user_id', currentUser.id).in('status', ['approved','pending'])
+      .is('third_party_agreed_at', null).is('third_party_orgs', null);
+    const rows = (data || []).map(d => state.routines.find(r => r.id === d.routine_id)).filter(Boolean);
+    if (!rows.length) return;
+    sessionStorage.setItem('hankkut_tp_asked', '1');
+    _tpRows = rows;
+    document.getElementById('tpList').innerHTML = rows.map(r => {
+      const orgs = _thirdPartyOrgs(r);
+      return `<div style="background:#f5f5f7;border-radius:10px;padding:9px 12px;margin-bottom:6px;"><b>${_escHtml(r.emoji||'')} ${_escHtml(r.title)}</b><div style="font-size:12px;color:#666;margin-top:2px;">받는 곳: ${_escHtml(orgs.length ? orgs.join(', ') : '이 루틴을 지원하는 후원·협력 기관')}</div></div>`;
+    }).join('');
+    openSheet('thirdPartySheetBg');
+  } catch (e) { console.warn('제3자 제공 동의 확인 실패', e); }
+}
+let _tpRows = [];
+async function answerThirdParty(agree){
+  const now = new Date().toISOString();
+  for (const r of _tpRows) {
+    const orgs = _thirdPartyOrgs(r).join(', ');
+    await sb.from('routine_participants').update(agree
+      ? { third_party_agreed_at: now, third_party_orgs: orgs || '후원·협력 기관' }
+      : { third_party_orgs: '동의 안 함' }).eq('routine_id', r.id).eq('user_id', currentUser.id);
+  }
+  closeSheet('thirdPartySheetBg');
+  if (!agree) alert('알겠어요. 결과보고서에는 실명 없이 들어가요.');
 }
 // 결과보고서를 받는 곳 — 루틴의 후원·파트너 기관(없으면 운영 기관 유스보이스만)
 function _thirdPartyOrgs(r){
