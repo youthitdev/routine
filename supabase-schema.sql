@@ -6259,3 +6259,15 @@ CREATE TRIGGER trg_profile_signup_event_nadaeum AFTER INSERT OR UPDATE OF privac
 -- (이메일로 가입한 사람은 로그인 이메일이 따로 있으니 비워 둠)
 -- ============================================================
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS contact_email text;
+
+-- ============================================================
+-- 2026-12-18d  관리자 앱 사람 목록에 이메일
+-- 로그인 이메일은 auth.users 에만 있어서 관리자 전용 함수로 읽음(관리자가 아니면 빈 목록)
+-- ============================================================
+CREATE OR REPLACE FUNCTION admin_user_emails()
+RETURNS TABLE(id uuid, email text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, auth AS $$
+  SELECT u.id, u.email::text FROM auth.users u WHERE is_admin();
+$$;
+REVOKE ALL ON FUNCTION admin_user_emails() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION admin_user_emails() TO authenticated;

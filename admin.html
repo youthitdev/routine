@@ -184,7 +184,7 @@
   </div>
 
   <div class="filter-bar" id="youthFilters" style="flex-wrap:nowrap;overflow-x:auto;">
-    <input type="text" id="ySearch" placeholder="닉네임·실명·휴대폰 검색" style="flex-shrink:0;" oninput="renderTable()">
+    <input type="text" id="ySearch" placeholder="닉네임·실명·휴대폰·이메일 검색" style="flex-shrink:0;" oninput="renderTable()">
     <select id="ySido" style="flex-shrink:0;" onchange="onSidoChange()"><option value="">전체 지역(시/도)</option></select>
     <select id="ySigugun" style="flex-shrink:0;" onchange="renderTable()"><option value="">전체 시/군/구</option></select>
     <select id="ySchoolStatus" style="flex-shrink:0;" onchange="renderTable()">
@@ -212,7 +212,7 @@
   </div>
 
   <div class="filter-bar" id="kkFilters" style="display:none;">
-    <input type="text" id="kSearch" placeholder="닉네임·실명·휴대폰 검색" oninput="renderTable()">
+    <input type="text" id="kSearch" placeholder="닉네임·실명·휴대폰·이메일 검색" oninput="renderTable()">
     <select id="kStatus" onchange="renderTable()">
       <option value="">전체 승인상태</option>
       <option value="approved">승인됨</option>
@@ -224,7 +224,7 @@
   </div>
 
   <div class="filter-bar" id="obsFilters" style="display:none;">
-    <input type="text" id="oSearch" placeholder="닉네임·실명·휴대폰 검색" oninput="renderTable()">
+    <input type="text" id="oSearch" placeholder="닉네임·실명·휴대폰·이메일 검색" oninput="renderTable()">
     <select id="oStatus" onchange="renderTable()">
       <option value="">전체 승인상태</option>
       <option value="approved">승인됨</option>
@@ -1052,6 +1052,11 @@ async function loadData() {
   rawAttendance = {};
   const attRes = await sb.from('meeting_attendance').select('routine_id,user_id,meeting');
   (attRes.data || []).forEach(a => { rawAttendance[a.routine_id + '_' + a.user_id + '_' + a.meeting] = true; });
+  // 로그인 이메일(auth.users) — 관리자 전용 RPC(마이그레이션 2026-12-18d). 없으면 카카오 가입자의 contact_email만
+  const emailById = {};
+  const emRes = await sb.rpc('admin_user_emails');
+  (emRes.data || []).forEach(e => { if (e.email) emailById[e.id] = e.email; });
+  const _email = p => emailById[p.id] || p.contact_email || '';
   const nameById = {};
   profileById = {};
   profiles.forEach(p => { nameById[p.id] = p.name; profileById[p.id] = { name: p.name, realName: p.real_name || '', phone: p.phone || '' }; });
@@ -1113,7 +1118,7 @@ async function loadData() {
 
   youthRows = profiles.filter(p => p.role === 'youth').map(p => ({
     id: p.id, name: p.name, realName: p.real_name || '', birthDate: p.birth_date || '',
-    phone: p.phone || '', sido: p.region_sido || '', sigugun: p.region_sigugun || '',
+    phone: p.phone || '', email: _email(p), sido: p.region_sido || '', sigugun: p.region_sigugun || '',
     schoolStatus: p.school_status || '', verifyStatus: p.verify_status || 'none',
     verifyDocUrl: p.verify_doc_url || null, nadaeum: p.nadaeum || 0, avatarUrl: p.avatar_url || null, excludeStats: !!p.exclude_from_stats,
     // 카카오로 로그인만 하고 추가 정보 입력을 끝내지 않은 계정 — 앱의 「추가 정보 입력」 화면 조건과 같음(청소년은 실명·생년월일·휴대폰·거주 시/도)
@@ -1121,7 +1126,7 @@ async function loadData() {
     routines: routinesByUser[p.id] || [], createdAt: p.created_at,
   }));
   kkRows = profiles.filter(p => p.role === 'kkutjjang').map(p => ({
-    id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '',
+    id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '', email: _email(p),
     sido: p.region_sido || '', sigugun: p.region_sigugun || '', avatarUrl: p.avatar_url || null,
     status: p.kkutjjang_status || 'none', createdAt: p.created_at,
     incomplete: !(p.real_name && p.phone),
@@ -1131,7 +1136,7 @@ async function loadData() {
   const obsRoutineIds = {};
   (roRes.data || []).forEach(o => { (obsRoutineIds[o.user_id] = obsRoutineIds[o.user_id] || []).push(o.routine_id); });
   obsRows = profiles.filter(p => p.role === 'observer').map(p => ({
-    id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '', avatarUrl: p.avatar_url || null,
+    id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '', email: _email(p), avatarUrl: p.avatar_url || null,
     status: p.kkutjjang_status || 'none', createdAt: p.created_at,
     incomplete: !(p.real_name && p.phone),
     routineIds: obsRoutineIds[p.id] || [],
@@ -1235,7 +1240,7 @@ function _filteredYouth() {
   return youthRows.filter(r => {
     if (join === 'complete' && r.incomplete) return false;
     if (join === 'incomplete' && !r.incomplete) return false;
-    if (q && !(r.name.toLowerCase().includes(q) || r.realName.toLowerCase().includes(q) || r.phone.includes(q))) return false;
+    if (q && !(r.name.toLowerCase().includes(q) || r.realName.toLowerCase().includes(q) || r.phone.includes(q) || r.email.toLowerCase().includes(q))) return false;
     if (sido && r.sido !== sido) return false;
     if (sigugun && r.sigugun !== sigugun) return false;
     if (school && r.schoolStatus !== school) return false;
@@ -1248,7 +1253,7 @@ function _filteredKk() {
   const q = document.getElementById('kSearch').value.trim().toLowerCase();
   const status = document.getElementById('kStatus').value;
   return kkRows.filter(r => {
-    if (q && !(r.name.toLowerCase().includes(q) || r.realName.toLowerCase().includes(q) || r.phone.includes(q))) return false;
+    if (q && !(r.name.toLowerCase().includes(q) || r.realName.toLowerCase().includes(q) || r.phone.includes(q) || r.email.toLowerCase().includes(q))) return false;
     if (status && r.status !== status) return false;
     return true;
   });
@@ -1257,7 +1262,7 @@ function _filteredObs() {
   const q = document.getElementById('oSearch').value.trim().toLowerCase();
   const status = document.getElementById('oStatus').value;
   return obsRows.filter(r => {
-    if (q && !(r.name.toLowerCase().includes(q) || r.realName.toLowerCase().includes(q) || r.phone.includes(q))) return false;
+    if (q && !(r.name.toLowerCase().includes(q) || r.realName.toLowerCase().includes(q) || r.phone.includes(q) || r.email.toLowerCase().includes(q))) return false;
     if (status && r.status !== status) return false;
     return true;
   });
@@ -3293,6 +3298,7 @@ function renderYouthTable() {
     <th onclick="toggleSort('realName')">실명</th>
     <th onclick="toggleSort('birthDate')">생년월일</th>
     <th onclick="toggleSort('phone')">휴대폰</th>
+    <th onclick="toggleSort('email')">이메일</th>
     <th>지역</th>
     <th onclick="toggleSort('schoolStatus')">재학상태</th>
     <th onclick="toggleSort('verifyStatus')">서류상태</th>
@@ -3311,6 +3317,7 @@ function renderYouthTable() {
       <td>${r.realName || '-'}</td>
       <td>${r.birthDate ? `${r.birthDate} <span style="color:#888;">(${_manAge(r.birthDate)})</span>` : '-'}</td>
       <td>${r.phone || '-'}</td>
+      <td style="font-size:12px;">${r.email ? r.email.replace(/[<>&"]/g, '') : '-'}</td>
       <td>${r.sido ? `${r.sido} ${r.sigugun||''}` : '-'}</td>
       <td>${SCHOOL_LABEL[r.schoolStatus] || '-'}</td>
       <td><span class="pill ${STATUS_CLASS[r.verifyStatus]||'pill-none'}">${STATUS_LABEL[r.verifyStatus]||'미제출'}</span></td>
@@ -3322,7 +3329,7 @@ function renderYouthTable() {
         ? `<button onclick="toggleStatsExclude('${r.id}')" style="padding:4px 9px;background:#FFF3CD;color:#856404;border:1px solid #f1dfa0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">통계 제외 중</button>`
         : `<button onclick="toggleStatsExclude('${r.id}')" style="padding:4px 9px;background:#fff;color:#888;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">제외하기</button>`}</td>
       <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
-    </tr>`).join('') : `<tr class="empty-row"><td colspan="15">조건에 맞는 청소년이 없어요</td></tr>`;
+    </tr>`).join('') : `<tr class="empty-row"><td colspan="16">조건에 맞는 청소년이 없어요</td></tr>`;
   renderBulkBar();
   _applyColPin(5);
 }
@@ -3352,6 +3359,7 @@ function renderKkTable() {
     <th onclick="toggleSort('name')">닉네임</th>
     <th onclick="toggleSort('realName')">실명</th>
     <th onclick="toggleSort('phone')">휴대폰</th>
+    <th onclick="toggleSort('email')">이메일</th>
     <th>지역</th>
     <th onclick="toggleSort('status')">승인상태</th>
     <th onclick="toggleSort('createdAt')">가입일</th>
@@ -3365,12 +3373,13 @@ function renderKkTable() {
       <td>${r.name}${_incompleteBadge(r)}</td>
       <td>${r.realName || '-'}</td>
       <td>${r.phone || '-'}</td>
+      <td style="font-size:12px;">${r.email ? r.email.replace(/[<>&"]/g, '') : '-'}</td>
       <td>${r.sido ? `${r.sido} ${r.sigugun||''}` : '-'}</td>
       <td><span class="pill ${STATUS_CLASS[r.status]||'pill-none'}">${STATUS_LABEL[r.status]||'-'}</span></td>
       <td>${(r.createdAt||'').slice(0,10)}</td>
       <td><button onclick="convertRole('${r.id}','observer')" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">참관으로 지정</button></td>
       <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
-    </tr>`).join('') : `<tr class="empty-row"><td colspan="10">조건에 맞는 끗짱이 없어요</td></tr>`;
+    </tr>`).join('') : `<tr class="empty-row"><td colspan="11">조건에 맞는 끗짱이 없어요</td></tr>`;
   renderBulkBar();
   _applyColPin(4);
 }
@@ -3384,6 +3393,7 @@ function renderObsTable() {
     <th onclick="toggleSort('name')">닉네임</th>
     <th onclick="toggleSort('realName')">실명</th>
     <th onclick="toggleSort('phone')">휴대폰</th>
+    <th onclick="toggleSort('email')">이메일</th>
     <th onclick="toggleSort('status')">승인상태</th>
     <th>볼 수 있는 루틴</th>
     <th onclick="toggleSort('createdAt')">가입일</th>
@@ -3397,13 +3407,14 @@ function renderObsTable() {
       <td>${r.name}${_incompleteBadge(r)}</td>
       <td>${r.realName || '-'}</td>
       <td>${r.phone || '-'}</td>
+      <td style="font-size:12px;">${r.email ? r.email.replace(/[<>&"]/g, '') : '-'}</td>
       <td><span class="pill ${STATUS_CLASS[r.status]||'pill-none'}">${STATUS_LABEL[r.status]||'-'}</span></td>
       <td><div class="routine-tags">${r.routineTitles.length ? r.routineTitles.map(t => `<span class="routine-tag">${t}</span>`).join('') : '<span style="color:#c00;font-size:12px;">지정 안 됨</span>'}
         <button onclick="openObsRoutineModal('${r.id}')" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">루틴 지정</button></div></td>
       <td>${(r.createdAt||'').slice(0,10)}</td>
       <td><button onclick="convertRole('${r.id}','kkutjjang')" style="padding:4px 9px;background:#fff;color:#888;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">끗짱으로 변경</button></td>
       <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
-    </tr>`).join('') : `<tr class="empty-row"><td colspan="10">조건에 맞는 참관 계정이 없어요 — 끗짱 탭에서 「참관으로 지정」하면 여기로 와요</td></tr>`;
+    </tr>`).join('') : `<tr class="empty-row"><td colspan="11">조건에 맞는 참관 계정이 없어요 — 끗짱 탭에서 「참관으로 지정」하면 여기로 와요</td></tr>`;
   renderBulkBar();
   _applyColPin(4);
 }
@@ -3626,11 +3637,11 @@ function exportCSV(tab) {
   const rows = tab === 'youth' ? sortRows(_filteredYouth()) : sortRows(_filteredKk());
   let headers, lines;
   if (tab === 'youth') {
-    headers = ['닉네임','실명','생년월일','휴대폰','시도','시군구','재학상태','서류상태','참여루틴','나다움','가입일'];
-    lines = rows.map(r => [r.name, r.realName, r.birthDate, r.phone, r.sido, r.sigugun, SCHOOL_LABEL[r.schoolStatus]||'', STATUS_LABEL[r.verifyStatus]||'', r.routines.join('|'), r.nadaeum||0, (r.createdAt||'').slice(0,10)]);
+    headers = ['닉네임','실명','생년월일','휴대폰','이메일','시도','시군구','재학상태','서류상태','참여루틴','나다움','가입일'];
+    lines = rows.map(r => [r.name, r.realName, r.birthDate, r.phone, r.email, r.sido, r.sigugun, SCHOOL_LABEL[r.schoolStatus]||'', STATUS_LABEL[r.verifyStatus]||'', r.routines.join('|'), r.nadaeum||0, (r.createdAt||'').slice(0,10)]);
   } else {
-    headers = ['닉네임','실명','휴대폰','시도','시군구','승인상태','가입일'];
-    lines = rows.map(r => [r.name, r.realName, r.phone, r.sido, r.sigugun, STATUS_LABEL[r.status]||'', (r.createdAt||'').slice(0,10)]);
+    headers = ['닉네임','실명','휴대폰','이메일','시도','시군구','승인상태','가입일'];
+    lines = rows.map(r => [r.name, r.realName, r.phone, r.email, r.sido, r.sigugun, STATUS_LABEL[r.status]||'', (r.createdAt||'').slice(0,10)]);
   }
   _downloadCSV(tab==='youth'?'청소년':'끗짱', headers, lines);
 }
