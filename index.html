@@ -58,6 +58,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .auth-tabs { display: flex; width: 100%; margin-bottom: 20px; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,0.12); }
 .auth-tab { flex: 1; padding: 10px; border: none; background: transparent; color: rgba(255,255,255,0.55); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
 .auth-tab.active { background: rgba(255,255,255,0.22); color: white; }
+.auth-title { width: 100%; text-align: left; font-size: 18px; font-weight: 800; color: #fff; margin: 0 2px 14px; }
+.auth-switch { margin-top: 18px; text-align: center; font-size: 13px; color: rgba(255,255,255,0.7); }
+.auth-switch button { background: none; border: none; padding: 0 0 0 4px; color: #fff; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; font-family: inherit; }
 .auth-form { display: flex; flex-direction: column; width: 100%; }
 .auth-input { box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.1); color: white; font-size: 15px; margin-bottom: 10px; outline: none; font-family: inherit; }
 .auth-input::placeholder { color: rgba(255,255,255,0.4); }
@@ -642,10 +645,6 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     <div class="splash-sub">오늘 하루도 한끗씩 ✦</div>
     <!-- 신규 가입 이벤트(2026-12-18b, 2027-01-31까지) — 기간이 지나면 _signupEventOn()이 숨김 -->
     <div id="signupEvent" style="display:none;width:100%;box-sizing:border-box;margin:-14px 0 16px;padding:10px 14px;border-radius:14px;background:#FFE27A;color:#2E33BC;font-size:13px;font-weight:700;line-height:1.5;text-align:center;">🎉 1월 31일까지 청소년으로 가입하면 <span style="white-space:nowrap;">나다움 +50N!</span><div style="font-size:11.5px;font-weight:500;color:#555;">모은 포인트는 상점에서 상품으로 바꿀 수 있어요</div></div>
-    <div class="auth-tabs">
-      <button class="auth-tab active" id="tabLogin" onclick="showAuthTab('login')">로그인</button>
-      <button class="auth-tab" id="tabSignup" onclick="showAuthTab('signup')">회원가입</button>
-    </div>
     <!-- 로그인 폼 -->
     <div class="auth-form" id="authFormLogin">
       <input type="email" id="loginEmail" class="auth-input" placeholder="이메일" autocomplete="username" inputmode="email" onkeydown="if(event.key==='Enter')doLogin()">
@@ -653,9 +652,11 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <button class="splash-btn splash-btn-primary" onclick="doLogin()">로그인</button>
       <button onclick="signInWithKakao()" style="width:100%;padding:14px;border:none;border-radius:14px;background:#FEE500;color:#191919;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px;">💬 카카오로 시작하기</button>
       <button onclick="sendResetEmail()" style="background:none;border:none;color:rgba(255,255,255,0.6);font-size:12px;text-decoration:underline;cursor:pointer;margin-top:12px;font-family:inherit;">비밀번호를 잊으셨나요?</button>
+      <div class="auth-switch">아직 회원이 아니신가요? <button type="button" onclick="showAuthTab('signup')">회원가입</button></div>
     </div>
     <!-- 회원가입 폼 -->
     <div class="auth-form" id="authFormSignup" style="display:none;">
+      <div class="auth-title">회원가입</div>
       <div class="role-row">
         <button class="role-btn active" id="roleBtnYouth" onclick="selectSignupRole('youth')">🌱 청소년</button>
         <button class="role-btn" id="roleBtnKk" onclick="selectSignupRole('kkutjjang')">💪 끗짱</button>
@@ -699,6 +700,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <button class="splash-btn splash-btn-primary" onclick="doSignup()">가입하기</button>
       <button onclick="signInWithKakao()" style="width:100%;padding:14px;border:none;border-radius:14px;background:#FEE500;color:#191919;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px;">💬 카카오로 시작하기</button>
       <div style="font-size:11px;color:rgba(255,255,255,0.55);margin-top:6px;text-align:center;">카카오로 시작하면 기본정보는 다음 화면에서 입력해요</div>
+      <div class="auth-switch">이미 계정이 있나요? <button type="button" onclick="showAuthTab('login')">로그인</button></div>
     </div>
     <div class="auth-msg" id="authMsg"></div>
   </div>
@@ -2324,12 +2326,13 @@ function _renderSignupEvent() {
   const el = document.getElementById('signupEvent'); if (el) el.style.display = _signupEventOn() ? '' : 'none';
 }
 _renderSignupEvent();
+let _authTab = 'login';
 function showAuthTab(tab) {
   document.getElementById('authFormLogin').style.display = tab === 'login' ? 'flex' : 'none';
   document.getElementById('authFormSignup').style.display = tab === 'signup' ? 'flex' : 'none';
-  document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
-  document.getElementById('tabSignup').classList.toggle('active', tab === 'signup');
+  _authTab = tab;
   document.getElementById('authMsg').textContent = '';
+  const sp = document.getElementById('splashScreen'); if (sp) sp.scrollTop = 0;
 }
 
 // 날짜 input의 브라우저별 표시 차이(모바일은 값 없을 때 공란)를 보정 — 값이 있으면 겹친 라벨을 숨김
@@ -8576,6 +8579,7 @@ function backToOnboarding() {
 // 로그인·가입 화면의 뒤로가기 — 소개 화면(온보딩)을 이미 봤거나 건너뛴 사람은 소개 화면이 아니라
 // 직전 화면(로그인 전 홈)으로 돌아감. 소개 화면을 아직 안 본 사람만 소개 화면으로(2026-12-02 요청)
 function backFromAuth() {
+  if (_authTab === 'signup') { showAuthTab('login'); return; } // 회원가입 화면에서 ← 는 로그인 화면으로
   if (!localStorage.getItem('hankkut_onboarding_done')) { backToOnboarding(); return; }
   const main = document.getElementById('mainContent');
   if (main.style.display === 'none') { enterAsGuest(); return; } // 홈이 아직 안 떠 있으면 로그인 전 홈을 띄움(이때 로그인 화면은 enterAsGuest가 닫음)
