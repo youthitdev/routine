@@ -443,6 +443,26 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   #page-routine > .home-side > div:empty { display: none; }
   #page-routine > .home-side #pushNudgeArea { margin-top: 0 !important; }
   #page-routine > .home-filter { padding-top: 0 !important; margin-bottom: 8px; }
+  /* PC 4차(2026-12-18) — 메뉴 한 줄로: 한끗루틴 탭 줄을 위쪽 유스-잇 줄 안으로 옮기고(_pcHeaderMerge), 유스-잇 메뉴는 ☰ 안에 세로로 */
+  #yiTop .yi-in { position: relative; gap: 14px; }
+  #yiTop .yi-ham { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: -4px; border: 0; border-radius: 10px; background: none; color: #1F2440; cursor: pointer; flex-shrink: 0; }
+  #yiTop .yi-ham:hover, #yiTop.menu-open .yi-ham { background: #F1F3FA; }
+  #yiTop .yi-ham svg { width: 22px; height: 22px; }
+  #yiTop nav.yi-menu { display: none; position: absolute; top: calc(100% - 2px); left: 24px; width: 220px; flex-direction: column; gap: 2px; padding: 10px; background: #fff; border: 1px solid #E6E9F4; border-radius: 14px; box-shadow: 0 12px 32px rgba(20,25,60,.16); z-index: 200; }
+  #yiTop.menu-open nav.yi-menu { display: flex; }
+  #yiTop nav.yi-menu::before { content: '유스-잇 메뉴'; font-size: 12px; color: #999; padding: 4px 12px 6px; }
+  #yiTop nav.yi-menu a { border-radius: 9px; padding: 10px 12px; font-size: 15px; }
+  #yiTop .yi-sp { display: none; }
+  #yiTop #mainNav { order: 0; position: static; flex: 1; min-width: 0; width: auto; display: flex; align-items: center; gap: 2px; padding: 0; border: 0; background: transparent; z-index: auto; }
+  #yiTop #mainNav .nav-brand { margin: 0 8px 0 0; padding-left: 16px; border-left: 1px solid #E3E5EE; }
+  #yiTop #mainNav .nav-brand .header-title { font-size: 16px; }
+  #yiTop #mainNav .nav-item { padding: 8px 14px; border-bottom: 0; border-radius: 10px; }
+  #yiTop #mainNav .nav-item:hover { background: #F5F7FD; }
+  #yiTop #mainNav .nav-item.active { background: #EEF0FB; }
+  #yiTop #mainNav .nav-item span { font-size: 14px; }
+  #yiTop #mainNav .nav-item i { font-size: 17px; }
+  #yiTop #mainNav .nav-tools { margin-left: auto; padding-right: 6px; }
+  #page-routine > .home-side, #certRoutineList .ct-side, #page-comm > .comm-side { top: 84px !important; }
   #page-routine .filter-bar { padding: 0; }
   #page-routine #searchBarWrap { padding: 0 0 10px !important; }
   #page-routine .routine-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); padding: 0 0 20px; }
@@ -540,7 +560,14 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
    나중에 선언돼 있으면(동일 우선순위라 소스 순서로 승부) 오히려 이 오버라이드를 덮어써서
    완주축하화면 등에서 양옆 흰줄이 다시 보이는 버그가 있었음(2026-07-25 QA에서 발견) */
 /* 마우스 기기에서 창 폭 720~899px: 위쪽 메뉴는 그대로, 두 칸은 한 칸으로(오른쪽 칸 내용은 위·아래로) */
+@media (min-width: 720px) and (max-width: 1099px) and (hover: hover) and (pointer: fine), (min-width: 1024px) and (max-width: 1099px) {
+  #yiTop .yi-in { padding: 10px 16px; gap: 8px; }
+  #yiTop #mainNav .nav-item i { display: none; }
+  #yiTop #mainNav .nav-item { padding: 8px 10px; }
+  #yiTop .yi-me > span:first-child { display: none; }
+}
 @media (min-width: 720px) and (max-width: 899px) and (hover: hover) and (pointer: fine) {
+  #yiTop .yi-logo span { display: none; }
   .scroll-body { padding: 20px; }
   #page-routine.tab-page.active { grid-template-columns: minmax(0, 1fr); padding: 18px 20px 32px; }
   #page-routine > .home-side { grid-column: 1; grid-row: auto; position: static; margin-bottom: 14px; }
@@ -568,8 +595,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 </head>
 <body>
 <header id="yiTop"><div class="yi-in">
+  <button class="yi-ham" type="button" aria-label="유스-잇 메뉴 열기" aria-expanded="false" aria-controls="yiMenu" onclick="_yiMenuToggle()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="yi-logo" href="/" aria-label="유스-잇 홈"><svg width="44" height="22" viewBox="6 28 88 44" aria-hidden="true"><defs><linearGradient id="yiTopLogoG" gradientUnits="userSpaceOnUse" x1="12" y1="50" x2="88" y2="50"><stop offset="0" stop-color="#5B66EA"/><stop offset="1" stop-color="#F2457E"/></linearGradient></defs><path d="M50 50 C40 34 12 30 12 50 C12 70 40 66 50 50 C60 34 88 30 88 50 C88 70 60 66 50 50 Z" fill="none" stroke="url(#yiTopLogoG)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="50" r="7" fill="#8CC63F" stroke="#fff" stroke-width="3"/></svg><span>유스<i>-</i>잇</span></a>
-  <nav aria-label="유스-잇 메뉴"><a href="/#home">홈</a><a href="/#programs" class="on" aria-current="page">프로그램</a><a href="/#community">커뮤니티</a><a href="/#record">내 기록</a></nav>
+  <nav class="yi-menu" id="yiMenu" aria-label="유스-잇 메뉴"><a href="/#home">홈</a><a href="/#programs" class="on" aria-current="page">프로그램</a><a href="/#community">커뮤니티</a><a href="/#record">내 기록</a></nav>
   <span class="yi-sp"></span>
   <span id="yiMe"></span>
 </div></header>
@@ -8502,6 +8530,13 @@ const _PC_MQ = '(min-width: 1024px), (min-width: 720px) and (hover: hover) and (
     const streak = document.getElementById('headerStreakBadge'), bell = document.getElementById('headerNotifBtn'), login = document.getElementById('headerLoginBtn');
     const brand = document.getElementById('navBrandSlot'), tools = document.getElementById('navToolsSlot');
     if (!title || !streak || !bell || !brand || !tools) return;
+    // 한끗루틴 탭 줄(#mainNav)을 PC에선 위쪽 유스-잇 줄 안(로고 오른쪽)으로, 폰 폭이면 원래 자리(아래 둥근 탭)로
+    const nav = document.getElementById('mainNav'), yin = document.querySelector('#yiTop .yi-in'), sp = document.querySelector('#yiTop .yi-sp');
+    if (nav && yin && sp) {
+      if (!window._mainNavHome) { window._mainNavHome = document.createComment('mainNav'); nav.parentNode.insertBefore(window._mainNavHome, nav); }
+      if (mq.matches) { if (nav.parentNode !== yin) yin.insertBefore(nav, sp); }
+      else if (nav.parentNode === yin) { window._mainNavHome.parentNode.insertBefore(nav, window._mainNavHome); _yiMenuToggle(false); }
+    }
     if (mq.matches) { brand.appendChild(title); tools.appendChild(streak); tools.appendChild(bell); }
     else {
       const row = document.querySelector('#mainHeader .header-row'); if (!row) return;
@@ -8513,6 +8548,16 @@ const _PC_MQ = '(min-width: 1024px), (min-width: 720px) and (hover: hover) and (
   if (mq.addEventListener) mq.addEventListener('change', apply); else mq.addListener(apply);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
 })();
+
+// ☰ 유스-잇 메뉴 열고 닫기 — 바깥을 누르거나 Esc면 닫힘
+function _yiMenuToggle(force) {
+  const top = document.getElementById('yiTop'); if (!top) return;
+  const open = typeof force === 'boolean' ? force : !top.classList.contains('menu-open');
+  top.classList.toggle('menu-open', open);
+  const b = top.querySelector('.yi-ham'); if (b) b.setAttribute('aria-expanded', String(open));
+}
+document.addEventListener('click', (e) => { if (!e.target.closest('.yi-ham, #yiMenu')) _yiMenuToggle(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') _yiMenuToggle(false); });
 
 function _navPushTab(tab, isK) {
   if(_poppingNav) return;
