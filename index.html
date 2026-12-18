@@ -2155,6 +2155,7 @@ var pendingRoutineId = (function(){ const m = location.search.match(/routine=(\d
 // 푸시 알림 클릭(?tab=my 등)으로 들어온 경우 로그인 후 해당 탭으로 바로 이동하기 위해 기억해둠
 var pendingTab = (function(){ const m = location.search.match(/tab=(\w+)/); return m ? m[1] : null; })();
 // 알림 클릭(?post=ID, ?cert=ID)으로 들어온 경우 로그인 후 그 글/인증글을 바로 열기 위해 기억해둠
+var pendingWrite = /[?&]write=review\b/.test(location.search);   // 유스-잇 커뮤니티 「후기 쓰기」 → 후기 쓰기 화면 바로 열기
 var pendingPostId = (function(){ const m = location.search.match(/[?&]post=(\d+)/); return m ? parseInt(m[1]) : null; })();
 var pendingCertId = (function(){ const m = location.search.match(/[?&]cert=(\d+)/); return m ? parseInt(m[1]) : null; })();
 var pendingSurveyId = (function(){ const m = location.search.match(/[?&]survey=(\d+)/); return m ? parseInt(m[1]) : null; })();
@@ -2307,6 +2308,11 @@ async function loadProfileAndEnter() {
     const ppid = pendingPostId; pendingPostId = null;
     history.replaceState(null, '', location.pathname);
     if ((state.posts||[]).some(p => p.id === ppid)) openPostDetail(ppid);
+  }
+  if (pendingWrite) {
+    pendingWrite = false;
+    history.replaceState(null, '', location.pathname);
+    if (state.currentRole === 'youth' && !_isObserver()) { switchTab('comm'); openCommWriteWithRoutine(null, 'review'); }
   }
   if (pendingSurveyId) {
     const psid = pendingSurveyId; pendingSurveyId = null;
