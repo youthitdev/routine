@@ -1028,7 +1028,7 @@ async function loadData() {
   document.getElementById('tableBody').innerHTML = '<tr class="empty-row"><td colspan="10">불러오는 중...</td></tr>';
   const [profRes, rpRes, routRes, certRes, roRes] = await Promise.all([
     sb.from('profiles').select('*'),
-    sb.from('routine_participants').select('routine_id,user_id,status,application_note,third_party_agreed_at'),
+    sb.from('routine_participants').select('routine_id,user_id,status,application_note'),
     sb.from('routines').select('*'),
     sb.from('certifications').select('routine_id,user_id,created_at'),
     sb.from('routine_observers').select('routine_id,user_id'), // 마이그레이션 2026-10-15a 전이면 에러 → 빈 목록
@@ -2353,7 +2353,7 @@ async function openResultReport(routineId) {
   try {
     const youthIds = new Set(youthRows.filter(y => !y.excludeStats).map(y => y.id));
     const members = rawParticipants.filter(p => p.routine_id === r.id && p.status === 'approved' && youthIds.has(p.user_id) && p.user_id !== r.ledBy)
-      .map(p => { const pr = profileById[p.user_id] || {}; return { id: p.user_id, name: pr.name || '', realName: p.third_party_agreed_at ? (pr.realName || '') : '(제공 미동의)' }; });
+      .map(p => { const pr = profileById[p.user_id] || {}; return { id: p.user_id, name: pr.name || '', realName: pr.realName || '' }; });
     const { data: certs, error } = await sb.from('certifications').select('id,user_id').eq('routine_id', r.id);
     if (error) throw error;
     const list = certs || [];
