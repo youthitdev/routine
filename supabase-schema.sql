@@ -6300,3 +6300,41 @@ DROP POLICY IF EXISTS "verify_docs_delete_own" ON storage.objects;
 CREATE POLICY "verify_docs_delete_own" ON storage.objects FOR DELETE USING (
   bucket_id = 'verify-docs' AND ((storage.foldername(name))[1] = auth.uid()::text OR is_admin())
 );
+
+-- ============================================================
+-- 2026-12-18f  가입 이벤트 +50N 조건 보강 (2026-12-18 실행 완료)
+-- 이메일 가입인데 privacy_agreed_at이 비어 들어온 청소년(조윤서)이 못 받음 → 동의 시각이 채워질 때 또는
+-- 청소년 가입 정보(실명·생년월일·휴대폰·지역)가 다 채워질 때 지급. 이벤트 시작(12/18 13:30) 뒤 못 받은 1명 소급 지급.
+-- ============================================================
+CREATE OR REPLACE FUNCTION on_profile_signup_event_nadaeum() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint; done_new boolean; done_old boolean;
+BEGIN
+  IF (now() AT TIME ZONE 'Asia/Seoul')::date > DATE '2027-01-31' THEN RETURN NEW; END IF;
+  IF coalesce(NEW.role, '') <> 'youth' THEN RETURN NEW; END IF;
+  done_new := NEW.real_name IS NOT NULL AND NEW.birth_date IS NOT NULL AND NEW.phone IS NOT NULL AND NEW.region_sido IS NOT NULL;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.privacy_agreed_at IS NULL AND NOT done_new THEN RETURN NEW; END IF;
+  ELSE
+    done_old := OLD.real_name IS NOT NULL AND OLD.birth_date IS NOT NULL AND OLD.phone IS NOT NULL AND OLD.region_sido IS NOT NULL;
+    IF NOT ((OLD.privacy_agreed_at IS NULL AND NEW.privacy_agreed_at IS NOT NULL) OR (NOT done_old AND done_new)) THEN RETURN NEW; END IF;
+  END IF;
+  INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.id, 50, '신규 가입 이벤트')
+  ON CONFLICT (user_id) WHERE reason = '신규 가입 이벤트' DO NOTHING
+  RETURNING id INTO inserted_id;
+  IF inserted_id IS NOT NULL THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = coalesce(nadaeum, 0) + 50 WHERE id = NEW.id;
+    BEGIN
+      PERFORM notify_push(NEW.id, '🎉 가입 축하 +50N',
+        '한끗루틴에 온 걸 환영해요! 나다움 포인트 50N을 드렸어요. 모은 포인트는 상점에서 상품으로 바꿀 수 있어요.', '/routine/');
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '가입 축하 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_profile_signup_event_nadaeum ON profiles;
+CREATE TRIGGER trg_profile_signup_event_nadaeum
+  AFTER INSERT OR UPDATE OF privacy_agreed_at, real_name, birth_date, phone, region_sido ON profiles
+  FOR EACH ROW EXECUTE FUNCTION on_profile_signup_event_nadaeum();
