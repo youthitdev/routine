@@ -3157,6 +3157,8 @@ async function enterAsGuest() {
   // DEFAULT.youth는 데모용 가짜 데이터("지민", 나다움 120 등)라 로그인 전 화면에
   // 그대로 노출되면 안 됨 — 실제 로그인 시 loadProfileAndEnter()가 서버 값으로 덮어씀
   state.youth = { name:'', joinDate:'', certCount:0, commCount:0, avatar:null, pendingRoutines:[], rejectedRoutines:{}, nadaeum:0, badges:[], certDates:[] };
+  // 지난번 로그인(관리자·끗짱 등) 때 저장된 역할이 남아 있으면 로그인 전인데도 「관리자」 표시·관리자 화면이 보임 → 둘러보기는 항상 청소년
+  state.loginType = 'youth'; state.currentRole = 'youth';
   try {
     await Promise.all([loadRoutines(), loadPosts(), loadBanners()]);
   } catch(e) { console.error('게스트 데이터 로드 실패', e); }

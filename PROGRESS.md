@@ -2178,3 +2178,6 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 원인: 서버에 auth.users 가입 트리거 `on_auth_user_created`가 없었음(언제 빠졌는지 불명) → 이메일 가입자 프로필을 `loadProfileAndEnter` 폴백이 만들면서 `privacy_agreed_at`·`marketing_agreed`를 안 넣음. 카카오는 추가 정보 화면에서 채워져 정상. 이메일 가입자는 관리자 「새 가입」 알림도 못 받았을 것
 - 수정: `handle_new_user` 재등록(동의 시각 기준을 실명 메타데이터로 — 이메일 끗짱도 기록, ON CONFLICT DO NOTHING) + 트리거 재생성. 앱 폴백도 동의 시각·마케팅 동의 기록. 빈 동의 시각은 가입 시각으로 채움(알림·이벤트 트리거 잠시 끄고)
 - 확인: 트리거 1, 이메일 가입 빈 동의 0, 전체 빈 동의 2(추가 정보 미완료 카카오). 다음 이메일 가입 때 관리자 알림 오는지 확인 필요
+
+### 로그인 전인데 「관리자」 표시 수정 (2026-12-18)
+- 원인: 지난 로그인 때 localStorage(`hankkut_v4`)에 저장된 `loginType='both'`가 둘러보기에서도 남아 헤더 배지가 「관리자」. `enterAsGuest()`에서 `loginType`·`currentRole`을 청소년으로 초기화
