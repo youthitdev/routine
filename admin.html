@@ -743,7 +743,20 @@ const sb = supabase.createClient(SB_URL, SB_KEY, {
 // 그대로 두고 화면에 그릴 때 로그인한 사람용 「잠깐만 쓰는 주소」(1시간)로 바꿔 보여 줌. 로그인 전이면 자물쇠 그림.
 const _CP_MARK = '/storage/v1/object/public/cert-photos/';
 const _CP_LOCK = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#eceef3"/><text x="150" y="140" font-size="44" text-anchor="middle">🔒</text><text x="150" y="190" font-size="17" fill="#8a8fa3" text-anchor="middle" font-family="sans-serif">로그인하면 볼 수 있어요</text></svg>');
+// 사진 주소를 기기에 저장해 두고 다시 씀(2026-12-19, 「사진이 뜨는데 오래 걸려」) — 같은 주소면 브라우저가 사진을 다시 받지 않고
+// 바로 보여 줌. 주소는 12시간짜리, 11시간까지만 씀. 로그아웃하면 지움(공용 PC에서 다음 사람이 못 보게)
+const _CP_TTL = 12 * 3600, _CP_KEEP = 11 * 3600 * 1000, _CP_STORE = 'cp_sign_v1';
 const _cpCache = new Map();      // 파일 경로 → { url, exp }
+try { const o = JSON.parse(localStorage.getItem(_CP_STORE) || '{}'), now = Date.now(); Object.keys(o).forEach(k => { if (o[k] && o[k].exp > now) _cpCache.set(k, o[k]); }); } catch (e) {}
+let _cpSaveT = null;
+function _cpSave() {
+  clearTimeout(_cpSaveT);
+  _cpSaveT = setTimeout(() => { try {
+    const now = Date.now(), o = {}; let n = 0;
+    [..._cpCache.entries()].reverse().forEach(([k, v]) => { if (v.exp > now && n < 3000) { o[k] = v; n++; } });
+    localStorage.setItem(_CP_STORE, JSON.stringify(o));
+  } catch (e) {} }, 500);
+}
 const _cpWait = new Map();       // 파일 경로 → 기다리는 img 목록
 let _cpTimer = null;
 function _cpPath(u) {
@@ -756,21 +769,24 @@ function _cpPath(u) {
 let _cpToken = null, _cpAuthKnown = false;
 sb.auth.onAuthStateChange((ev, s) => {
   _cpToken = (s && s.access_token) || null; _cpAuthKnown = true;
+  if (ev === 'SIGNED_OUT') { _cpCache.clear(); try { localStorage.removeItem(_CP_STORE); } catch (e) {} }
   if (_cpWait.size && !_cpTimer) _cpTimer = setTimeout(_cpFlush, 0);
 });
 const _CP_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 async function _cpSignPaths(paths) {
   const map = {};
   if (!_cpToken || !paths.length) return map;
-  for (let i = 0; i < paths.length; i += 100) {
+  const chunks = [];
+  for (let i = 0; i < paths.length; i += 100) chunks.push(paths.slice(i, i + 100));
+  await Promise.all(chunks.map(async ch => {
     const res = await fetch(SB_URL + '/storage/v1/object/sign/cert-photos', {
       method: 'POST',
       headers: { apikey: SB_KEY, Authorization: 'Bearer ' + _cpToken, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expiresIn: 3600, paths: paths.slice(i, i + 100) }),
+      body: JSON.stringify({ expiresIn: _CP_TTL, paths: ch }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     (await res.json() || []).forEach(d => { const u = d && (d.signedURL || d.signedUrl); if (u && d.path) map[d.path] = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u; });
-  }
+  }));
   return map;
 }
 async function _cpFlush() {
@@ -780,7 +796,8 @@ async function _cpFlush() {
   const waiting = new Map(_cpWait); _cpWait.clear();
   let map = {};
   try { map = await _cpSignPaths(paths); } catch (e) { console.warn('사진 주소 만들기 실패', e); }
-  const exp = Date.now() + 50 * 60 * 1000;
+  const exp = Date.now() + _CP_KEEP;
+  if (Object.keys(map).length) _cpSave();
   waiting.forEach((imgs, p) => {
     const url = map[p];
     if (url) _cpCache.set(p, { url, exp });
@@ -801,7 +818,7 @@ async function _cpSign(u) {
   const p = _cpPath(u); if (!p) return u;
   const c = _cpCache.get(p); if (c && c.exp > Date.now()) return c.url;
   const map = await _cpSignPaths([p]);
-  if (map[p]) { _cpCache.set(p, { url: map[p], exp: Date.now() + 50 * 60 * 1000 }); return map[p]; }
+  if (map[p]) { _cpCache.set(p, { url: map[p], exp: Date.now() + _CP_KEEP }); _cpSave(); return map[p]; }
   return u;
 }
 new MutationObserver(muts => {
