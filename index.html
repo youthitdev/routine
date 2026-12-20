@@ -1249,6 +1249,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       </button>
       <div id="feedCertDoneBadge" style="display:none;margin-left:auto;flex-shrink:0;background:rgba(255,255,255,0.2);padding:5px 10px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;">✅ 오늘 인증완료</div>
     </div>
+    <div id="feedCountdown" style="display:none;align-items:center;gap:8px;padding:9px 16px;font-size:13px;font-weight:600;white-space:nowrap;flex-shrink:0;"></div>
     <div style="overflow-y:auto;padding-bottom:100px;" id="feedOverlayBody"></div>
   </div>
 
@@ -4093,6 +4094,42 @@ function _setCertFloatingBtn(r) {
   if (actionBtn) actionBtn.style.display = (show && !doneToday) ? 'flex' : 'none';
   if (badge) badge.style.display = doneToday ? 'flex' : 'none';
   if (show) currentFeedRoutineId = r.id;
+  _feedCdRoutineId = r ? r.id : null;
+  _feedCdTick();
+  clearInterval(_feedCdTimer);
+  _feedCdTimer = r ? setInterval(() => _feedCdTick(true), 1000) : null;
+}
+// 루틴 피드 위 「남은 시간」 띠(2026-12-20, 베이크처럼 마감까지 남은 시간) — 상황별로 바뀜:
+// 오늘 인증 전 = 오늘 마감(자정)까지 시:분:초(3시간 이내면 주황) / 인증 완료 = 루틴 끝까지 N일 /
+// 마지막 날 = 🔥 강조 / 참여하지 않는 사람 = 루틴 끝까지 N일만
+let _feedCdRoutineId = null, _feedCdTimer = null;
+function _feedCdTick(fromTimer) {
+  const el = document.getElementById('feedCountdown'); if (!el) return;
+  const ov = document.getElementById('routineFeedOverlay');
+  const r = _feedCdRoutineId != null && state.routines.find(x=>x.id===_feedCdRoutineId);
+  if (fromTimer && ov && !ov.classList.contains('open')) { clearInterval(_feedCdTimer); _feedCdTimer = null; return; }   // 화면을 닫으면 멈춤
+  if (!r || r.status!=='active') { el.style.display = 'none'; return; }
+  const me = currentUser && (r.participants||[]).find(p=>p.userId===currentUser.id);
+  const end = (me ? _personalPeriod(r, me) : r).endDate;
+  const today = _todayStr();
+  if (!end || today > end) { el.style.display = 'none'; return; }
+  const daysLeft = Math.round((new Date(end+'T00:00:00') - new Date(today+'T00:00:00')) / 86400000);
+  const last = daysLeft === 0;
+  const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
+  const sec = Math.max(0, Math.floor((mid - now) / 1000));
+  const hms = [Math.floor(sec/3600), Math.floor(sec%3600/60), sec%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const num = t => `<b style="font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.3px;">${t}</b>`;
+  const right = t => `<span style="margin-left:auto;font-size:12px;opacity:.8;">${t}</span>`;
+  const endTxt = last ? '오늘이 마지막 날' : `루틴 끝까지 ${num(daysLeft+'일').replace('15px','13px')}`;
+  let bg, color, html;
+  if (!me) { bg = '#f4f5f8'; color = '#555'; html = `📅 ${endTxt}`; }
+  else if (r.todayCert) {
+    bg = '#EAF3DE'; color = '#3B6D11';
+    html = last ? '🎉 마지막 인증까지 완료! 완주를 축하해요' : `✅ 오늘 인증 완료 · 내일 또 만나요${right(endTxt)}`;
+  } else if (last) { bg = 'linear-gradient(90deg,#FF6B00,#FF3D7F)'; color = '#fff'; html = `🔥 마지막 날! 마감까지 ${num(hms)}${right('완주 D-day')}`; }
+  else if (sec < 3*3600) { bg = '#FFF1E6'; color = '#E05A00'; html = `⏰ 오늘 인증 마감까지 ${num(hms)}${right('서둘러요!')}`; }
+  else { bg = '#EEF0FF'; color = '#2E33BC'; html = `⏰ 오늘 인증 마감까지 ${num(hms)}${right(endTxt)}`; }
+  el.style.background = bg; el.style.color = color; el.innerHTML = html; el.style.display = 'flex';
 }
 // 인증글(사진+소감) 그리드 — 청소년/끗짱 양쪽의 "전체 인증 기록" 화면에서 공용으로 씀
 // (빈 상태 문구는 화면마다 어울리는 톤이 달라서 호출하는 쪽에서 따로 처리)
@@ -4134,10 +4171,9 @@ function _feedGridSectionHtml(routineId, kind) {
 function _feedSectionHtml(routineId, kind) {
   const r = state.routines.find(x=>x.id===routineId);
   const done = !!r && r.status==='done';
-  const todayN = _feedAll(routineId).filter(c=>_isToday(c.ts)).length;
   const on = _feedMineOnly;
   const head = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-    <div style="font-size:13px;font-weight:600;color:#111;">📸 ${done?'그동안의 인증 기록':'전체 인증 기록'}${done?'':` <span style="font-size:11px;color:#2E33BC;font-weight:600;margin-left:4px;">오늘 ${todayN}건</span>`}</div>
+    <div style="font-size:13px;font-weight:600;color:#111;">📸 ${done?'그동안의 인증 기록':'전체 인증 기록'}</div>
     <button onclick="toggleFeedMine(${routineId},'${kind}')" style="flex-shrink:0;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${on?'#2E33BC':'#ddd'};background:${on?'#2E33BC':'#fff'};color:${on?'#fff':'#666'};">내 인증만</button>
   </div>
   <input type="text" id="feedSearch${kind}" value="${_escHtml(_feedQuery)}" placeholder="닉네임이나 소감으로 검색" oninput="feedSearchInput(${routineId},'${kind}',this.value)" style="margin-bottom:8px;">
@@ -4239,8 +4275,7 @@ async function openRoutineFeed(routineId) {
   const isLeaderOrAdmin = currentUser && (r.createdBy===currentUser.id || r.ledBy===currentUser.id || ADMINS.includes(currentUser.email));
   // 지정받은 참관자(이 목록엔 지정된 루틴만 있음)도 인증 사진·소감·댓글을 전부 볼 수 있음 — 서버 RLS(can_observe)가 같은 기준
   if (!isParticipant && !isLeaderOrAdmin && !_isObserver()) {
-    document.getElementById('feedCertActionBtn').style.display='none';
-    document.getElementById('feedCertDoneBadge').style.display='none';
+    _setCertFloatingBtn(r);   // 참여자가 아니라 인증 버튼은 숨고, 「루틴 끝까지 N일」 띠만 보임
     document.getElementById('feedOverlayBody').innerHTML = `
       <div style="padding:20px 16px 4px;text-align:center;color:#aaa;font-size:12.5px;line-height:1.6;">🔒 참여자만 인증 내용을 자세히 볼 수 있어요<br>사진은 미리보기로만 볼 수 있어요</div>
       <div id="feedPublicGrid" style="padding:12px 16px 16px;"><div style="padding:32px 16px;text-align:center;color:#ccc;font-size:13px;">불러오는 중...</div></div>`;
