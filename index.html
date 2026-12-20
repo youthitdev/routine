@@ -1963,7 +1963,8 @@ document.addEventListener('visibilitychange', () => {
 // 파일 이름에 든 올린 시각으로 구분해 원본을 씀. 작은 사진을 못 받으면 원본으로 바꿔 받음
 const _CP_THUMB_FROM = 1797743676563;
 function _cpThumbPath(p) { return /\.[^./]+$/.test(p) ? p.replace(/\.[^./]+$/, '_t.jpg') : p + '_t.jpg'; }
-function _cpHasThumb(p) { const m = String(p).match(/(\d{13})[^/]*$/); return !!m && +m[1] >= _CP_THUMB_FROM && !/_t\.jpg$/.test(p); }
+// 2026-12-20 관리자 「예전 사진 작은 사진 만들기」로 예전 사진도 작은 사진이 생겨서 날짜 제한을 풂(없는 건 원본으로 바꿔 받음)
+function _cpHasThumb(p) { return !/_t\.jpg$/i.test(String(p)); }
 async function _cpMakeThumb(blob) {
   const url = URL.createObjectURL(blob);
   try {

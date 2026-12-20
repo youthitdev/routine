@@ -2215,3 +2215,4 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 2026-12-20: 개인정보처리방침 단독 페이지 `privacy.html`(https://youthit.youthvoice.or.kr/routine/privacy.html) — 앱스토어 「개인정보처리방침 URL」용. 원문은 index.html #policySheetBg에서 가져와 보여 줌(방침은 index.html만 고치면 됨)
 - 2026-12-20: 신고·차단(SQL 2026-12-20a 실행 완료) — 남의 인증글·게시글·댓글 「⋯」→ 신고(이유 5종+내용)/차단. 차단한 사람 글·댓글은 loadPosts·loadCertFeed에서 걸러냄, MY→계정 설정에서 해제. 관리자 앱 🚨 신고 탭(처리 전 수 표시, 글 내리기=게시글 숨김·나머지 삭제 / 문제없음), 신고 시 관리자 앱 알림(?tab=reports). 앱스토어 가이드라인 1.2 대응
 - 2026-12-20: 루틴 피드 「피드 | 바둑판」 전환(기본 피드, localStorage feedView) — 인스타식 카드(사진·소감·최근 댓글·「댓글 N개 모두 보기」·카드 아래 바로 댓글 쓰기 submitFeedComment), 10개씩 + 스크롤하면 더(IntersectionObserver), ⋯ 신고·차단. 관리자 통계 탭 맨 위 「예전 사진 작은 사진 만들기」(runThumbBackfill — 버킷 목록→원본 서명받아 640px로 줄여 _t.jpg 업로드, 이미 있으면 건너뜀). 다 만든 뒤 index의 _cpHasThumb 날짜 제한을 풀 예정
+- 2026-12-20: 예전 사진 작은 사진 만들기 완료(관리자 실행) → _cpHasThumb 날짜 제한 풂, 모든 사진이 목록에서 작은 사진 사용
