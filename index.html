@@ -6596,6 +6596,8 @@ async function refreshNotifUnreadDot() {
 // 홈 화면 아이콘 숫자 배지 = 안 읽은 알림 수 (지원 안 하는 브라우저는 조용히 건너뜀)
 function _setAppBadge(n) {
   try {
+    // 서비스워커가 세는 푸시 수(앱을 연 뒤 받은 것)도 같이 0으로 — 경로는 service-worker.js의 BADGE_KEY와 같게
+    if(n<=0 && 'caches' in window) caches.open('app-badge').then(c=>c.put(new URL('__badge', location.href.split(/[?#]/)[0].replace(/[^/]*$/,'')).pathname, new Response('0'))).catch(()=>{});
     if(!('setAppBadge' in navigator)) return;
     (n>0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(()=>{});
   } catch(e) {}

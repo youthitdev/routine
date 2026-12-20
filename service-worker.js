@@ -2,6 +2,9 @@ const CACHE_NAME = 'hankkut-routine-v10';
 // 앱이 놓인 경로(끝에 / 포함). 옛 주소(youthitdev.github.io/youthit-routine/)와 새 주소
 // (youthit.youthvoice.or.kr/routine/) 양쪽에서 같은 코드가 돌도록 서비스 워커 범위(scope)에서 뽑음
 const BASE = new URL(self.registration.scope).pathname;
+// 홈 화면 아이콘 숫자 = 앱을 마지막으로 연 뒤 받은 푸시 수(2026-12-20). 예전엔 서버의 「안 읽은 알림 전체 수」를
+// 실어 보내서, 푸시 5개를 받았는데 25처럼 크게 뜸(배너로만 보고 앱을 안 연 옛 알림까지 다 셈). 앱을 열면 0으로
+const BADGE_CACHE = 'app-badge', BADGE_KEY = BASE + '__badge';
 const ASSETS = ['', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png',
   'tabler-icons/tabler-icons.css', 'tabler-icons/tabler-icons-subset.woff2'].map(f => BASE + f);
 // DB·푸시가 보내는 알림 링크는 옛 접두어(/youthit-routine/)로 저장돼 있어서, 지금 경로로 바꿔 줌
@@ -21,7 +24,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== BADGE_CACHE).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -44,9 +47,15 @@ self.addEventListener('push', e => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; }
   catch { data = { title: '한끗루틴', body: e.data ? e.data.text() : '' }; }
-  // 홈 화면 아이콘 숫자 배지(서버가 안 읽은 알림 수를 실어 보냄) — 앱이 닫혀 있어도 갱신됨
+  // 홈 화면 아이콘 숫자 — 받은 푸시를 하나씩 셈(관리자 앱 푸시는 badge가 없어 세지 않음)
   const setBadge = (typeof data.badge === 'number' && self.navigator && 'setAppBadge' in self.navigator)
-    ? (data.badge > 0 ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()).catch(() => {})
+    ? (async () => {
+        const c = await caches.open(BADGE_CACHE);
+        const r = await c.match(BADGE_KEY);
+        const n = (r ? parseInt(await r.text(), 10) || 0 : 0) + 1;
+        await c.put(BADGE_KEY, new Response(String(n)));
+        await self.navigator.setAppBadge(n);
+      })().catch(() => {})
     : Promise.resolve();
   e.waitUntil(Promise.all([setBadge, self.registration.showNotification(data.title || '한끗루틴', {
     body: data.body || '',
