@@ -1919,7 +1919,11 @@ async function _cpFlush() {
   waiting.forEach((imgs, p) => {
     const url = map[p];
     if (url) _cpCache.set(p, { url, exp });
-    imgs.forEach(img => { img.dataset.retry = '0'; img.src = url || _CP_LOCK; });
+    imgs.forEach(img => {
+      // 작은 사진이 없는 경우(만들기 실패 등) 자물쇠 대신 원본으로 다시 받음(2026-12-20, 로그인했는데 자물쇠가 뜨던 문제)
+      if (!url && img.dataset.cpFull && /_t\.jpg$/i.test(p)) { const full = img.dataset.cpFull; img.removeAttribute('data-thumb'); delete img.dataset.cpFull; img.src = full; return; }
+      img.dataset.retry = '0'; img.src = url || _CP_LOCK;
+    });
   });
 }
 function _cpFix(img) {
