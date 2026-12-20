@@ -400,6 +400,13 @@
   </div>
 
   <div id="statsView" style="display:none;">
+    <div class="chart-card" id="thumbToolCard" style="margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:220px;">
+        <div style="font-size:14px;font-weight:700;color:#111;">🖼️ 예전 사진 작은 사진 만들기</div>
+        <div style="font-size:12px;color:#888;line-height:1.6;margin-top:2px;" id="thumbToolMsg">12/20 전에 올린 인증·댓글·편지 사진의 작은 사진(목록용)을 한 번에 만들어요. 이 창을 켜 둔 채로 기다려 주세요. 다시 눌러도 이미 만든 건 건너뛰어요.</div>
+      </div>
+      <button class="btn" id="thumbToolBtn" onclick="runThumbBackfill()" style="padding:9px 16px;">시작</button>
+    </div>
     <div class="kpi-row kpi-row--5">
       <div class="kpi-card"><div class="kpi-label">청소년</div><div class="kpi-val" id="kpiYouth">0</div><div class="kpi-sub" id="kpiYouthSub"></div></div>
       <div class="kpi-card"><div class="kpi-label">끗짱</div><div class="kpi-val" id="kpiKk">0</div><div class="kpi-sub" id="kpiKkSub"></div></div>
@@ -3130,6 +3137,73 @@ async function resolveReport(id, status) {
     .eq('target_type', r.target_type).eq('target_id', r.target_id).eq('status', 'open');
   if (error) { alert('처리 상태를 저장하지 못했어요: ' + error.message); return; }
   renderReportView();
+}
+
+// ── 예전 사진 작은 사진 만들기(2026-12-20) ── 작은 사진(…_t.jpg)은 12/20부터 올릴 때 같이 저장됨. 그 전 사진은
+// 이 버튼으로 관리자 브라우저에서 원본을 받아 640px로 줄여 올림(무료, 한 번만). 이미 있는 건 건너뜀
+async function _cpMakeThumbAdm(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    return await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.72));
+  } finally { URL.revokeObjectURL(url); }
+}
+async function _cpListAll(prefix) {
+  const out = [];
+  for (let off = 0; ; off += 1000) {
+    const { data, error } = await sb.storage.from('cert-photos').list(prefix, { limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } });
+    if (error) throw error;
+    (data || []).forEach(o => out.push(o));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+let _thumbRunning = false;
+async function runThumbBackfill() {
+  if (_thumbRunning) return;
+  const btn = document.getElementById('thumbToolBtn'), msg = document.getElementById('thumbToolMsg');
+  _thumbRunning = true; btn.disabled = true; btn.textContent = '진행 중…';
+  try {
+    msg.textContent = '사진 목록을 모으는 중…';
+    const files = [];
+    for (const o of await _cpListAll('')) {
+      if (o.id) files.push(o.name);                       // 폴더 없이 바로 있는 파일
+      else for (const f of await _cpListAll(o.name)) if (f.id) files.push(o.name + '/' + f.name);
+    }
+    const all = new Set(files);
+    const thumbOf = p => /\.[^./]+$/.test(p) ? p.replace(/\.[^./]+$/, '_t.jpg') : p + '_t.jpg';
+    const todo = files.filter(p => !/_t\.jpg$/i.test(p) && /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(p) && !all.has(thumbOf(p)));
+    let done = 0, fail = 0;
+    const show = () => { msg.textContent = `전체 사진 ${files.length - files.filter(p=>/_t\.jpg$/i.test(p)).length}장 중 작은 사진이 없는 ${todo.length}장 — ${done}장 만듦${fail ? `, ${fail}장 실패(원본을 그대로 보여 줘요)` : ''}`; };
+    show();
+    for (let i = 0; i < todo.length; i += 40) {
+      const chunk = todo.slice(i, i + 40);
+      let map = {};
+      try { map = await _cpSignPaths(chunk); } catch (e) {}
+      let k = 0;
+      await Promise.all([0, 1, 2, 3].map(async () => {
+        while (k < chunk.length) {
+          const p = chunk[k++];
+          try {
+            if (!map[p]) throw new Error('no url');
+            const r = await fetch(map[p]); if (!r.ok) throw new Error('HTTP ' + r.status);
+            const t = await _cpMakeThumbAdm(await r.blob()); if (!t) throw new Error('no thumb');
+            const { error } = await sb.storage.from('cert-photos').upload(thumbOf(p), t, { contentType: 'image/jpeg' });
+            if (error && !/exists|Duplicate/i.test(error.message || '')) throw error;
+            done++;
+          } catch (e) { fail++; }
+          show();
+        }
+      }));
+    }
+    msg.textContent += ' — 끝났어요 ✅';
+  } catch (e) {
+    msg.textContent = '중간에 멈췄어요: ' + (e.message || e) + ' (다시 누르면 이어서 해요)';
+  } finally { _thumbRunning = false; btn.disabled = false; btn.textContent = '다시 확인'; }
 }
 
 async function renderErrorView(reload) {

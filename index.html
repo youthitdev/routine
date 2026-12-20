@@ -4183,35 +4183,137 @@ function _feedGridSectionHtml(routineId, kind) {
   const big = kind==='Y' && !filtering;
   const empty = `<div style="padding:${big?'48px':'32px'} 16px;text-align:center;color:#aaa;font-size:${big?'14px':'13px'};line-height:1.6;">${emptyText}</div>`;
   if (!certs.length && !notices.length) return empty;
+  if (_feedView === 'list') return _certFeedListHtml(certs, notices, routineId, kind) + (certs.length===0 ? empty : '');
   return _certFeedGridHtml(certs, { notices }) + (certs.length===0 ? empty : '');
+}
+// ── 피드로 보기(2026-12-20, 「서로 댓글을 잘 안 달아요」) ── 인스타처럼 카드를 세로로 — 사진·소감·최근 댓글이 바로 보이고
+// 카드 아래 입력칸에서 상세 화면에 들어가지 않고 댓글을 남김. 10개씩 보여 주고 스크롤하면 더. 바둑판과 전환, 고른 방식은 기억
+let _feedView = (() => { try { return localStorage.getItem('feedView') || 'list'; } catch (e) { return 'list'; } })();
+let _feedListLimit = 10, _feedMoreObs = null;
+function setFeedView(routineId, kind, v) {
+  _feedView = v; _feedListLimit = 10;
+  try { localStorage.setItem('feedView', v); } catch (e) {}
+  const el = document.getElementById('feedSection'+kind);
+  if (el) el.innerHTML = _feedSectionHtml(routineId, kind);
+  _feedWatchMore(routineId, kind);
+}
+function _feedViewToggleHtml(routineId, kind) {
+  const b = (v, icon, label) => `<span onclick="setFeedView(${routineId},'${kind}','${v}')" style="display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;${_feedView===v?'background:#fff;color:#2E33BC;box-shadow:0 1px 3px rgba(0,0,0,0.08);':'color:#888;'}"><i class="ti ${icon}" style="font-size:14px;"></i>${label}</span>`;
+  return `<div style="display:inline-flex;background:#f0f1f5;border-radius:10px;padding:3px;">${b('list','ti-layout-list','피드')}${b('grid','ti-layout-grid','바둑판')}</div>`;
+}
+function _isTodayTs(ts) { const d = new Date(ts), n = new Date(); return d.getFullYear()===n.getFullYear() && d.getMonth()===n.getMonth() && d.getDate()===n.getDate(); }
+function _feedCardPreviewHtml(c) {
+  const cms = c.comments || [];
+  const last = [...cms].reverse().find(cm => !cm.parentId) || cms[cms.length-1];
+  const prev = last ? `<div style="font-size:12.5px;color:#444;line-height:1.6;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"><b style="margin-right:5px;color:#111;">${last.author}</b>${last.text ? _escHtml(last.text) : '📷 사진'}</div>` : '';
+  const more = cms.length > 1 ? `<div onclick="openCertFeedDetail(${c.id})" style="font-size:12px;color:#999;cursor:pointer;margin-top:2px;">댓글 ${cms.length}개 모두 보기</div>` : '';
+  return prev + more;
+}
+function _feedCardHtml(c) {
+  const photos = c.photos || [];
+  const today = _isTodayTs(c.ts);
+  return `<div id="fcCard_${c.id}" style="background:#fff;border:0.5px solid #e8e8e8;border-radius:16px;overflow:hidden;">
+    <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;">
+      ${_avatarHtml(c.userId, c.name, 30, c.color, 'rgba(0,0,0,0.55)')}
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:700;color:#111;display:flex;align-items:center;gap:4px;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.name}</span>${today?'<span style="background:#FF006C;color:#fff;font-size:9.5px;font-weight:800;border-radius:6px;padding:1px 5px;flex-shrink:0;">오늘</span>':''}</div>
+        <div style="font-size:11px;color:#999;">${c.day}${c.day?' · ':''}${timeAgo(c.ts)}</div>
+      </div>
+      ${_reportBtnHtml('cert', c.id, c.userId, c.name, '18px')}
+    </div>
+    ${photos[0] ? `<div onclick="openCertFeedDetail(${c.id})" style="position:relative;aspect-ratio:1;background:#eee;cursor:pointer;">
+      <img data-thumb src="${photos[0]}" onerror="_retryImgLoad(this)" style="width:100%;height:100%;object-fit:cover;display:block;">
+      ${photos.length>1?`<span style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.55);color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:2px 8px;">1/${photos.length}</span>`:''}
+    </div>` : ''}
+    <div style="padding:10px 12px 4px;">
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:6px;">
+        <span onclick="toggleCertLike(${c.id})" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;color:#555;">
+          <i class="ti ti-heart${c.liked?'-filled':''}" id="feedHeart_${c.id}" style="font-size:22px;color:${c.liked?'#FF006C':'#ccc'};"></i><span id="feedLike_${c.id}">${c.likes}</span></span>
+        <span onclick="openCertFeedDetail(${c.id})" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;color:#555;">
+          <i class="ti ti-message-circle" style="font-size:22px;color:#aaa;"></i><span id="fcCnt_${c.id}">${(c.comments||[]).length}</span></span>
+      </div>
+      ${c.text?`<div onclick="openCertFeedDetail(${c.id})" style="font-size:13px;color:#333;line-height:1.6;white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;cursor:pointer;"><b style="margin-right:5px;color:#111;">${c.name}</b>${c.text}</div>`:''}
+      <div id="fcPrev_${c.id}" style="margin-top:6px;">${_feedCardPreviewHtml(c)}</div>
+    </div>
+    ${currentUser ? `<div style="display:flex;align-items:center;gap:8px;padding:6px 12px 12px;">
+      <input id="fcIn_${c.id}" type="text" maxlength="500" placeholder="댓글 달기…" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitFeedComment(${c.id});}" style="flex:1;min-width:0;border:none;background:#f5f5f7;border-radius:16px;padding:9px 14px;font-size:13px;margin:0;">
+      <i class="ti ti-send" onclick="submitFeedComment(${c.id})" style="font-size:20px;color:#2E33BC;cursor:pointer;flex-shrink:0;"></i>
+    </div>` : '<div style="height:8px;"></div>'}
+  </div>`;
+}
+function _certFeedListHtml(certs, notices, routineId, kind) {
+  const shown = certs.slice(0, _feedListLimit);
+  const noticeHtml = notices && notices.length ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin-bottom:10px;">${notices.map(_noticeTileHtml).join('')}</div>` : '';
+  const more = certs.length > shown.length
+    ? `<div id="feedMore${kind}" onclick="feedShowMore(${routineId},'${kind}')" style="text-align:center;padding:14px;font-size:13px;color:#2E33BC;font-weight:600;cursor:pointer;">인증 더 보기 (${certs.length - shown.length})</div>` : '';
+  return noticeHtml + `<div style="display:flex;flex-direction:column;gap:12px;">${shown.map(_feedCardHtml).join('')}</div>` + more;
+}
+function feedShowMore(routineId, kind) {
+  _feedListLimit += 10;
+  const g = document.getElementById('feedGrid'+kind);
+  if (g) g.innerHTML = _feedGridSectionHtml(routineId, kind);
+  _feedWatchMore(routineId, kind);
+}
+// 「인증 더 보기」가 화면에 들어오면 알아서 다음 10개를 붙임
+function _feedWatchMore(routineId, kind) {
+  if (_feedMoreObs) { _feedMoreObs.disconnect(); _feedMoreObs = null; }
+  const el = document.getElementById('feedMore'+kind);
+  if (!el || !('IntersectionObserver' in window)) return;
+  _feedMoreObs = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) feedShowMore(routineId, kind); }, { rootMargin: '300px' });
+  _feedMoreObs.observe(el);
+}
+let _feedSubmitting = new Set();
+async function submitFeedComment(certId) {
+  if (!currentUser) { alert('로그인이 필요해요.'); return; }
+  const input = document.getElementById('fcIn_'+certId);
+  const text = input ? input.value.trim() : '';
+  if (!text || _feedSubmitting.has(certId)) return;
+  const c = (state.certFeed||[]).find(x=>x.id===certId); if (!c) return;
+  _feedSubmitting.add(certId);
+  try {
+    const authorName = state.currentRole==='youth' ? state.youth.name : state.kkutjjang.name;
+    const mn = _extractMentions(text, typeof c.routineId==='number' ? c.routineId : null, null);
+    const { data, error } = await sb.from('cert_comments').insert({ cert_id: certId, user_id: currentUser.id, content: text, ..._mentionPayload(mn) }).select().single();
+    if (error) { alert('댓글 등록 실패: '+error.message); return; }
+    if (!c.comments) c.comments = [];
+    c.comments.push({ id:data.id, userId:currentUser.id, author:authorName, text, ts:new Date(data.created_at).getTime(), photoUrl:null, parentId:null, mentions:data.mentions||[], mentionAll:data.mention_all===true, likes:0, liked:false });
+    if (state.currentRole==='youth') { state.youth.commCount++; earnNadaeum('comment'); }
+    save();
+    input.value = ''; input.blur();
+    _renderCertComments(c);
+  } finally { _feedSubmitting.delete(certId); }
 }
 function _feedSectionHtml(routineId, kind) {
   const r = state.routines.find(x=>x.id===routineId);
   const done = !!r && r.status==='done';
   const on = _feedMineOnly;
   const head = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-    <div style="font-size:13px;font-weight:600;color:#111;">📸 ${done?'그동안의 인증 기록':'전체 인증 기록'}</div>
+    ${_feedViewToggleHtml(routineId, kind)}
     <button onclick="toggleFeedMine(${routineId},'${kind}')" style="flex-shrink:0;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${on?'#2E33BC':'#ddd'};background:${on?'#2E33BC':'#fff'};color:${on?'#fff':'#666'};">내 인증만</button>
   </div>
   <input type="text" id="feedSearch${kind}" value="${_escHtml(_feedQuery)}" placeholder="닉네임이나 소감으로 검색" oninput="feedSearchInput(${routineId},'${kind}',this.value)" style="margin-bottom:8px;">
   <div id="feedChips${kind}">${_feedChipsHtml(routineId, kind)}</div>`;
+  setTimeout(() => _feedWatchMore(routineId, kind), 0);   // 그려진 뒤 「더 보기」 자동 불러오기 연결
   return head + `<div id="feedGrid${kind}">${_feedGridSectionHtml(routineId, kind)}</div>`;
 }
 function feedSearchInput(routineId, kind, v) {
-  _feedQuery = v || '';
+  _feedQuery = v || ''; _feedListLimit = 10;
   const g = document.getElementById('feedGrid'+kind);
   if (g) g.innerHTML = _feedGridSectionHtml(routineId, kind);
+  _feedWatchMore(routineId, kind);
 }
 function feedPickUser(routineId, kind, uid) {
-  _feedUser = (uid === null || _feedUser === uid) ? null : uid;
+  _feedUser = (uid === null || _feedUser === uid) ? null : uid; _feedListLimit = 10;
   const c = document.getElementById('feedChips'+kind), g = document.getElementById('feedGrid'+kind);
   if (c) c.innerHTML = _feedChipsHtml(routineId, kind);
   if (g) g.innerHTML = _feedGridSectionHtml(routineId, kind);
+  _feedWatchMore(routineId, kind);
 }
 function toggleFeedMine(routineId, kind) {
-  _feedMineOnly = !_feedMineOnly;
+  _feedMineOnly = !_feedMineOnly; _feedListLimit = 10;
   const el = document.getElementById('feedSection'+kind);
   if (el) el.innerHTML = _feedSectionHtml(routineId, kind);
+  _feedWatchMore(routineId, kind);
 }
 // 공지 칸 — 인증글 칸과 같은 크기·모양으로 그리드 맨 앞에 고정(📢 공지 배지, 사진이 없으면 제목이 큰 글씨로)
 function _noticeTileHtml(p) {
@@ -4275,7 +4377,7 @@ function _certFeedGridHtml(certs, opts) {
 }
 async function openRoutineFeed(routineId) {
   currentFeedRoutineId=routineId;
-  _feedMineOnly = false; _feedQuery = ''; _feedUser = null;
+  _feedMineOnly = false; _feedQuery = ''; _feedUser = null; _feedListLimit = 10;
   const r=state.routines.find(x=>x.id===routineId);
   document.getElementById('feedOverlaySub').textContent=r.period+' · '+r.people+'명 참여';
   document.getElementById('feedOverlayTitle').textContent=r.emoji+' '+r.title;
@@ -4621,6 +4723,10 @@ function _renderCertComments(c) {
   if(label) label.textContent = (c.comments||[]).length;
   const count = document.getElementById('rdCommentCount_'+c.id);
   if(count) count.textContent = (c.comments||[]).length;
+  const fcnt = document.getElementById('fcCnt_'+c.id);
+  if(fcnt) fcnt.textContent = (c.comments||[]).length;
+  const fprev = document.getElementById('fcPrev_'+c.id);
+  if(fprev) fprev.innerHTML = _feedCardPreviewHtml(c);
 }
 function _renderPostComments(p) {
   const list = document.getElementById('postCommentList_'+p.id);
