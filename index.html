@@ -4242,6 +4242,26 @@ function _rxChipsHtml(c) {
   if (currentUser) h += `<span onclick="event.stopPropagation();openRxPicker(${c.id},this)" title="반응 남기기" style="display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 8px;border-radius:14px;border:1px dashed #ccc;color:#999;font-size:14px;cursor:pointer;user-select:none;">😊<span style="font-size:11px;margin-left:1px;">+</span></span>`;
   return h;
 }
+// 반응을 남길 때 효과(2026-12-20) — 칩이 톡 커졌다 돌아오고, 그 이모지 몇 개가 위로 퐁퐁 떠오름(취소할 땐 없음)
+function _rxBurst(certId, emoji) {
+  try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+  document.querySelectorAll(`[data-rx-cert="${certId}"][data-rx-emoji="${emoji}"]`).forEach(chip => {
+    const r = chip.getBoundingClientRect(); if (!r.width) return;
+    chip.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
+    for (let i = 0; i < 6; i++) {
+      const f = document.createElement('span');
+      f.textContent = emoji;
+      f.style.cssText = `position:fixed;left:${r.left + r.width/2 - 10}px;top:${r.top - 4}px;font-size:${16 + Math.random()*10}px;pointer-events:none;z-index:950;`;
+      document.body.appendChild(f);
+      const dx = (Math.random() - 0.5) * 90, dy = -(60 + Math.random() * 70);
+      f.animate([
+        { transform: 'translate(0,0) scale(0.6)', opacity: 1 },
+        { transform: `translate(${dx*0.6}px,${dy*0.6}px) scale(1.15)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${dx}px,${dy}px) scale(0.9)`, opacity: 0 },
+      ], { duration: 700 + Math.random()*300, delay: i * 40, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }).onfinish = () => f.remove();
+    }
+  });
+}
 function _rxRefresh(c) {
   ['fcRx_','rdRx_'].forEach(pre => { const el = document.getElementById(pre + c.id); if (el) el.innerHTML = _rxChipsHtml(c); });
 }
@@ -4254,6 +4274,7 @@ async function toggleCertReaction(certId, emoji) {
   const had = list.includes(currentUser.id);
   const apply = on => { const l = c.rx[emoji] = (c.rx[emoji]||[]).filter(u => u !== currentUser.id); if (on) l.push(currentUser.id); _rxRefresh(c); };
   apply(!had);
+  if (!had) _rxBurst(certId, emoji);
   try {
     const { error } = had
       ? await sb.from('cert_reactions').delete().eq('cert_id', certId).eq('user_id', currentUser.id).eq('emoji', emoji)
@@ -4553,6 +4574,7 @@ async function toggleCertLike(id) {
   const wasLiked = c.liked;
   c.liked=!wasLiked; c.likes+=c.liked?1:-1;
   _rxRefresh(c);
+  if (c.liked) _rxBurst(id, '❤️');
   ['feed','rd'].forEach(pre=>{
     const hi=document.getElementById(pre+'Heart_'+id);
     const li=document.getElementById(pre+'Like_'+id);
