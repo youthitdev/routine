@@ -738,6 +738,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   </div>
 
   <!-- 바텀시트: 개인정보처리방침 -->
+  <div class="sheet-bg" id="reportSheetBg" style="z-index:650;" onclick="closeSheet('reportSheetBg')">
+    <div class="sheet" onclick="event.stopPropagation()"><div class="sheet-handle"></div><div id="reportSheetBody"></div></div>
+  </div>
   <div class="sheet-bg" id="policySheetBg" style="z-index:600;" onclick="closeSheet('policySheetBg')">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="sheet-handle"></div>
@@ -1716,6 +1719,13 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div class="sheet-handle"></div>
       <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:16px;">계정 설정</div>
       <button onclick="doLogout()" style="width:100%;padding:13px;background:#fff;color:#333;border:0.5px solid #ddd;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:20px;">로그아웃</button>
+      <div style="border-top:0.5px solid #f0f0f0;padding-top:16px;margin-bottom:20px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div style="font-size:13px;font-weight:600;color:#333;">🚫 차단한 사용자</div>
+          <span onclick="openBlockedList()" style="font-size:12px;color:#2E33BC;font-weight:600;cursor:pointer;">목록 보기</span>
+        </div>
+        <div id="blockedListBody"></div>
+      </div>
       <div style="border-top:0.5px solid #f0f0f0;padding-top:16px;">
         <div style="font-size:13px;font-weight:600;color:#c00;margin-bottom:6px;">회원 탈퇴</div>
         <div style="font-size:12px;color:#888;line-height:1.6;margin-bottom:12px;">탈퇴하면 인증 기록·나다움 포인트·참여 내역과 제출한 서류가 모두 삭제되고 되돌릴 수 없어요.</div>
@@ -2924,6 +2934,7 @@ async function loadRoutines() {
 }
 
 async function loadPosts() {
+  await _loadBlocks();
   const [postRes, likeRes, profRes, commentRes, commentLikeRes] = await Promise.all([
     sb.from('posts').select('*').order('created_at', { ascending: false }),
     _fetchAll(() => sb.from('post_likes').select('post_id,user_id').order('post_id').order('user_id')),
@@ -2931,7 +2942,7 @@ async function loadPosts() {
     _fetchAll(() => sb.from('post_comments').select('*').order('created_at', { ascending: true }).order('id')),
     _fetchAll(() => sb.from('post_comment_likes').select('comment_id,user_id').order('comment_id').order('user_id')),
   ]);
-  const posts = postRes.data || [], likes = likeRes.data || [], comments = commentRes.data || [];
+  const posts = (postRes.data || []).filter(p => !_isBlocked(p.author_id)), likes = likeRes.data || [], comments = (commentRes.data || []).filter(cm => !_isBlocked(cm.user_id));
   const commentLikes = commentLikeRes.data || [];
   const nameById = {};
   (profRes.data || []).forEach(p => nameById[p.id] = p.name);
@@ -2966,6 +2977,7 @@ function _pinNotices(list) {
 }
 
 async function loadCertFeed() {
+  await _loadBlocks();
   const [certRes, likeRes, commentRes, profRes, commentLikeRes] = await Promise.all([
     _fetchAll(() => sb.from('certifications').select('id,routine_id,user_id,content,photo_url,photo_urls,created_at').order('created_at', { ascending: false }).order('id', { ascending: false })),
     _fetchAll(() => sb.from('cert_likes').select('cert_id,user_id').order('cert_id').order('user_id')),
@@ -2973,7 +2985,7 @@ async function loadCertFeed() {
     _fetchAll(() => sb.from('profiles').select('id,name').order('id')),
     _fetchAll(() => sb.from('cert_comment_likes').select('comment_id,user_id').order('comment_id').order('user_id')),
   ]);
-  const certs = certRes.data || [], likes = likeRes.data || [], comments = commentRes.data || [];
+  const certs = (certRes.data || []).filter(c => !_isBlocked(c.user_id)), likes = likeRes.data || [], comments = (commentRes.data || []).filter(cm => !_isBlocked(cm.user_id));
   const commentLikes = commentLikeRes.data || [];
   const nameById = {};
   (profRes.data || []).forEach(p => nameById[p.id] = p.name);
@@ -4516,11 +4528,13 @@ function _commentBubbleInnerHtml(cm, kind, entityId, isReply) {
   const photoHtml = cm.photoUrl?`<img data-thumb src="${cm.photoUrl}" onclick="event.stopPropagation();openPhotoLightbox('${cm.photoUrl}')" style="max-width:${photoMax}px;max-height:${photoMax}px;border-radius:8px;margin-top:6px;display:block;cursor:pointer;">`:'';
   const canEdit = currentUser && currentUser.id===cm.userId;
   const canDelete = _canModerate(cm.userId);
+  const reportBtn = _reportBtnHtml(kind==='cert'?'cert_comment':'post_comment', cm.id, cm.userId, cm.author, iconSize);
   return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
       <div style="font-size:${isReply?'11px':'12px'};font-weight:600;color:#111;${isReply?'':'margin-bottom:2px;'}">${cm.author}</div>
-      ${(canEdit||canDelete)?`<div style="display:flex;gap:8px;flex-shrink:0;">
+      ${(canEdit||canDelete||reportBtn)?`<div style="display:flex;gap:8px;flex-shrink:0;">
         ${canEdit?`<i class="ti ti-pencil" onclick="editComment('${kind}',${entityId},${cm.id})" style="font-size:${iconSize};color:#ccc;cursor:pointer;"></i>`:''}
         ${canDelete?`<i class="ti ti-trash" onclick="${deleteFn}(${entityId},${cm.id})" style="font-size:${iconSize};color:#ccc;cursor:pointer;"></i>`:''}
+        ${reportBtn}
       </div>`:''}
     </div>
     ${cm.text?`<div style="font-size:${isReply?'12px':'13px'};color:#333;line-height:1.5;white-space:pre-wrap;">${_mentionHtml(cm.text, cm.mentions, cm.mentionAll)}</div>`:''}
@@ -4795,6 +4809,7 @@ function renderCertDetail(id) {
         <i class="ti ti-pencil" onclick="editCert(${c.id})" style="font-size:18px;color:#ccc;cursor:pointer;"></i>
         <i class="ti ti-trash" onclick="deleteCert(${c.id})" style="font-size:18px;color:#ccc;cursor:pointer;"></i>
       </div>`:''}
+      ${_reportBtnHtml('cert', c.id, c.userId, c.name, '18px')}
     </div>
 
     <div style="font-size:13px;font-weight:600;color:#111;">댓글 <span id="rdCommentCountLabel_${c.id}">${comments.length}</span>개</div>
@@ -4995,6 +5010,7 @@ function _renderPostDetail(id) {
         <i class="ti ti-pencil" onclick="editPost(${p.id})" style="font-size:18px;color:#ccc;cursor:pointer;flex-shrink:0;"></i>
         <i class="ti ti-trash" onclick="deletePost(${p.id})" style="font-size:18px;color:#ccc;cursor:pointer;flex-shrink:0;"></i>
       </div>`:''}
+      ${p.type==='notice'?'':_reportBtnHtml('post', p.id, p.authorId, p.author, '18px')}
     </div>
     <div style="font-size:13px;font-weight:600;color:#111;">댓글 <span id="postCommentCountLabel_${p.id}">${comments.length}</span>개</div>
     <div id="postCommentList_${p.id}" style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
@@ -5866,6 +5882,102 @@ function _canModerate(authorId) {
   if (!currentUser) return false;
   if (ADMINS.includes(currentUser.email)) return true;
   return currentUser.id === authorId;
+}
+// ── 신고·차단(2026-12-20, 앱스토어 가이드라인 1.2) ─────────────────
+// 남의 인증글·게시글·댓글에 「⋯」 → 신고하기(관리자에게 알림, 관리자 앱 🚨 신고 탭에서 처리) / 이 사용자 차단하기
+// 차단한 사람의 글·댓글은 내 화면에서 안 보임(loadPosts·loadCertFeed에서 걸러냄). MY → 계정 설정에서 해제
+let _blocked = new Set(), _blocksFor = null, _blocksP = null;
+function _isBlocked(uid) { return !!uid && _blocked.has(uid); }
+function _loadBlocks(force) {
+  const uid = currentUser ? currentUser.id : null;
+  if (!uid) { _blocked = new Set(); _blocksFor = null; return Promise.resolve(); }
+  if (!force && _blocksFor === uid) return _blocksP || Promise.resolve();
+  _blocksFor = uid;
+  _blocksP = sb.from('user_blocks').select('blocked_id').then(({ data, error }) => {
+    _blocked = new Set(error ? [] : (data || []).map(r => r.blocked_id));
+  }).catch(() => { _blocked = new Set(); });
+  return _blocksP;
+}
+function _reportBtnHtml(type, id, userId, name, size) {
+  if (!currentUser || !userId || userId === currentUser.id) return '';
+  const nm = String(name || '').replace(/[\\'"<>]/g, '');
+  return `<i class="ti ti-dots" title="신고·차단" onclick="event.stopPropagation();openReportMenu('${type}',${id},'${userId}','${nm}')" style="font-size:${size||'16px'};color:#bbb;cursor:pointer;flex-shrink:0;"></i>`;
+}
+let _rpTarget = null;
+const _RP_REASONS = ['욕설·비하·괴롭힘', '음란하거나 불쾌한 사진·글', '개인정보 노출', '광고·도배', '기타'];
+function openReportMenu(type, id, userId, name) {
+  _rpTarget = { type, id, userId, name };
+  const el = document.getElementById('reportSheetBody');
+  el.innerHTML = `
+    <div style="font-size:16px;font-weight:700;color:#111;margin-bottom:14px;">${name || '이 사용자'}님의 ${type==='cert'?'인증글':type==='post'?'게시글':'댓글'}</div>
+    <button onclick="_reportStep()" style="width:100%;padding:13px;background:#fff;color:#c0392b;border:0.5px solid #f0c0c0;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px;">🚨 신고하기</button>
+    <button onclick="_blockUser()" style="width:100%;padding:13px;background:#fff;color:#333;border:0.5px solid #ddd;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;">🚫 이 사용자 차단하기</button>
+    <div style="font-size:11px;color:#999;line-height:1.6;margin-top:10px;">차단하면 이 사용자의 글과 댓글이 내 화면에서 보이지 않아요. MY → 계정 설정에서 언제든 풀 수 있어요.</div>`;
+  openSheet('reportSheetBg');
+}
+function _reportStep() {
+  const el = document.getElementById('reportSheetBody');
+  el.innerHTML = `
+    <div style="font-size:16px;font-weight:700;color:#111;margin-bottom:4px;">신고 이유를 골라 주세요</div>
+    <div style="font-size:12px;color:#888;margin-bottom:12px;">운영진이 확인하고 처리해요. 신고한 사람은 상대에게 알려지지 않아요.</div>
+    ${_RP_REASONS.map((r,i)=>`<label style="display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:0.5px solid #f0f0f0;font-size:14px;color:#222;cursor:pointer;"><input type="radio" name="rpReason" value="${i}" ${i===0?'checked':''} style="accent-color:#c0392b;">${r}</label>`).join('')}
+    <textarea id="rpDetail" maxlength="200" placeholder="자세한 내용(선택)" style="width:100%;box-sizing:border-box;margin-top:10px;padding:10px;border:0.5px solid #ddd;border-radius:10px;font-size:13px;min-height:60px;font-family:inherit;"></textarea>
+    <button id="rpSendBtn" onclick="_sendReport()" style="width:100%;padding:13px;background:#c0392b;color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;margin-top:12px;">신고 보내기</button>`;
+}
+async function _sendReport() {
+  const t = _rpTarget; if (!t) return;
+  const sel = document.querySelector('input[name="rpReason"]:checked');
+  const detail = (document.getElementById('rpDetail').value || '').trim();
+  const reason = _RP_REASONS[sel ? +sel.value : 0] + (detail ? ' — ' + detail : '');
+  const btn = document.getElementById('rpSendBtn'); btn.disabled = true; btn.textContent = '보내는 중…';
+  const { error } = await sb.from('content_reports').insert({ target_type: t.type, target_id: t.id, reason });
+  if (error && error.code !== '23505') { btn.disabled = false; btn.textContent = '신고 보내기'; alert('신고를 보내지 못했어요: ' + error.message); return; }
+  document.getElementById('reportSheetBody').innerHTML = `
+    <div style="text-align:center;padding:12px 0 4px;">
+      <div style="font-size:34px;">🙏</div>
+      <div style="font-size:15px;font-weight:700;color:#111;margin-top:8px;">${error ? '이미 신고한 글이에요' : '신고가 접수됐어요'}</div>
+      <div style="font-size:12px;color:#888;line-height:1.6;margin-top:6px;">운영진이 확인해서 문제가 있으면 글을 내릴게요.<br>이 사용자의 글을 더 보고 싶지 않다면 차단할 수 있어요.</div>
+    </div>
+    <button onclick="_blockUser()" style="width:100%;padding:12px;background:#fff;color:#333;border:0.5px solid #ddd;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;margin-top:14px;">🚫 ${t.name || '이 사용자'}님 차단하기</button>
+    <button onclick="closeSheet('reportSheetBg')" style="width:100%;padding:12px;background:#2E33BC;color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;margin-top:8px;">닫기</button>`;
+}
+async function _blockUser() {
+  const t = _rpTarget; if (!t || !currentUser) return;
+  if (!confirm(`${t.name || '이 사용자'}님을 차단할까요?\n이 사용자의 글과 댓글이 내 화면에서 보이지 않아요.`)) return;
+  const { error } = await sb.from('user_blocks').insert({ blocked_id: t.userId });
+  if (error && error.code !== '23505') { alert('차단하지 못했어요: ' + error.message); return; }
+  _blocked.add(t.userId);
+  closeSheet('reportSheetBg');
+  await Promise.all([loadPosts(), loadCertFeed()]);
+  _refreshAfterBlock(t);
+}
+function _refreshAfterBlock(t) {
+  const isComment = t.type === 'cert_comment' || t.type === 'post_comment';
+  if (_isOverlayOpen('routineDetailOverlay')) {
+    if (isComment && currentCertDetailId && (state.certFeed||[]).some(x=>x.id===currentCertDetailId)) { renderCertDetail(currentCertDetailId); }
+    else if (isComment && currentPostDetailId && (state.posts||[]).some(x=>x.id===currentPostDetailId)) { _renderPostDetail(currentPostDetailId); }
+    else _navBackOrClose('routineDetailOverlay');
+  }
+  try { if (state.currentRole==='youth') renderComm(commFilter); else kRenderReviewTab(kReviewFilter); } catch (e) {}
+}
+async function openBlockedList() {
+  const el = document.getElementById('blockedListBody');
+  el.innerHTML = '<div style="font-size:12px;color:#aaa;padding:8px 0;">불러오는 중…</div>';
+  await _loadBlocks(true);
+  const ids = [..._blocked];
+  if (!ids.length) { el.innerHTML = '<div style="font-size:12px;color:#aaa;padding:8px 0;">차단한 사용자가 없어요.</div>'; return; }
+  el.innerHTML = ids.map(id => `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:0.5px solid #f5f5f5;">
+      <div style="flex:1;font-size:13px;color:#333;">${(_mnNames && _mnNames[id]) || '알 수 없는 사용자'}</div>
+      <button onclick="unblockUser('${id}')" style="padding:6px 12px;background:#f5f5f7;color:#333;border:none;border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;">차단 풀기</button>
+    </div>`).join('');
+}
+async function unblockUser(id) {
+  const { error } = await sb.from('user_blocks').delete().eq('blocker_id', currentUser.id).eq('blocked_id', id);
+  if (error) { alert('차단을 풀지 못했어요: ' + error.message); return; }
+  _blocked.delete(id);
+  await Promise.all([loadPosts(), loadCertFeed()]);
+  openBlockedList();
+  try { if (state.currentRole==='youth') renderComm(commFilter); else kRenderReviewTab(kReviewFilter); } catch (e) {}
 }
 // 후기는 참여한 루틴의 후기만 쓸 수 있어서, 직접 입력받는 대신 루틴명으로 제목을 대신함
 // ── 루틴별 공지 ─────────────────────────────────────────

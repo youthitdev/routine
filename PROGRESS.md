@@ -2213,3 +2213,4 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 2026-12-20: 루틴 피드 위 「남은 시간」 띠(`#feedCountdown`, `_feedCdTick` 1초마다) — 오늘 인증 전: 오늘 인증 마감(자정)까지 시:분:초(파랑, 3시간 이내 주황 「서둘러요!」) / 인증 완료: 초록 「내일 또 만나요 · 루틴 끝까지 N일」 / 마지막 날: 🔥 강조 / 참여 안 한 사람: 「루틴 끝까지 N일」만. 자유루틴은 개인 기간 기준. 「전체 인증 기록」 옆 「오늘 N건」은 뺌. 예시 이미지 docs/countdown-mock.png
 - 2026-12-20: 실제 앱(Capacitor, hankkut-app)에서 열리면 `_isNativeApp()`(window.Capacitor) → `_isStandalone()`가 참 — 「홈 화면에 추가」 안내·설치 메뉴·홈 안내 줄이 앱 안에선 안 뜸. 오류 기록의 브라우저 표시에 「실제 앱」
 - 2026-12-20: 개인정보처리방침 단독 페이지 `privacy.html`(https://youthit.youthvoice.or.kr/routine/privacy.html) — 앱스토어 「개인정보처리방침 URL」용. 원문은 index.html #policySheetBg에서 가져와 보여 줌(방침은 index.html만 고치면 됨)
+- 2026-12-20: 신고·차단(SQL 2026-12-20a 실행 완료) — 남의 인증글·게시글·댓글 「⋯」→ 신고(이유 5종+내용)/차단. 차단한 사람 글·댓글은 loadPosts·loadCertFeed에서 걸러냄, MY→계정 설정에서 해제. 관리자 앱 🚨 신고 탭(처리 전 수 표시, 글 내리기=게시글 숨김·나머지 삭제 / 문제없음), 신고 시 관리자 앱 알림(?tab=reports). 앱스토어 가이드라인 1.2 대응

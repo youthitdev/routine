@@ -181,6 +181,7 @@
     <button class="tab-btn" id="tabBannerBtn" onclick="switchTab('banner')">📢 배너</button>
     <button class="tab-btn" id="tabNoticeBtn" onclick="switchTab('notice')">📣 공지</button>
     <button class="tab-btn" id="tabErrBtn" onclick="switchTab('errors')">🐞 오류</button>
+    <button class="tab-btn" id="tabReportBtn" onclick="switchTab('reports')">🚨 신고<span id="reportOpenCount" style="display:none;margin-left:4px;background:#c0392b;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;"></span></button>
   </div>
 
   <div class="filter-bar" id="youthFilters" style="flex-wrap:nowrap;overflow-x:auto;">
@@ -607,6 +608,7 @@
 
   <div id="noticeView" style="display:none;"></div>
   <div id="errorView" style="display:none;"></div>
+  <div id="reportView" style="display:none;"></div>
   <div id="gatherView" style="display:none;"></div>
   <div id="surveyView" style="display:none;"></div>
 
@@ -1037,8 +1039,9 @@ async function enter() {
   await loadData();
   // 알림을 눌러 들어온 경우(?tab=…) 그 탭으로 바로 이동, 아니면(접속·새로고침) 루틴 탭에서 시작
   const _t = new URLSearchParams(location.search).get('tab');
-  const _okT = _t && document.getElementById('tab' + {youth:'Youth',kkutjjang:'Kk',observer:'Obs',routine:'Routine',reward:'Reward'}[_t] + 'Btn');
+  const _okT = _t && document.getElementById('tab' + {youth:'Youth',kkutjjang:'Kk',observer:'Obs',routine:'Routine',reward:'Reward',reports:'Report'}[_t] + 'Btn');
   switchTab(_okT ? _t : 'routine');
+  _refreshReportCount();
   // 알림 링크의 ?tab=…을 쓴 뒤 주소에서 지움 — 안 지우면 새로고침해도 계속 그 탭으로 열림
   if (_t) { try { const u = new URL(location.href); u.searchParams.delete('tab'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) {} }
 }
@@ -1151,6 +1154,7 @@ async function loadData() {
     sb.from('routine_observers').select('routine_id,user_id'), // 마이그레이션 2026-10-15a 전이면 에러 → 빈 목록
   ]);
   const profiles = profRes.data || [];
+  _admNames = {}; profiles.forEach(p => { _admNames[p.id] = p.name || p.nickname || '이름 없음'; });
   const rps = rpRes.data || [];
   const routines = routRes.data || [];
   rawParticipants = rps;
@@ -1281,6 +1285,8 @@ function switchTab(tab) {
   document.getElementById('tabBannerBtn').classList.toggle('active', tab === 'banner');
   document.getElementById('tabNoticeBtn').classList.toggle('active', tab === 'notice');
   document.getElementById('tabErrBtn').classList.toggle('active', tab === 'errors');
+  document.getElementById('tabReportBtn').classList.toggle('active', tab === 'reports');
+  document.getElementById('reportView').style.display = tab === 'reports' ? 'block' : 'none';
   document.getElementById('tabGatherBtn').classList.toggle('active', tab === 'gather');
   document.getElementById('gatherView').style.display = tab === 'gather' ? 'block' : 'none';
   document.getElementById('tabSurveyBtn').classList.toggle('active', tab === 'survey');
@@ -1290,7 +1296,7 @@ function switchTab(tab) {
   document.getElementById('obsFilters').style.display = tab === 'observer' ? 'flex' : 'none';
   document.getElementById('routineFilters').style.display = tab === 'routine' ? 'flex' : 'none';
   document.getElementById('routineCreateView').style.display = tab === 'routine' ? 'block' : 'none';
-  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors' || tab === 'gather' || tab === 'survey') ? 'none' : 'block';
+  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors' || tab === 'reports' || tab === 'gather' || tab === 'survey') ? 'none' : 'block';
   document.getElementById('statsView').style.display = tab === 'stats' ? 'block' : 'none';
   document.getElementById('notifyView').style.display = tab === 'notify' ? 'block' : 'none';
   document.getElementById('rewardView').style.display = tab === 'reward' ? 'block' : 'none';
@@ -1305,6 +1311,7 @@ function switchTab(tab) {
   else if (tab === 'banner') renderBannerView();
   else if (tab === 'notice') renderNoticeView();
   else if (tab === 'errors') renderErrorView(true);
+  else if (tab === 'reports') renderReportView();
   else if (tab === 'gather') renderGatherView(true);
   else if (tab === 'survey') renderSurveyView(true);
   else if (tab === 'routine') { renderTable(); renderRoutineCreateView(); }
@@ -3054,6 +3061,77 @@ function _errTime(t) {
   const d = new Date(t);
   return d.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 }
+// ── 🚨 신고(2026-12-20) ── 한끗루틴 「⋯ → 신고하기」로 들어온 신고. 신고 순간의 글·사진이 같이 저장돼 있어
+// 원글이 지워져도 확인 가능. 「글 내리기」= 원글 삭제(게시글은 숨김), 「문제없음」= 그대로 두고 닫기
+let _admNames = {}, reportRows = [], reportFilter = 'open';
+const _RP_TYPE = { cert: '인증글', post: '게시글', cert_comment: '인증 댓글', post_comment: '게시글 댓글' };
+const _RP_TABLE = { cert: 'certifications', post: 'posts', cert_comment: 'cert_comments', post_comment: 'post_comments' };
+async function _refreshReportCount() {
+  const { count } = await sb.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open');
+  const el = document.getElementById('reportOpenCount');
+  if (el) { el.textContent = count || ''; el.style.display = count ? 'inline-block' : 'none'; }
+}
+async function renderReportView() {
+  const el = document.getElementById('reportView');
+  el.innerHTML = '<div style="padding:24px;text-align:center;color:#aaa;font-size:13px;">불러오는 중...</div>';
+  const { data, error } = await sb.from('content_reports').select('*').order('created_at', { ascending: false }).limit(300);
+  if (error) { el.innerHTML = `<div class="chart-card" style="color:#c0392b;font-size:13px;line-height:1.6;">신고를 불러오지 못했어요: ${_nEsc(error.message)}<br><span style="color:#888;">SQL 마이그레이션 2026-12-20a를 실행했는지 확인해 주세요.</span></div>`; return; }
+  reportRows = data || [];
+  _drawReportView(); _refreshReportCount();
+}
+function setReportFilter(f) { reportFilter = f; _drawReportView(); }
+function _drawReportView() {
+  const el = document.getElementById('reportView');
+  const rows = reportRows.filter(r => reportFilter === 'all' || r.status === reportFilter);
+  const nOpen = reportRows.filter(r => r.status === 'open').length;
+  const chip = (k, t) => `<button onclick="setReportFilter('${k}')" style="padding:6px 12px;border-radius:14px;border:1px solid ${reportFilter===k?'#2E33BC':'#ddd'};background:${reportFilter===k?'#2E33BC':'#fff'};color:${reportFilter===k?'#fff':'#555'};font-size:12px;font-weight:600;cursor:pointer;">${t}</button>`;
+  const st = { open: ['처리 전', '#c0392b', '#fdecea'], removed: ['글 내림', '#555', '#eee'], dismissed: ['문제없음', '#1e7e34', '#e6f4ea'] };
+  el.innerHTML = `<div class="chart-card">
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+      ${chip('open', '처리 전 ' + nOpen)}${chip('all', '전체 ' + reportRows.length)}
+      <span style="font-size:12px;color:#999;margin-left:auto;">앱스토어 규정상 신고는 24시간 안에 확인하는 게 좋아요</span>
+    </div>
+    ${rows.length ? rows.map(r => {
+      const s = st[r.status] || st.open;
+      const photo = r.target_photo ? `<img src="${_nEsc(r.target_photo)}" loading="lazy" style="width:72px;height:72px;object-fit:cover;border-radius:8px;flex-shrink:0;cursor:pointer;" onclick="window.open(this.src)">` : '';
+      return `<div style="border:1px solid #eee;border-radius:12px;padding:12px;margin-bottom:10px;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#666;margin-bottom:8px;">
+          <span style="background:${s[2]};color:${s[1]};padding:2px 8px;border-radius:9px;font-weight:700;">${s[0]}</span>
+          <b style="color:#111;">${_RP_TYPE[r.target_type] || r.target_type}</b>
+          <span>작성자 <b style="color:#111;">${_nEsc(_admNames[r.target_user] || '알 수 없음')}</b></span>
+          <span>· 신고자 ${_nEsc(_admNames[r.reporter_id] || '알 수 없음')}</span>
+          <span style="margin-left:auto;color:#aaa;">${new Date(r.created_at).toLocaleString('ko-KR')}</span>
+        </div>
+        <div style="font-size:13px;color:#c0392b;font-weight:600;margin-bottom:6px;">사유: ${_nEsc(r.reason)}</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#fafafa;border-radius:8px;padding:10px;">
+          ${photo}<div style="flex:1;font-size:13px;color:#333;white-space:pre-wrap;line-height:1.6;max-height:160px;overflow:auto;">${_nEsc(r.target_text || '(글 없음)')}</div>
+        </div>
+        ${r.status === 'open' ? `<div style="display:flex;gap:8px;margin-top:10px;">
+          <button onclick="resolveReport(${r.id},'removed')" style="flex:1;padding:9px;border-radius:10px;border:none;background:#c0392b;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">글 내리기</button>
+          <button onclick="resolveReport(${r.id},'dismissed')" style="flex:1;padding:9px;border-radius:10px;border:1px solid #ddd;background:#fff;color:#333;font-size:13px;font-weight:600;cursor:pointer;">문제없음</button>
+        </div>` : (r.handled_at ? `<div style="font-size:11px;color:#aaa;margin-top:8px;">처리: ${new Date(r.handled_at).toLocaleString('ko-KR')}</div>` : '')}
+      </div>`;
+    }).join('') : '<div style="padding:20px;text-align:center;color:#aaa;font-size:13px;">신고가 없어요 🙂</div>'}
+  </div>`;   // 인증 사진 주소는 아래 MutationObserver가 서명 주소로 바꿔 줌
+}
+async function resolveReport(id, status) {
+  const r = reportRows.find(x => x.id === id); if (!r) return;
+  if (status === 'removed') {
+    const what = r.target_type === 'post' ? '이 게시글을 숨길까요? (작성자·관리자에게만 보여요)' : `이 ${_RP_TYPE[r.target_type]}을(를) 삭제할까요? 되돌릴 수 없어요.`;
+    if (!confirm(what)) return;
+    const q = r.target_type === 'post'
+      ? sb.from('posts').update({ hidden: true }).eq('id', r.target_id)
+      : sb.from(_RP_TABLE[r.target_type]).delete().eq('id', r.target_id);
+    const { error } = await q;
+    if (error) { alert('글을 내리지 못했어요: ' + error.message); return; }
+  }
+  // 같은 글에 들어온 다른 신고도 함께 처리
+  const { error } = await sb.from('content_reports').update({ status, handled_at: new Date().toISOString() })
+    .eq('target_type', r.target_type).eq('target_id', r.target_id).eq('status', 'open');
+  if (error) { alert('처리 상태를 저장하지 못했어요: ' + error.message); return; }
+  renderReportView();
+}
+
 async function renderErrorView(reload) {
   const el = document.getElementById('errorView');
   if (reload || errorRows === null) {

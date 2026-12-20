@@ -6417,3 +6417,77 @@ DROP POLICY IF EXISTS "cert_photos_select_all" ON storage.objects;
 CREATE POLICY "cert_photos_select_all" ON storage.objects FOR SELECT USING (
   bucket_id = 'cert-photos' AND auth.uid() IS NOT NULL
 );
+
+-- ════════ 2026-12-20a: 신고·차단(앱스토어 가이드라인 1.2 — 사용자 글이 있는 앱은 신고·차단 필수) ════════
+-- · content_reports: 인증글·게시글·댓글 신고. 신고 순간의 글·사진을 서버가 복사해 둠(나중에 지워져도 관리자가 확인 가능)
+--   신고자는 자기 신고만 보고, 관리자는 전부 보고 처리(숨김·삭제·문제없음). 같은 글을 두 번 신고하면 무시
+-- · user_blocks: 차단 — 차단한 사람 글·댓글이 내 화면에서 안 보임(앱에서 걸러냄). 본인만 보고 지움
+-- · 신고가 들어오면 관리자 앱으로 알림(?tab=reports)
+CREATE TABLE IF NOT EXISTS content_reports (
+  id           bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  reporter_id  uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users ON DELETE CASCADE,
+  target_type  text NOT NULL CHECK (target_type IN ('cert','post','cert_comment','post_comment')),
+  target_id    bigint NOT NULL,
+  target_user  uuid REFERENCES auth.users ON DELETE SET NULL,
+  target_text  text,
+  target_photo text,
+  reason       text NOT NULL,
+  status       text NOT NULL DEFAULT 'open' CHECK (status IN ('open','removed','dismissed')),
+  handled_at   timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (reporter_id, target_type, target_id)
+);
+ALTER TABLE content_reports ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "reports_insert_own" ON content_reports;
+CREATE POLICY "reports_insert_own" ON content_reports FOR INSERT TO authenticated WITH CHECK (reporter_id = auth.uid());
+DROP POLICY IF EXISTS "reports_select" ON content_reports;
+CREATE POLICY "reports_select" ON content_reports FOR SELECT TO authenticated USING (reporter_id = auth.uid() OR is_admin());
+DROP POLICY IF EXISTS "reports_update_admin" ON content_reports;
+CREATE POLICY "reports_update_admin" ON content_reports FOR UPDATE TO authenticated USING (is_admin());
+
+-- 신고 대상의 작성자·글·사진을 서버가 채움(앱이 보낸 값은 믿지 않음). 없는 글이면 거절
+CREATE OR REPLACE FUNCTION content_report_fill() RETURNS trigger AS $$
+BEGIN
+  NEW.status := 'open'; NEW.handled_at := NULL;
+  IF NEW.target_type = 'cert' THEN
+    SELECT user_id, content, coalesce(photo_urls[1], photo_url) INTO NEW.target_user, NEW.target_text, NEW.target_photo FROM certifications WHERE id = NEW.target_id;
+  ELSIF NEW.target_type = 'post' THEN
+    SELECT author_id, concat_ws(E'\n', title, content), photo_url INTO NEW.target_user, NEW.target_text, NEW.target_photo FROM posts WHERE id = NEW.target_id;
+  ELSIF NEW.target_type = 'cert_comment' THEN
+    SELECT user_id, content, photo_url INTO NEW.target_user, NEW.target_text, NEW.target_photo FROM cert_comments WHERE id = NEW.target_id;
+  ELSE
+    SELECT user_id, content, photo_url INTO NEW.target_user, NEW.target_text, NEW.target_photo FROM post_comments WHERE id = NEW.target_id;
+  END IF;
+  IF NEW.target_user IS NULL AND NEW.target_text IS NULL AND NEW.target_photo IS NULL THEN
+    RAISE EXCEPTION '신고할 글을 찾지 못했어요';
+  END IF;
+  NEW.reason := left(coalesce(NEW.reason, ''), 300);
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_content_report_fill ON content_reports;
+CREATE TRIGGER trg_content_report_fill BEFORE INSERT ON content_reports FOR EACH ROW EXECUTE FUNCTION content_report_fill();
+
+CREATE OR REPLACE FUNCTION content_report_notify() RETURNS trigger AS $$
+BEGIN
+  PERFORM notify_admins('🚨 신고가 들어왔어요',
+    (CASE NEW.target_type WHEN 'cert' THEN '인증글' WHEN 'post' THEN '게시글' ELSE '댓글' END) || ' · ' || NEW.reason,
+    '/routine/admin.html?tab=reports', '{}', '/routine/admin.html?tab=reports');
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING '신고 알림 실패(무시): %', SQLERRM; RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_content_report_notify ON content_reports;
+CREATE TRIGGER trg_content_report_notify AFTER INSERT ON content_reports FOR EACH ROW EXECUTE FUNCTION content_report_notify();
+
+CREATE TABLE IF NOT EXISTS user_blocks (
+  blocker_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users ON DELETE CASCADE,
+  blocked_id uuid NOT NULL REFERENCES auth.users ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+ALTER TABLE user_blocks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "blocks_own" ON user_blocks;
+CREATE POLICY "blocks_own" ON user_blocks FOR ALL TO authenticated USING (blocker_id = auth.uid()) WITH CHECK (blocker_id = auth.uid());
