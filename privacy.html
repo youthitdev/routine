@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개인정보처리방침 · 한끗루틴</title>
+<meta name="description" content="한끗루틴·유스-잇 개인정보처리방침">
+<link rel="icon" href="icon-192.png">
+<!-- 앱스토어 등록용 「개인정보처리방침 URL」(2026-12-20). 원문은 index.html의 #policySheetBg 한 곳에만 두고
+     여기서 가져와 보여 줌(유스-잇 가입 화면과 같은 방식) — 방침을 고칠 때 index.html만 고치면 됨 -->
+<style>
+  body { margin: 0; background: #f4f5f8; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #222; }
+  header { background: #2E33BC; color: #fff; padding: 28px 20px 22px; }
+  header a { color: #fff; text-decoration: none; font-size: 14px; opacity: .85; }
+  h1 { font-size: 22px; margin: 10px 0 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px; }
+  .card { background: #fff; border-radius: 16px; padding: 22px 20px; font-size: 14px; line-height: 1.8; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+  .card a { color: #2E33BC; }
+  footer { text-align: center; font-size: 12px; color: #999; padding: 24px 0 40px; }
+</style>
+</head>
+<body>
+<header><a href="./">← 한끗루틴</a><h1>개인정보처리방침</h1></header>
+<main>
+  <div class="card" id="policy">불러오는 중이에요…</div>
+  <noscript><div class="card">이 페이지는 자바스크립트가 필요해요. <a href="./">한끗루틴</a>에 들어가 MY → 개인정보처리방침에서도 볼 수 있어요.</div></noscript>
+</main>
+<footer>© 유스보이스 · 문의 <a href="https://youthit.youthvoice.or.kr/" style="color:#999">youthit.youthvoice.or.kr</a></footer>
+<script>
+fetch('./', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (html) {
+  var doc = new DOMParser().parseFromString(html, 'text/html');
+  var sheet = doc.querySelector('#policySheetBg .sheet');
+  if (!sheet) throw new Error('no policy');
+  sheet.querySelectorAll('.sheet-handle, button, script').forEach(function (n) { n.remove(); });
+  var title = sheet.firstElementChild;
+  if (title && /개인정보처리방침/.test(title.textContent)) title.remove();
+  document.getElementById('policy').innerHTML = sheet.innerHTML;
+}).catch(function () {
+  document.getElementById('policy').innerHTML = '불러오지 못했어요. 잠시 뒤 다시 열거나 <a href="./">한끗루틴</a>에서 MY → 개인정보처리방침을 확인해 주세요.';
+});
+</script>
+</body>
+</html>
