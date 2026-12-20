@@ -6491,3 +6491,53 @@ CREATE TABLE IF NOT EXISTS user_blocks (
 ALTER TABLE user_blocks ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "blocks_own" ON user_blocks;
 CREATE POLICY "blocks_own" ON user_blocks FOR ALL TO authenticated USING (blocker_id = auth.uid()) WITH CHECK (blocker_id = auth.uid());
+
+-- ════════ 2026-12-20b: 인증글 이모지 반응(❤️ 외에 👏 🔥 😂 🥹 💪) ════════
+-- ❤️는 지금처럼 cert_likes(통계·알림 그대로), 나머지 5개는 cert_reactions. 한 사람이 한 글에 여러 반응 가능.
+-- 볼 수 있는 사람은 cert_likes와 같음(그 인증글을 볼 수 있는 사람). 알림은 그 사람이 이 글에 처음 반응했을 때만(여러 개 눌러도 1번)
+CREATE TABLE IF NOT EXISTS cert_reactions (
+  cert_id    bigint NOT NULL REFERENCES certifications(id) ON DELETE CASCADE,
+  user_id    uuid   NOT NULL DEFAULT auth.uid() REFERENCES auth.users ON DELETE CASCADE,
+  emoji      text   NOT NULL CHECK (emoji IN ('👏','🔥','😂','🥹','💪')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (cert_id, user_id, emoji)
+);
+ALTER TABLE cert_reactions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "cr_select" ON cert_reactions;
+CREATE POLICY "cr_select" ON cert_reactions FOR SELECT USING (
+  auth.uid() = user_id
+  OR EXISTS (
+    SELECT 1 FROM certifications c WHERE c.id = cert_reactions.cert_id AND (
+      c.user_id = auth.uid()
+      OR auth.uid() IN (SELECT user_id FROM routine_participants WHERE routine_id = c.routine_id AND status = 'approved')
+      OR auth.uid() IN (SELECT created_by FROM routines WHERE id = c.routine_id)
+      OR auth.uid() IN (SELECT led_by FROM routines WHERE id = c.routine_id)
+      OR can_observe(c.routine_id)
+    )
+  )
+  OR is_admin()
+);
+DROP POLICY IF EXISTS "cr_insert" ON cert_reactions;
+CREATE POLICY "cr_insert" ON cert_reactions FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "cr_delete" ON cert_reactions;
+CREATE POLICY "cr_delete" ON cert_reactions FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+CREATE OR REPLACE FUNCTION on_cert_reaction_push() RETURNS trigger AS $$
+DECLARE cert_owner uuid; who text;
+BEGIN
+  SELECT user_id INTO cert_owner FROM certifications WHERE id = NEW.cert_id;
+  IF cert_owner IS NULL OR cert_owner = NEW.user_id THEN RETURN NEW; END IF;
+  -- 이미 ❤️나 다른 반응을 남긴 적이 있으면 또 알리지 않음
+  IF EXISTS (SELECT 1 FROM cert_likes WHERE cert_id = NEW.cert_id AND user_id = NEW.user_id)
+     OR EXISTS (SELECT 1 FROM cert_reactions WHERE cert_id = NEW.cert_id AND user_id = NEW.user_id AND emoji <> NEW.emoji) THEN
+    RETURN NEW;
+  END IF;
+  SELECT name INTO who FROM profiles WHERE id = NEW.user_id;
+  PERFORM notify_push(cert_owner, NEW.emoji || ' 응원이 도착했어요', coalesce(who,'누군가') || '님이 내 인증에 ' || NEW.emoji || ' 반응을 남겼어요!', '/youthit-routine/?cert=' || NEW.cert_id);
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING '반응 알림 실패(무시): %', SQLERRM; RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_cert_reaction_push ON cert_reactions;
+CREATE TRIGGER trg_cert_reaction_push AFTER INSERT ON cert_reactions FOR EACH ROW EXECUTE FUNCTION on_cert_reaction_push();
