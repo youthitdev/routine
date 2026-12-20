@@ -1915,12 +1915,36 @@ function _cpFix(img) {
   const p = _cpPath(img.getAttribute('src')); if (!p) return;
   const c = _cpCache.get(p);
   if (c && c.exp > Date.now()) { img.src = c.url; return; }
+  if (!img.hasAttribute('loading')) img.loading = 'lazy';   // 화면에 보이는 사진부터 받게
   img.src = _CP_BLANK;   // 빈 그림을 잠깐 넣어 둠(src를 지우면 깨진 그림 표시·재시도가 걸림)
   if (!_cpWait.has(p)) _cpWait.set(p, []);
   _cpWait.get(p).push(img);
   if (!_cpTimer) _cpTimer = setTimeout(_cpFlush, 0);
 }
 // 내려받기(ZIP) 등 코드에서 주소가 필요할 때
+// 받다가 끊긴 사진이 「?」로 남던 문제(2026-12-20, 아이폰에서 앱을 잠깐 나갔다 오면 받던 사진이 끊김) —
+// 실패하면 조금 있다 다시 받고, 두 번째 실패면 주소를 새로 만들어 받음. 앱으로 돌아오면 깨진 사진을 다시 받음
+const _CP_SIGNED = '/storage/v1/object/sign/cert-photos/';
+function _cpRetry(img) {
+  const src = img.getAttribute('src') || ''; const i = src.indexOf(_CP_SIGNED); if (i < 0) return;
+  const n = parseInt(img.dataset.cpErr || '0', 10); if (n >= 4) return;
+  img.dataset.cpErr = String(n + 1);
+  setTimeout(() => {
+    if (document.hidden || (img.getAttribute('src') || '') !== src) return;
+    if (n >= 1) {   // 주소 자체가 문제일 수 있으니 새로 만들어 받음
+      let path = ''; try { path = decodeURIComponent(src.slice(i + _CP_SIGNED.length).split('?')[0]); } catch (e) {}
+      if (path) { _cpCache.delete(path); img.src = SB_URL + '/storage/v1/object/public/cert-photos/' + path.split('/').map(encodeURIComponent).join('/'); return; }
+    }
+    img.src = src;
+  }, 800 * (n + 1));
+}
+document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG') _cpRetry(t); }, true);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  document.querySelectorAll('img[src*="/object/sign/cert-photos/"]').forEach(img => {
+    if (img.complete && !img.naturalWidth) { img.dataset.cpErr = '0'; _cpRetry(img); }
+  });
+});
 async function _cpSign(u) {
   const p = _cpPath(u); if (!p) return u;
   const c = _cpCache.get(p); if (c && c.exp > Date.now()) return c.url;
@@ -4618,7 +4642,7 @@ function _certTextRowHtml(c) {
 // 짧은 간격을 두고 최대 2번까지 같은 URL로 자동 재시도
 function _retryImgLoad(img) {
   const tries = parseInt(img.dataset.retry || '0', 10);
-  if (tries >= 2 || !img.getAttribute('src') || /^data:/.test(img.getAttribute('src'))) return;
+  if (tries >= 2 || !img.getAttribute('src') || /^data:/.test(img.getAttribute('src')) || img.getAttribute('src').includes('/object/sign/cert-photos/')) return;   // 인증 사진은 _cpRetry가 맡음
   img.dataset.retry = String(tries + 1);
   setTimeout(() => { img.src = img.src; }, 600 * (tries + 1));
 }
