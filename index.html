@@ -1912,7 +1912,8 @@ async function _cpFlush() {
   });
 }
 function _cpFix(img) {
-  const p = _cpPath(img.getAttribute('src')); if (!p) return;
+  let p = _cpPath(img.getAttribute('src')); if (!p) return;
+  if (img.hasAttribute('data-thumb') && _cpHasThumb(p)) { img.dataset.cpFull = img.getAttribute('src'); p = _cpThumbPath(p); }
   const c = _cpCache.get(p);
   if (c && c.exp > Date.now()) { img.src = c.url; return; }
   if (!img.hasAttribute('loading')) img.loading = 'lazy';   // 화면에 보이는 사진부터 받게
@@ -1927,6 +1928,7 @@ function _cpFix(img) {
 const _CP_SIGNED = '/storage/v1/object/sign/cert-photos/';
 function _cpRetry(img) {
   const src = img.getAttribute('src') || ''; const i = src.indexOf(_CP_SIGNED); if (i < 0) return;
+  if (img.dataset.cpFull && /_t\.jpg\?/.test(src)) { const full = img.dataset.cpFull; img.removeAttribute('data-thumb'); delete img.dataset.cpFull; img.src = full; return; }
   const n = parseInt(img.dataset.cpErr || '0', 10); if (n >= 4) return;
   img.dataset.cpErr = String(n + 1);
   setTimeout(() => {
@@ -1945,6 +1947,30 @@ document.addEventListener('visibilitychange', () => {
     if (img.complete && !img.naturalWidth) { img.dataset.cpErr = '0'; _cpRetry(img); }
   });
 });
+// 작은 미리보기 사진(2026-12-20, 「사진 속도가 너무 느려」) — 올릴 때 원본(1,280px) 옆에 「…_t.jpg」(긴 변 640px)도 저장하고,
+// 목록·카드처럼 작게 보이는 자리(<img data-thumb>)는 작은 사진을 받음. 이 기능 전에 올린 사진은 작은 사진이 없어
+// 파일 이름에 든 올린 시각으로 구분해 원본을 씀. 작은 사진을 못 받으면 원본으로 바꿔 받음
+const _CP_THUMB_FROM = 1797743676563;
+function _cpThumbPath(p) { return /\.[^./]+$/.test(p) ? p.replace(/\.[^./]+$/, '_t.jpg') : p + '_t.jpg'; }
+function _cpHasThumb(p) { const m = String(p).match(/(\d{13})[^/]*$/); return !!m && +m[1] >= _CP_THUMB_FROM && !/_t\.jpg$/.test(p); }
+async function _cpMakeThumb(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    return await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.72));
+  } finally { URL.revokeObjectURL(url); }
+}
+async function _cpUpload(path, blob) {
+  const [r] = await Promise.all([
+    sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type }),
+    (async () => { try { const t = await _cpMakeThumb(blob); if (t) await sb.storage.from('cert-photos').upload(_cpThumbPath(path), t, { contentType: 'image/jpeg' }); } catch (e) {} })(),
+  ]);
+  return r;
+}
 async function _cpSign(u) {
   const p = _cpPath(u); if (!p) return u;
   const c = _cpCache.get(p); if (c && c.exp > Date.now()) return c.url;
@@ -4140,7 +4166,7 @@ function _noticeTileHtml(p) {
   const likes = p.likes||0, cmts = (p.comments||[]).length;
   return `<div onclick="openRoutineNotice(${p.id})" style="border-radius:12px;overflow:hidden;border:1px solid #c9cbf0;cursor:pointer;background:#fff;">
     <div style="aspect-ratio:1;background:${hasPhoto?'#eee':'linear-gradient(135deg,#2E33BC,#6F74E8)'};display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">
-      ${hasPhoto?`<img src="${p.photoUrl}" onerror="_retryImgLoad(this)" style="width:100%;height:100%;object-fit:cover;">`
+      ${hasPhoto?`<img data-thumb src="${p.photoUrl}" onerror="_retryImgLoad(this)" style="width:100%;height:100%;object-fit:cover;">`
         :`<div style="padding:30px 14px 36px;font-size:15px;font-weight:700;color:#fff;line-height:1.45;text-align:center;word-break:keep-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;">${_escHtml(p.title||'')}</div>`}
       <span style="position:absolute;top:8px;left:8px;background:#2E33BC;color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:9px;">📢 공지</span>
       ${p.hidden?`<span style="position:absolute;top:8px;right:8px;background:rgba(255,255,255,0.9);color:#666;font-size:10px;font-weight:600;padding:3px 7px;border-radius:9px;">숨김</span>`:''}
@@ -4170,7 +4196,7 @@ function _certFeedGridHtml(certs, opts) {
       ${certs.map(c=>`
         <div ${locked?'':`onclick="openCertFeedDetail(${c.id})"`} style="border-radius:12px;overflow:hidden;border:0.5px solid #e8e8e8;${locked?'cursor:default;':'cursor:pointer;'}background:#fff;">
           <div style="aspect-ratio:1;background:${c.photos&&c.photos[0]?'#eee':c.color};display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">
-            ${c.photos&&c.photos[0]?`<img src="${c.photos[0]}" onerror="_retryImgLoad(this)" style="width:100%;height:100%;object-fit:cover;">`:`<i class="ti ti-photo" style="font-size:28px;color:rgba(0,0,0,0.15);"></i>`}
+            ${c.photos&&c.photos[0]?`<img data-thumb src="${c.photos[0]}" onerror="_retryImgLoad(this)" style="width:100%;height:100%;object-fit:cover;">`:`<i class="ti ti-photo" style="font-size:28px;color:rgba(0,0,0,0.15);"></i>`}
             ${locked?'':`<div style="position:absolute;bottom:0;left:0;right:0;background:linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.85) 100%);padding:14px 8px 7px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                 <span style="font-size:11px;color:white;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,0.9);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.name}</span>
@@ -4447,7 +4473,7 @@ function _commentBubbleInnerHtml(cm, kind, entityId, isReply) {
   const deleteFn = kind==='cert' ? 'deleteCertComment' : 'deletePostComment';
   const iconSize = isReply ? '12px' : '13px';
   const photoMax = isReply ? 130 : 150;
-  const photoHtml = cm.photoUrl?`<img src="${cm.photoUrl}" onclick="event.stopPropagation();openPhotoLightbox('${cm.photoUrl}')" style="max-width:${photoMax}px;max-height:${photoMax}px;border-radius:8px;margin-top:6px;display:block;cursor:pointer;">`:'';
+  const photoHtml = cm.photoUrl?`<img data-thumb src="${cm.photoUrl}" onclick="event.stopPropagation();openPhotoLightbox('${cm.photoUrl}')" style="max-width:${photoMax}px;max-height:${photoMax}px;border-radius:8px;margin-top:6px;display:block;cursor:pointer;">`:'';
   const canEdit = currentUser && currentUser.id===cm.userId;
   const canDelete = _canModerate(cm.userId);
   return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -4622,7 +4648,7 @@ function _cancelReply() {
 async function _uploadCommentPhoto(dataUrl) {
   const blob = _dataURLtoBlob(dataUrl);
   const path = `${currentUser.id}/comment_${Date.now()}.jpg`;
-  const { error } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
+  const { error } = await _cpUpload(path, blob);
   if(error) { (_logClientError('photo_upload', error, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+error.message)); return false; }
   return sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl;
 }
@@ -4651,7 +4677,7 @@ function _certPhotoDisplayHtml(c) {
   // 사진은 사이즈 그대로 해줘" — 가로로 긴 사진이 200px 높이에 잘려 보이던 문제).
   // 여러 장이면 가로 스크롤 썸네일 목록이라 칸 높이를 맞춰야 해서 기존처럼 자름
   return (c.photos && c.photos.length)
-    ? `<div style="display:flex;gap:6px;overflow-x:auto;">${c.photos.map(p=>`<img src="${p}" onclick="_lbOpenFromRow(this)" onerror="_retryImgLoad(this)" style="${c.photos.length>1?'width:160px;height:200px;object-fit:cover;':'width:100%;height:auto;'}border-radius:16px;flex-shrink:0;cursor:pointer;">`).join('')}</div>`
+    ? `<div style="display:flex;gap:6px;overflow-x:auto;">${c.photos.map(p=>`<img ${c.photos.length>1?'data-thumb ':''}src="${p}" onclick="_lbOpenFromRow(this)" onerror="_retryImgLoad(this)" style="${c.photos.length>1?'width:160px;height:200px;object-fit:cover;':'width:100%;height:auto;'}border-radius:16px;flex-shrink:0;cursor:pointer;">`).join('')}</div>`
     : `<div style="background:${c.color};border-radius:16px;height:200px;display:flex;align-items:center;justify-content:center;">
         <i class="ti ti-photo" style="font-size:48px;color:rgba(0,0,0,0.15);"></i>
       </div>`;
@@ -4827,7 +4853,7 @@ async function _saveEditCert(id) {
         const blob = _dataURLtoBlob(src);
         const ext = blob.type.split('/')[1] || 'jpg';
         const path = `${currentUser.id}/${Date.now()}_${newPhotos.length}.${ext}`;
-        const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
+        const { error: upErr } = await _cpUpload(path, blob);
         if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); return; }
         newPhotos.push(sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl);
       } else {
@@ -5737,7 +5763,7 @@ async function _submitCertInner() {
     for (let i=0; i<certPhotos.length; i++) {
       const blob = _dataURLtoBlob(certPhotos[i]);
       const path = `${currentUser.id}/${Date.now()}_${i}.jpg`;
-      const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
+      const { error: upErr } = await _cpUpload(path, blob);
       if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); if(btn){btn.disabled=false;btn.textContent='인증하기';} return; }
       photoUrls.push(sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl);
     }
@@ -5865,7 +5891,7 @@ function _postCard(p, likeFn) {
         <div style="font-size:13px;color:#555;line-height:1.6;white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${p.content}</div>
         <div style="font-size:12px;color:#2E33BC;font-weight:600;margin-top:4px;">더보기</div>
       </div>
-      ${p.photoUrl?`<img src="${p.photoUrl}" style="width:56px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;">`:''}
+      ${p.photoUrl?`<img data-thumb src="${p.photoUrl}" style="width:56px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;">`:''}
     </div>
     <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
       <span onclick="event.stopPropagation();${likeFn}(${p.id})" data-post-like="${p.id}" data-pl-style="card" style="display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:16px;background:${p.liked?'#FBEAF0':'#f5f5f7'};cursor:pointer;font-size:12px;font-weight:600;color:${p.liked?'#FF006C':'#888'};user-select:none;">
@@ -6076,7 +6102,7 @@ async function submitPost() {
   if(reviewPhotoFile) {
     const blob = _dataURLtoBlob(reviewPhotoFile);
     const path=`${currentUser.id}/review_${Date.now()}.jpg`;
-    const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
+    const { error: upErr } = await _cpUpload(path, blob);
     if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); if(btn){btn.disabled=false;} return; }
     photoUrl = sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl;
   }
@@ -6210,8 +6236,8 @@ function openPhotoLightbox(url, list) {
   openSheet('photoLightboxBg');
 }
 function _lbOpenFromRow(el) {
-  const list = Array.from(el.parentNode.querySelectorAll('img')).map(i => i.getAttribute('src'));
-  openPhotoLightbox(el.getAttribute('src'), list);
+  const list = Array.from(el.parentNode.querySelectorAll('img')).map(i => i.dataset.cpFull || i.getAttribute('src'));
+  openPhotoLightbox(el.dataset.cpFull || el.getAttribute('src'), list);
 }
 // 확대(2026-12-16): 두 손가락 벌리기·두 번 탭(PC는 휠·더블클릭)으로 1~5배, 확대 중엔 끌어서 이동.
 // 원래 크기일 때만 옆으로 밀어 다음/이전 사진
@@ -7888,7 +7914,7 @@ async function kSubmitPost() {
     if(kPostPhotoFile) {
       const blob = _dataURLtoBlob(kPostPhotoFile);
       const path = `${currentUser.id}/post_${Date.now()}.jpg`;
-      const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
+      const { error: upErr } = await _cpUpload(path, blob);
       if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); return; }
       postPhotoUrl = sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl;
     }
@@ -8052,7 +8078,7 @@ function kRenderMy() {
         </div>
         <div style="display:flex;gap:10px;align-items:flex-start;">
           <div style="flex:1;min-width:0;font-size:13px;color:#555;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${l.content}</div>
-          ${l.photoUrl?`<img src="${l.photoUrl}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">`:''}
+          ${l.photoUrl?`<img data-thumb src="${l.photoUrl}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">`:''}
         </div>
       </div>`).join('')
       +(letters.length>2?`<div class="more-btn" onclick="openAllLetters()">편지 더보기 (${letters.length}통) <i class="ti ti-chevron-right" style="font-size:13px;"></i></div>`:'')
@@ -8108,7 +8134,7 @@ function openAllLetters() {
       </div>
       <div style="display:flex;gap:10px;align-items:flex-start;">
         <div style="flex:1;min-width:0;font-size:13px;color:#555;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${l.content}</div>
-        ${l.photoUrl?`<img src="${l.photoUrl}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">`:''}
+        ${l.photoUrl?`<img data-thumb src="${l.photoUrl}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">`:''}
       </div>
     </div>`).join('');
   openOverlay('letterAllOverlay');
@@ -8490,7 +8516,7 @@ async function submitLetter() {
   if(letterPhotoFile) {
     const blob = _dataURLtoBlob(letterPhotoFile);
     const path = `${currentUser.id}/letter_${Date.now()}.jpg`;
-    const { error: upErr } = await sb.storage.from('cert-photos').upload(path, blob, { contentType: blob.type });
+    const { error: upErr } = await _cpUpload(path, blob);
     if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); if(btn){btn.disabled=false;btn.textContent='편지 보내기 💌';} return; }
     photoUrl = sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl;
   }
