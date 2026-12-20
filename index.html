@@ -2009,7 +2009,7 @@ function _browserLabel() {
     : /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /CriOS|Chrome\//.test(ua) ? '크롬' : /Safari\//.test(ua) ? '사파리' : '기타 브라우저';
   let standalone = false;
   try { standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
-  return `${os} · ${app}${standalone ? ' · 홈 화면 앱' : ''}`;
+  return `${os} · ${app}${_isNativeApp() ? ' · 실제 앱' : standalone ? ' · 홈 화면 앱' : ''}`;
 }
 function _logClientError(kind, err, extra) {
   try {
@@ -2066,8 +2066,13 @@ function _isIOS() {
 function _isAndroid() {
   return /Android/.test(navigator.userAgent);
 }
+// 앱스토어용 실제 앱(Capacitor, hankkut-app)에서 열렸는지 — 앱이 이 페이지에 window.Capacitor를 넣어 줌(2026-12-20)
+function _isNativeApp() {
+  try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; }
+}
+// 실제 앱도 「이미 설치됨」으로 봐서 「홈 화면에 추가」 안내를 안 띄움
 function _isStandalone() {
-  return window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  return _isNativeApp() || window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
 }
 // 이메일 가입(doSignup)/카카오 최초 가입(submitCompleteProfile) 성공 시점에 플래그를
 // 세워두고, 실제로 앱에 들어간 직후(loadProfileAndEnter) 한 번만 보여줌 — 이미 홈
@@ -6731,8 +6736,7 @@ function _pushSupported() {
 }
 function _isIOSNeedsInstall() {
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  return isIOS && !standalone;
+  return isIOS && !_isStandalone();
 }
 async function refreshPushToggle() {
   const wrap = document.getElementById('pushToggleWrap');
