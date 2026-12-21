@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model: "claude-sonnet-5-5",
+      model: "claude-haiku-5-5", // 비용을 줄이려고 가벼운 모델(2026-12-21 사용자 결정)
       max_tokens: 400,
       system: SYSTEM,
       messages: [{ role: "user", content }],
