@@ -970,6 +970,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
             <div style="font-size:15px;font-weight:700;margin-bottom:4px;">이야기 남기기</div>
             <div style="font-size:12px;opacity:.8;line-height:1.5;margin-bottom:12px;">완주한 루틴의 후기를 나눠 주세요.<br>후기를 쓰면 +20N을 받아요.</div>
             <button onclick="openCommWriteWithRoutine(null,'review')" class="comm-write-btn" style="width:100%;padding:10px;background:#fff;color:#2E33BC;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">✏️ 후기 쓰기</button>
+            <!-- 관리자만: 청소년 화면에서도 바로 공지 쓰기(2026-12-21, renderSwitchBtn이 보이게 함) -->
+            <button id="commNoticeBtn" onclick="openKWriteSheet()" style="display:none;width:100%;margin-top:8px;padding:10px;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">📢 공지 쓰기</button>
           </div>
           <div style="background:#f7f7f9;border-radius:16px;padding:6px 16px;">
             <div style="display:flex;gap:10px;padding:10px 0;border-bottom:0.5px solid #e8e8e8;font-size:12.5px;color:#555;line-height:1.5;"><span>📢</span><span><b style="color:#111;">공지</b> 운영진·끗짱의 안내</span></div>
@@ -3447,6 +3449,7 @@ function applyRole(role) {
   else { kRenderHome(); kRenderSwitchBtn(); }
 }
 function renderSwitchBtn() {
+  const nb = document.getElementById('commNoticeBtn'); if (nb) nb.style.display = state.loginType==='both' ? 'block' : 'none';
   document.getElementById('switchRoleArea').innerHTML = state.loginType==='both'
     ? `<button class="switch-role-btn" onclick="switchRole()"><i class="ti ti-repeat" style="font-size:16px;"></i> 끗짱으로 전환하기</button>` : '';
 }
