@@ -1589,8 +1589,7 @@ async function adminCancelParticipant(userId) {
 }
 
 // ── 루틴 등록/수정 (index.html 청소년/끗짱 앱의 "루틴 만들기"와 동일한 필드·검증) ──
-const RT_EMOJIS = ['🌱','🌿','🌳','🌞','🏃','📚','💧','🍳','🎵','✍️','🧘','🚶'];
-let rtEmoji = '🌱';
+let rtEmoji = '';
 let rtCoverUrl = null, rtExampleUrl = null, rtExampleCleared = false;
 let rtLogoUrl = null, rtLogoColor = null;
 const RT_HEART_COLORS = ['#FF006C','#E8431A','#F5A300','#83CA00','#14A88A','#2E8BFF','#2E33BC','#8E44D6'];
@@ -1602,20 +1601,15 @@ function _firstEmoji(v) {
   return segs.find(g => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) || '';
 }
 function renderRtEmojiGrid() {
-  const custom = RT_EMOJIS.includes(rtEmoji) ? '' : rtEmoji;
-  document.getElementById('rtEmojiGrid').innerHTML = RT_EMOJIS.map(e =>
-    `<button type="button" onclick="selectRtEmoji('${e}')" style="width:36px;height:36px;font-size:18px;border-radius:8px;border:1.5px solid ${e===rtEmoji?'#2E33BC':'#ddd'};background:${e===rtEmoji?'#f0f1fb':'#fff'};cursor:pointer;">${e}</button>`
-  ).join('') + `<input id="rtEmojiCustom" type="text" autocomplete="off" value="${String(custom).replace(/"/g,'&quot;')}" placeholder="＋ 직접 입력" title="목록에 없으면 키보드로 이모지 1개를 넣어 주세요 (Mac: Ctrl+Cmd+Space, Windows: Win+.)" oninput="rtCustomEmojiInput(this)" onblur="this.value=RT_EMOJIS.includes(rtEmoji)?'':rtEmoji" style="width:96px;height:36px;padding:0 8px;font-size:16px;text-align:center;border-radius:8px;border:1.5px solid ${custom?'#2E33BC':'#ddd'};background:${custom?'#f0f1fb':'#fff'};outline:none;">`;
+  const v = String(rtEmoji||'').replace(/"/g,'&quot;');
+  document.getElementById('rtEmojiGrid').innerHTML = `<input id="rtEmojiCustom" type="text" autocomplete="off" value="${v}" placeholder="＋" oninput="rtCustomEmojiInput(this)" onblur="this.value=rtEmoji||''" style="width:44px;height:44px;padding:0;font-size:22px;text-align:center;border-radius:10px;border:1.5px ${v?'solid #2E33BC':'dashed #c9cbe0'};background:${v?'#f0f1fb':'#fff'};outline:none;"><span style="font-size:11.5px;color:#888;line-height:1.5;align-self:center;">칸을 누르고 이모지 1개를 넣어 주세요<br>Mac: Ctrl+Cmd+Space · Windows: Win+.</span>`;
 }
-function selectRtEmoji(e) { rtEmoji = e; renderRtEmojiGrid(); }
 function rtCustomEmojiInput(el) {
   const e = _firstEmoji(el.value);
-  if (!e) return;
+  if (!e) { if (!el.value.trim()) { rtEmoji=''; el.style.border='1.5px dashed #c9cbe0'; el.style.background='#fff'; } return; }
   if (el.value !== e) el.value = e;
   rtEmoji = e;
-  document.querySelectorAll('#rtEmojiGrid button').forEach(b => { const on = b.textContent === e; b.style.borderColor = on ? '#2E33BC' : '#ddd'; b.style.background = on ? '#f0f1fb' : '#fff'; });
-  const on = !RT_EMOJIS.includes(e);
-  el.style.borderColor = on ? '#2E33BC' : '#ddd'; el.style.background = on ? '#f0f1fb' : '#fff';
+  el.style.border = '1.5px solid #2E33BC'; el.style.background = '#f0f1fb';
 }
 
 function _rtUpdateDuration() {
@@ -1733,7 +1727,7 @@ _initDropZones();
 function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
-  rtEmoji = '🌱'; rtCoverUrl = null; rtExampleUrl = null; rtExampleCleared = false; rtLogoUrl = null; rtLogoColor = null;
+  rtEmoji = ''; rtCoverUrl = null; rtExampleUrl = null; rtExampleCleared = false; rtLogoUrl = null; rtLogoColor = null;
   ['rtName','rtSponsor','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtKickoffLink','rtClosingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('rtKickoffTime').value = '20:00'; document.getElementById('rtClosingTime').value = '20:00';
   ['rtKickoff','rtClosing'].forEach(id => { document.getElementById(id + 'None').checked = false; rtMeetNoneToggle(id); });
@@ -1851,7 +1845,7 @@ function editRoutineAdmin(id) {
   const r = routineRows.find(x => x.id === id);
   if (!r) return;
   editRoutineAdminId = id;
-  rtEmoji = r.emoji || '🌱';
+  rtEmoji = r.emoji || '';
   rtCoverUrl = r.coverImageUrl || null;
   rtExampleUrl = r.exampleImageUrl || null; rtExampleCleared = false;
   rtLogoUrl = r.sponsorLogoUrl || null; rtLogoColor = r.sponsorLogoColor || null;
@@ -1944,6 +1938,7 @@ async function submitRoutineAdmin() {
   const pinned = document.getElementById('rtPinned').checked;
   const cameraOnly = document.getElementById('rtCameraOnly').checked;
 
+  if (!rtEmoji) { alert('루틴 이모지를 넣어 주세요.'); return; }
   if (!title) { alert('루틴 이름을 입력해주세요.'); return; }
   if (!leader) { alert('담당 끗짱을 선택해주세요.'); return; }
   if (!isFree) {

@@ -7821,8 +7821,7 @@ function openKCertDetail(rid,name) {
 }
 
 // 루틴 만들기
-const EMOJIS=['🌱','🌿','🌳','🌞','🏃','📚','💧','🍳','🎵','✍️','🧘','🚶'];
-let selectedEmoji='🌱', createHasPhoto=false, createEligibility='all', createRoutineType='fixed';
+let selectedEmoji='', createHasPhoto=false, createEligibility='all', createRoutineType='fixed';
 let createLogoUrl=null, createLogoColor=null, editExistingLogoUrl=null, editExistingLogoColor=null;
 let editRoutineId=null, editExistingCoverUrl=null, editExistingExampleUrl=null, editExampleCleared=false, createExHasPhoto=false, createExPhotoFile=null;
 function selectEligibility(v){
@@ -7894,7 +7893,7 @@ function resetCreateForm() {
   document.getElementById('rCameraOnly').checked=false;
   ['nameCount','descCount','certGuideCount'].forEach(i=>document.getElementById(i).textContent='0');
   document.getElementById('durationBadge').style.display='none';
-  createHasPhoto=false; createPhotoFile=null; selectedEmoji='🌱'; editRoutineId=null; editExistingCoverUrl=null; editExistingExampleUrl=null; editExampleCleared=false; createExHasPhoto=false; createExPhotoFile=null;
+  createHasPhoto=false; createPhotoFile=null; selectedEmoji=''; editRoutineId=null; editExistingCoverUrl=null; editExistingExampleUrl=null; editExampleCleared=false; createExHasPhoto=false; createExPhotoFile=null;
   createLogoUrl=null; createLogoColor=null; editExistingLogoUrl=null; editExistingLogoColor=null;
   selectEligibility('all');
   selectRoutineType('fixed');
@@ -7931,7 +7930,7 @@ async function openEditRoutine(routineId) {
   document.getElementById('createPhotoLockHint').textContent='변경하지 않으면 기존 사진이 유지돼요';
   document.getElementById('createExPhotoRequiredMark').style.display='none';
   document.getElementById('createExPhotoLockHint').textContent='변경하지 않으면 기존 사진이 유지돼요';
-  selectedEmoji = r.emoji || '🌱';
+  selectedEmoji = r.emoji || '';
   document.getElementById('rName').value = r.title || '';
   document.getElementById('rPartner').value = r.partnerOrg || '';
   document.getElementById('rSponsor').value = r.sponsorOrg || '';
@@ -7986,19 +7985,15 @@ function _firstEmoji(v) {
   return segs.find(g => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) || '';
 }
 function renderEmojiGrid() {
-  const custom = EMOJIS.includes(selectedEmoji) ? '' : selectedEmoji;
-  document.getElementById('emojiGrid').innerHTML=EMOJIS.map(e=>`<div class="emoji-btn${e===selectedEmoji?' selected':''}" onclick="selEmoji('${e}')">${e}</div>`).join('')
-    + `<div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:2px;"><input id="emojiCustom" type="text" inputmode="text" autocomplete="off" value="${String(custom).replace(/"/g,'&quot;')}" placeholder="＋ 직접 입력" oninput="customEmojiInput(this)" onblur="this.value=EMOJIS.includes(selectedEmoji)?'':selectedEmoji" style="width:120px;height:40px;padding:0 10px;font-size:18px;text-align:center;border-radius:10px;border:${custom?'1.5px solid #2E33BC':'0.5px solid #e8e8e8'};background:${custom?'#f0f1fb':'#fff'};outline:none;"><span style="font-size:11.5px;color:#999;">목록에 없으면 키보드로 이모지 1개를 넣어 주세요</span></div>`;
+  const v = String(selectedEmoji||'').replace(/"/g,'&quot;');
+  document.getElementById('emojiGrid').innerHTML = `<div style="grid-column:1/-1;display:flex;align-items:center;gap:10px;"><input id="emojiCustom" type="text" inputmode="text" autocomplete="off" value="${v}" placeholder="＋" oninput="customEmojiInput(this)" onblur="this.value=selectedEmoji||''" style="width:56px;height:56px;padding:0;font-size:28px;text-align:center;border-radius:12px;border:${v?'1.5px solid #2E33BC':'1px dashed #c9cbe0'};background:${v?'#f0f1fb':'#fff'};outline:none;"><span style="font-size:12px;color:#888;line-height:1.5;">칸을 누르고 키보드에서<br>루틴에 어울리는 이모지 1개를 골라 주세요</span></div>`;
 }
-function selEmoji(e){selectedEmoji=e;renderEmojiGrid();updateCreatePreview();}
 function customEmojiInput(el){
   const e = _firstEmoji(el.value);
-  if (!e) return;
+  if (!e) { if (!el.value.trim()) { selectedEmoji=''; el.style.border='1px dashed #c9cbe0'; el.style.background='#fff'; updateCreatePreview(); } return; }
   if (el.value !== e) el.value = e;
   selectedEmoji = e;
-  document.querySelectorAll('#emojiGrid .emoji-btn').forEach(b => b.classList.toggle('selected', b.textContent === e));
-  const on = !EMOJIS.includes(e);
-  el.style.border = on ? '1.5px solid #2E33BC' : '0.5px solid #e8e8e8'; el.style.background = on ? '#f0f1fb' : '#fff';
+  el.style.border = '1.5px solid #2E33BC'; el.style.background = '#f0f1fb';
   updateCreatePreview();
 }
 function updateDuration(){
@@ -8008,7 +8003,7 @@ function updateDuration(){
 }
 function updateCreatePreview(){
   const n=document.getElementById('rName').value,d=document.getElementById('rDesc').value,p=document.getElementById('rPeople').value,s=document.getElementById('rStart').value,e=document.getElementById('rEnd').value;
-  document.getElementById('pvEmoji').textContent=selectedEmoji;
+  document.getElementById('pvEmoji').textContent=selectedEmoji||'❔';
   document.getElementById('pvName').textContent=n||'루틴 이름을 입력해주세요';
   const pt=document.getElementById('rPartner').value.trim(), sp=document.getElementById('rSponsor').value.trim(), pvPt=document.getElementById('pvPartner');
   const _pv=[sp?'후원 '+sp:'', pt?'💗 '+pt:''].filter(Boolean).join(' · ');
@@ -8169,6 +8164,7 @@ function _readCreateFormCommon(){
   return {n,d,certGuide,partner,sponsor,rs,re,s,e,p,mp,kickoff,closing,kickoffNone,closingNone,kickoffLink,closingLink,leader,isFree,pointAmount,nadaeumEnabled,pinned,cameraOnly,questions};
 }
 function _validateCreateForm(f){
+  if(!selectedEmoji) return '루틴 이모지를 넣어 주세요.';
   if(!f.n) return '루틴 이름을 입력해주세요.';
   if(state.loginType==='both'&&!f.leader) return '담당 끗짱을 선택해주세요.';
   if(!f.isFree&&!f.kickoffNone&&!f.kickoff) return 'OT 날짜를 입력하거나 「없음」을 체크해주세요.';
