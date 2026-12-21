@@ -7979,10 +7979,28 @@ async function openEditRoutine(routineId) {
   closeOverlay('routineDetailOverlay');
   openOverlay('createRoutineOverlay');
 }
+// 입력값에서 첫 번째 이모지 1개만 꺼냄(없으면 '')
+function _firstEmoji(v) {
+  v = String(v || '').trim(); if (!v) return '';
+  const segs = (typeof Intl !== 'undefined' && Intl.Segmenter) ? [...new Intl.Segmenter('ko', {granularity:'grapheme'}).segment(v)].map(x => x.segment) : Array.from(v);
+  return segs.find(g => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) || '';
+}
 function renderEmojiGrid() {
-  document.getElementById('emojiGrid').innerHTML=EMOJIS.map(e=>`<div class="emoji-btn${e===selectedEmoji?' selected':''}" onclick="selEmoji('${e}')">${e}</div>`).join('');
+  const custom = EMOJIS.includes(selectedEmoji) ? '' : selectedEmoji;
+  document.getElementById('emojiGrid').innerHTML=EMOJIS.map(e=>`<div class="emoji-btn${e===selectedEmoji?' selected':''}" onclick="selEmoji('${e}')">${e}</div>`).join('')
+    + `<div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:2px;"><input id="emojiCustom" type="text" inputmode="text" autocomplete="off" value="${String(custom).replace(/"/g,'&quot;')}" placeholder="＋ 직접 입력" oninput="customEmojiInput(this)" onblur="this.value=EMOJIS.includes(selectedEmoji)?'':selectedEmoji" style="width:120px;height:40px;padding:0 10px;font-size:18px;text-align:center;border-radius:10px;border:${custom?'1.5px solid #2E33BC':'0.5px solid #e8e8e8'};background:${custom?'#f0f1fb':'#fff'};outline:none;"><span style="font-size:11.5px;color:#999;">목록에 없으면 키보드로 이모지 1개를 넣어 주세요</span></div>`;
 }
 function selEmoji(e){selectedEmoji=e;renderEmojiGrid();updateCreatePreview();}
+function customEmojiInput(el){
+  const e = _firstEmoji(el.value);
+  if (!e) return;
+  if (el.value !== e) el.value = e;
+  selectedEmoji = e;
+  document.querySelectorAll('#emojiGrid .emoji-btn').forEach(b => b.classList.toggle('selected', b.textContent === e));
+  const on = !EMOJIS.includes(e);
+  el.style.border = on ? '1.5px solid #2E33BC' : '0.5px solid #e8e8e8'; el.style.background = on ? '#f0f1fb' : '#fff';
+  updateCreatePreview();
+}
 function updateDuration(){
   const s=document.getElementById('rStart').value,e=document.getElementById('rEnd').value,b=document.getElementById('durationBadge');
   if(s&&e&&e>=s){const d=Math.round((new Date(e)-new Date(s))/86400000)+1;document.getElementById('durationText').textContent=`총 ${d}일 루틴`;b.style.display='inline-flex';}

@@ -1596,12 +1596,27 @@ let rtLogoUrl = null, rtLogoColor = null;
 const RT_HEART_COLORS = ['#FF006C','#E8431A','#F5A300','#83CA00','#14A88A','#2E8BFF','#2E33BC','#8E44D6'];
 let editRoutineAdminId = null;
 
+function _firstEmoji(v) {
+  v = String(v || '').trim(); if (!v) return '';
+  const segs = (typeof Intl !== 'undefined' && Intl.Segmenter) ? [...new Intl.Segmenter('ko', {granularity:'grapheme'}).segment(v)].map(x => x.segment) : Array.from(v);
+  return segs.find(g => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) || '';
+}
 function renderRtEmojiGrid() {
+  const custom = RT_EMOJIS.includes(rtEmoji) ? '' : rtEmoji;
   document.getElementById('rtEmojiGrid').innerHTML = RT_EMOJIS.map(e =>
     `<button type="button" onclick="selectRtEmoji('${e}')" style="width:36px;height:36px;font-size:18px;border-radius:8px;border:1.5px solid ${e===rtEmoji?'#2E33BC':'#ddd'};background:${e===rtEmoji?'#f0f1fb':'#fff'};cursor:pointer;">${e}</button>`
-  ).join('');
+  ).join('') + `<input id="rtEmojiCustom" type="text" autocomplete="off" value="${String(custom).replace(/"/g,'&quot;')}" placeholder="＋ 직접 입력" title="목록에 없으면 키보드로 이모지 1개를 넣어 주세요 (Mac: Ctrl+Cmd+Space, Windows: Win+.)" oninput="rtCustomEmojiInput(this)" onblur="this.value=RT_EMOJIS.includes(rtEmoji)?'':rtEmoji" style="width:96px;height:36px;padding:0 8px;font-size:16px;text-align:center;border-radius:8px;border:1.5px solid ${custom?'#2E33BC':'#ddd'};background:${custom?'#f0f1fb':'#fff'};outline:none;">`;
 }
 function selectRtEmoji(e) { rtEmoji = e; renderRtEmojiGrid(); }
+function rtCustomEmojiInput(el) {
+  const e = _firstEmoji(el.value);
+  if (!e) return;
+  if (el.value !== e) el.value = e;
+  rtEmoji = e;
+  document.querySelectorAll('#rtEmojiGrid button').forEach(b => { const on = b.textContent === e; b.style.borderColor = on ? '#2E33BC' : '#ddd'; b.style.background = on ? '#f0f1fb' : '#fff'; });
+  const on = !RT_EMOJIS.includes(e);
+  el.style.borderColor = on ? '#2E33BC' : '#ddd'; el.style.background = on ? '#f0f1fb' : '#fff';
+}
 
 function _rtUpdateDuration() {
   const s = document.getElementById('rtStart').value, e = document.getElementById('rtEnd').value;
