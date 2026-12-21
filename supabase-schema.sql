@@ -6541,3 +6541,55 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 DROP TRIGGER IF EXISTS trg_cert_reaction_push ON cert_reactions;
 CREATE TRIGGER trg_cert_reaction_push AFTER INSERT ON cert_reactions FOR EACH ROW EXECUTE FUNCTION on_cert_reaction_push();
+
+-- ════════ 2026-12-21a: 공지가 올라오면 푸시 알림 ════════
+-- 전체 공지(routine_id 없음) → 모든 회원 / 루틴 공지 → 그 루틴 승인된 참여자·담당 끗짱·지정 참관
+-- 관리자는 기존 trg_post_notify_admins 로 이미 받으므로 빼고, 작성자·@언급된 사람(언급 알림을 따로 받음)도 뺌.
+-- 푸시 구독이 없는 사람은 알림함(🔔)에만 넣어 불필요한 발송 호출을 줄임. 알림 실패가 글 등록을 막지 않음.
+CREATE OR REPLACE FUNCTION on_notice_push() RETURNS trigger AS $$
+DECLARE
+  uid uuid; ttl text; body text; url text; r_title text;
+BEGIN
+  IF NEW.type <> 'notice' OR coalesce(NEW.hidden, false) THEN RETURN NEW; END IF;
+  -- 루틴 공지에서 @전체 언급을 했으면 언급 알림이 이미 같은 사람들에게 가므로 생략
+  IF NEW.routine_id IS NOT NULL AND NEW.mention_all THEN RETURN NEW; END IF;
+
+  IF NEW.routine_id IS NOT NULL THEN
+    SELECT title INTO r_title FROM routines WHERE id = NEW.routine_id;
+    ttl := '📢 ' || left(coalesce(r_title, '루틴'), 20) || ' 새 공지';
+  ELSE
+    ttl := '📢 한끗루틴 새 공지';
+  END IF;
+  body := left(coalesce(NULLIF(NEW.title, ''), NEW.content, ''), 60);
+  url := '/youthit-routine/?post=' || NEW.id;
+
+  FOR uid IN
+    SELECT DISTINCT x FROM (
+      SELECT p.id AS x FROM profiles p WHERE NEW.routine_id IS NULL
+      UNION SELECT rp.user_id FROM routine_participants rp WHERE NEW.routine_id IS NOT NULL AND rp.routine_id = NEW.routine_id AND rp.status = 'approved'
+      UNION SELECT r.led_by FROM routines r WHERE NEW.routine_id IS NOT NULL AND r.id = NEW.routine_id
+      UNION SELECT ro.user_id FROM routine_observers ro WHERE NEW.routine_id IS NOT NULL AND ro.routine_id = NEW.routine_id
+    ) t
+    WHERE x IS NOT NULL
+      AND x IS DISTINCT FROM NEW.author_id
+      AND x NOT IN (SELECT admin_user_ids())
+      AND NOT (x = ANY(coalesce(NEW.mentions, '{}')))
+  LOOP
+    BEGIN
+      IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = uid) THEN
+        PERFORM notify_push(uid, ttl, body, url);
+      ELSE
+        INSERT INTO notifications(user_id, title, body, link) VALUES (uid, ttl, body, url);
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '공지 알림 실패(무시): %', SQLERRM;
+    END;
+  END LOOP;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING '공지 알림 전체 실패(무시): %', SQLERRM; RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION on_notice_push() FROM PUBLIC;
+DROP TRIGGER IF EXISTS trg_notice_push ON posts;
+CREATE TRIGGER trg_notice_push AFTER INSERT ON posts FOR EACH ROW EXECUTE FUNCTION on_notice_push();
