@@ -783,7 +783,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         위탁 계약 시 개인정보가 안전하게 관리되도록 필요한 사항을 규정하고, 위탁 업무가 바뀌면 이 방침을 통해 알립니다.</p>
         <p><b>7. 개인정보의 국외 이전</b><br>
         서비스는 아래 업무를 위해 개인정보 일부를 국외로 이전합니다. 이전은 서비스 이용 중 인터넷 통신망(암호화 전송)으로 이루어집니다.<br>
-        · Anthropic PBC (미국) — AI 루틴 리포트 생성. 이전 항목: 이름·닉네임을 뺀 활동 기록(레벨, 인증·소통 횟수, 참여·완주한 루틴 이름). 이전 시기: 이용자가 AI 리포트를 열 때. 보유 기간: 리포트 생성 후 Anthropic의 정책에 따라 최대 30일 이내 삭제. AI 리포트를 열지 않으면 이전되지 않습니다.<br>
+        · Anthropic PBC (미국) — ① AI 루틴 리포트 생성, ② 운영진(끗짱·관리자)의 인증 댓글 초안 추천. 이전 항목: ① 이름·닉네임을 뺀 활동 기록(레벨, 인증·소통 횟수, 참여·완주한 루틴 이름), ② 이름·닉네임을 뺀 인증 사진·소감과 루틴 이름. 이전 시기: ① 이용자가 AI 리포트를 열 때, ② 운영진이 그 인증의 댓글 입력칸을 누를 때. 보유 기간: 생성 후 Anthropic의 정책에 따라 최대 30일 이내 삭제. 추천된 초안은 운영진이 읽고 고쳐서 직접 올리며, 자동으로 게시되지 않습니다.<br>
         · Salesforce, Inc.(Slack, 미국) — 운영진 업무 리포트. 이전 항목: 청소년 닉네임, 루틴 참여·인증 현황. 이전 시기: 매일 오전, 매주 일요일. 보유 기간: 운영 목적 달성 시까지. 포함을 원하지 않으면 문의처로 알려 주시면 제외합니다.</p>
         <p><b>8. 이용자의 권리와 그 행사 방법</b><br>
         이용자는 언제든지 등록되어 있는 자신의 개인정보를 조회하거나 수정할 수 있으며, 회원 탈퇴를 통해 개인정보 이용 동의를 철회할 수 있습니다. 마케팅 정보 수신 및 푸시 알림의 경우, 앱 내 알림 설정 메뉴를 통해 언제든지 동의를 철회(수신 거부)할 수 있습니다.</p>
@@ -797,7 +797,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         서비스를 이용하시면서 발생하는 모든 개인정보 보호 관련 민원은 아래의 연락처로 문의하실 수 있습니다.<br>
         · 책임자: 김재순<br>
         · 문의 이메일: yv@youthvoice.or.kr</p>
-        <p style="color:#999;font-size:12px;">시행일자: 2026년 12월 18일 (이전 방침: 2026년 7월 14일 시행)</p>
+        <p style="color:#999;font-size:12px;">시행일자: 2026년 12월 21일 (이전 방침: 2026년 12월 18일 시행)</p>
       </div>
       <button class="primary-btn" style="margin-top:16px;" onclick="closeSheet('policySheetBg')">닫기</button>
     </div>
@@ -1283,6 +1283,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <div onclick="_clearCommentPhoto()" style="position:absolute;top:-6px;right:-6px;width:17px;height:17px;border-radius:50%;background:#111;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;">✕</div>
         </div>
       </div>
+      <div id="rdAiBox" style="display:none;padding:0 0 8px 38px;"></div>
       <div style="display:flex;gap:8px;align-items:center;">
         <div id="rdCommentAvatar" style="width:30px;height:30px;border-radius:50%;background:#E6F1FB;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#2E33BC;flex-shrink:0;"></div>
         <div style="flex:1;display:flex;gap:6px;align-items:center;background:#f5f5f7;border-radius:24px;padding:8px 14px;">
@@ -1291,6 +1292,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           </label>
           <input type="file" id="rdCommentPhotoInput" accept="image/*" style="display:none;" onchange="_handleCommentPhoto(event)">
           <input type="text" id="rdCommentInput" placeholder="응원 댓글을 남겨보세요... (@로 친구 부르기)" maxlength="500" autocomplete="off"
+            onfocus="if(currentCertDetailId && !currentPostDetailId) aiCmtShow(currentCertDetailId,'rd')"
             style="flex:1;min-width:0;border:none;background:transparent;font-size:13px;font-family:inherit;color:#111;outline:none;"
             onkeydown="if(event.key==='Enter' && !event.isComposing && !_mentionPopOpen())submitCommentFromBar()">
           <button onclick="submitCommentFromBar()" style="background:none;border:none;cursor:pointer;padding:0;display:flex;align-items:center;flex-shrink:0;">
@@ -4371,8 +4373,9 @@ function _feedCardHtml(c) {
       ${c.text?`<div onclick="openCertFeedDetail(${c.id})" style="font-size:13px;color:#333;line-height:1.6;white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;cursor:pointer;"><b style="margin-right:5px;color:#111;">${c.name}</b>${c.text}</div>`:''}
       <div id="fcPrev_${c.id}" style="margin-top:6px;">${_feedCardPreviewHtml(c)}</div>
     </div>
-    ${currentUser ? `<div style="display:flex;align-items:center;gap:8px;padding:6px 12px 12px;">
-      <input id="fcIn_${c.id}" type="text" maxlength="500" placeholder="댓글 달기…" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitFeedComment(${c.id});}" style="flex:1;min-width:0;border:none;background:#f5f5f7;border-radius:16px;padding:9px 14px;font-size:13px;margin:0;">
+    ${currentUser ? `<div id="fcAi_${c.id}" style="display:none;padding:2px 12px 0;"></div>
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 12px 12px;">
+      <input id="fcIn_${c.id}" type="text" maxlength="500" placeholder="댓글 달기…" onfocus="aiCmtShow(${c.id},'fc')" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();submitFeedComment(${c.id});}" style="flex:1;min-width:0;border:none;background:#f5f5f7;border-radius:16px;padding:9px 14px;font-size:13px;margin:0;">
       <i class="ti ti-send" onclick="submitFeedComment(${c.id})" style="font-size:20px;color:#2E33BC;cursor:pointer;flex-shrink:0;"></i>
     </div>` : '<div style="height:8px;"></div>'}
   </div>`;
@@ -5018,6 +5021,64 @@ function _removeEditCertPhoto(id, idx) {
   const box = document.getElementById('rdCertPhotos_'+id);
   if(box) box.innerHTML = _editCertPhotoGridHtml(id);
 }
+// ── AI 댓글 추천(2026-12-21) ─────────────────────────────────────────
+// 끗짱·관리자가 남의 인증글 댓글칸을 누르면 「✨ AI 댓글 추천 받기」 버튼이 뜨고, 누를 때만 존댓말 초안 2개를 만듦(서버 ai-comment가 사진·소감을 보고 만듦).
+// 비용 때문에 댓글칸만 눌러서는 AI를 부르지 않음(2026-12-21 사용자 결정).
+// 고르면 입력칸에 채워지기만 함 — 읽고 고쳐서 직접 등록. 힘든 내용이면 추천 대신 「직접 읽고 답해 주세요」. 청소년·참관 화면엔 없음
+const _aiCmt = {}; // certId → { st:'loading'|'ok'|'sensitive'|'err', items:[] }
+function _aiCmtAllowed(c) {
+  return !!(currentUser && c && c.userId !== currentUser.id && (state.loginType === 'both' || state.currentRole === 'kkutjjang'));
+}
+function _aiCmtBox(certId, where) { return document.getElementById(where === 'fc' ? 'fcAi_' + certId : 'rdAiBox'); }
+function _aiCmtInput(certId, where) { return document.getElementById(where === 'fc' ? 'fcIn_' + certId : 'rdCommentInput'); }
+function _aiCmtHideRd() { const b = document.getElementById('rdAiBox'); if (b) { b.style.display = 'none'; b.innerHTML = ''; } }
+function _aiCmtRender(certId, where) {
+  const box = _aiCmtBox(certId, where); if (!box) return;
+  if (where === 'rd' && currentCertDetailId !== certId) return;
+  const s = _aiCmt[certId] || { st: 'idle' };
+  const hd = '<div style="font-size:11.5px;color:#7b61ff;font-weight:700;margin:2px 0 6px;">✨ 이런 댓글은 어때요? <span style="color:#aaa;font-weight:400;">고르면 입력칸에 들어가요 · 읽고 고쳐서 올려 주세요</span></div>';
+  let body;
+  if (s.st === 'idle') body = `<span onmousedown="event.preventDefault()" onclick="aiCmtSuggest(${certId},'${where}',true)" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#7b61ff;font-weight:700;background:#f4f1ff;border:1px solid #e2dbff;border-radius:14px;padding:5px 11px;cursor:pointer;">✨ AI 댓글 추천 받기</span>`;
+  else if (s.st === 'loading') body = '<div style="font-size:12px;color:#999;padding:4px 0 2px;">✨ 댓글 추천을 만드는 중이에요…</div>';
+  else if (s.st === 'sensitive') body = '<div style="font-size:12px;color:#b4572e;background:#fff4ec;border-radius:10px;padding:8px 10px;line-height:1.5;">💬 마음을 살펴야 할 내용이 있어 보여요. 추천 대신 직접 읽고 답해 주세요.</div>';
+  else if (s.st === 'err') body = `<div style="font-size:12px;color:#999;">추천을 불러오지 못했어요 · <span onclick="aiCmtSuggest(${certId},'${where}',true)" style="color:#2E33BC;cursor:pointer;text-decoration:underline;">다시 시도</span></div>`;
+  else body = hd + '<div style="display:flex;flex-direction:column;gap:6px;">' + s.items.map((t, i) =>
+      `<button type="button" onmousedown="event.preventDefault()" onclick="_aiCmtPick(${certId},'${where}',${i})" style="text-align:left;background:#f4f1ff;border:1px solid #e2dbff;color:#333;border-radius:12px;padding:8px 11px;font-size:12.5px;line-height:1.5;cursor:pointer;font-family:inherit;">${_escHtml(t)}</button>`).join('')
+    + `</div><div style="text-align:right;margin-top:4px;"><span onmousedown="event.preventDefault()" onclick="aiCmtSuggest(${certId},'${where}',true)" style="font-size:11px;color:#999;cursor:pointer;">↻ 다른 추천</span></div>`;
+  box.innerHTML = body; box.style.display = '';
+}
+function _aiCmtPick(certId, where, i) {
+  const s = _aiCmt[certId], inp = _aiCmtInput(certId, where); if (!s || !inp) return;
+  inp.value = s.items[i] || ''; inp.focus();
+  try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+}
+function aiCmtShow(certId, where) {
+  const c = (state.certFeed || []).find(x => x.id === certId);
+  if (_aiCmtAllowed(c)) _aiCmtRender(certId, where);
+}
+async function aiCmtSuggest(certId, where, force) {
+  const c = (state.certFeed || []).find(x => x.id === certId);
+  if (!_aiCmtAllowed(c)) return;
+  const cur = _aiCmt[certId];
+  if (cur && !force && cur.st !== 'err') { _aiCmtRender(certId, where); return; }
+  if (cur && cur.st === 'loading') return;
+  _aiCmt[certId] = { st: 'loading', items: [] }; _aiCmtRender(certId, where);
+  try {
+    const { data: sd } = await sb.auth.getSession();
+    const res = await fetch(`${SB_URL}/functions/v1/ai-comment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (sd?.session?.access_token || '') },
+      body: JSON.stringify({ cert_id: certId }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || '요청 실패');
+    _aiCmt[certId] = d.sensitive ? { st: 'sensitive', items: [] } : { st: 'ok', items: d.suggestions || [] };
+  } catch (e) {
+    _aiCmt[certId] = { st: 'err', items: [] };
+    try { _logClientError('ai_comment', e); } catch (_) {}
+  }
+  _aiCmtRender(certId, where);
+}
 function renderCertDetail(id) {
   currentCertDetailId = id;
   const c = (state.certFeed||[]).find(x=>x.id===id);
@@ -5028,6 +5089,7 @@ function renderCertDetail(id) {
   const avatar = document.getElementById('rdCommentAvatar');
   const input = document.getElementById('rdCommentInput');
   if(bar) { bar.style.display=''; }
+  _aiCmtHideRd();
   if(avatar) {
     const meName = state.currentRole==='youth' ? state.youth.name : state.kkutjjang.name;
     const meUrl = currentUser && state.avatarById && state.avatarById[currentUser.id];
@@ -5212,6 +5274,7 @@ function _renderPostDetail(id) {
   const avatar = document.getElementById('rdCommentAvatar');
   const input = document.getElementById('rdCommentInput');
   if(bar) bar.style.display='';
+  _aiCmtHideRd();
   // 비로그인 방문자도 커뮤니티 상세는 볼 수 있어서(QA) state.youth가 아직 없을 수 있음
   if(avatar) {
     if (!currentUser) { avatar.innerHTML = '?'; }
