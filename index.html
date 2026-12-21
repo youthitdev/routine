@@ -7641,11 +7641,33 @@ function _renderKRoutineFeed(routineId) {
   document.getElementById('rdSub').textContent=r.period+' · '+r.people+'명 참여';
   document.getElementById('rdTitle').textContent=r.emoji+' '+r.title;
   document.getElementById('rdBody').innerHTML=`
+    <div id="kFeedCountdown" style="display:none;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;font-size:13px;font-weight:600;white-space:nowrap;margin-bottom:12px;"></div>
     ${r.isFree ? '' : `<div style="background:#EAF3DE;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
       <div><div style="font-size:12px;color:#3B6D11;margin-bottom:2px;">완주 기준 (총 ${totalDays}일 중 ${certGoal}일 이상)</div><div style="font-size:12px;color:#3B6D11;">${yParts.length}명 중 <strong>${achievers}명</strong> 완주 달성 중</div></div>
       <div style="font-size:28px;font-weight:600;color:#3B6D11;">${rate}%</div>
     </div>`}
     <div id="feedSectionK">${_feedSectionHtml(routineId, 'K')}</div>`;
+  _kFeedCdId = routineId; _kFeedCdTick();
+  clearInterval(_kFeedCdTimer); _kFeedCdTimer = setInterval(_kFeedCdTick, 1000);
+}
+// 끗짱 루틴 피드 맨 위 「오늘 인증 마감까지 시:분:초 · 오늘 인증 N/M명 · 루틴 끝까지 N일」 띠(2026-12-21, 청소년 피드 띠와 같은 모양)
+let _kFeedCdId = null, _kFeedCdTimer = null;
+function _kFeedCdTick() {
+  const el = document.getElementById('kFeedCountdown');
+  if (!el || !_isOverlayOpen('routineDetailOverlay')) { clearInterval(_kFeedCdTimer); _kFeedCdTimer = null; return; }
+  const r = state.routines.find(x => x.id === _kFeedCdId);
+  const today = _todayStr();
+  if (!r || r.status !== 'active' || !r.endDate || today > r.endDate) { el.style.display = 'none'; return; }
+  const daysLeft = Math.round((new Date(r.endDate + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
+  const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
+  const sec = Math.max(0, Math.floor((mid - now) / 1000));
+  const hms = [Math.floor(sec / 3600), Math.floor(sec % 3600 / 60), sec % 60].map(n => String(n).padStart(2, '0')).join(':');
+  const yp = _youthParts(r), done = yp.filter(p => p.todayDone).length;
+  const endTxt = daysLeft === 0 ? '<b>마지막 날</b>' : `종료 <b>D-${daysLeft}</b>`; // 휴대폰 폭에 한 줄로 들어가게 짧게
+  el.style.background = sec < 3 * 3600 ? '#FFF1E6' : '#EEF0FF'; el.style.color = sec < 3 * 3600 ? '#E05A00' : '#2E33BC';
+  el.innerHTML = `⏰ 마감까지 <b style="font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;">${hms}</b>`
+    + `<span style="margin-left:auto;font-size:12px;opacity:.85;">오늘 인증 <b>${done}/${yp.length}</b> · ${endTxt}</span>`;
+  el.style.display = 'flex';
 }
 // 미인증 청소년에게 응원 보내기 (하루에 한 명당 한 번, DB unique 제약으로 방지)
 async function sendPoke(routineId, toUserId, name) {
