@@ -211,6 +211,9 @@ select:focus { outline: none; border-color: #2E33BC; }
 /* 오버레이 */
 .overlay { position: fixed; top: 0; left: 50%; transform: translateX(-50%) translateX(100vw); width: 100%; max-width: 390px; height: 100%; background: #fff; z-index: 200; overflow-y: auto; transition: transform 0.25s ease; }
 .overlay.open { transform: translateX(-50%) translateX(0); }
+/* 밀어서 뒤로 가기(아이폰 제스처·안드로이드 뒤로) 때는 기기가 이미 화면 넘김 움직임을 보여 주므로, 앱의 닫힘 움직임을 끔 —
+   안 끄면 넘어간 뒤 이전 화면이 잠깐 다시 나타났다 사라짐(2026-12-21) */
+html.nav-instant .overlay, html.nav-instant .sheet-bg, html.nav-instant .sheet { transition: none !important; }
 /* 루틴 인증 기록 등 옆에서 들어온 화면을 아래로 스크롤하면, 끝에서 스크롤이 뒤 홈 화면으로 넘어가 화면이 밀리고
    아래쪽에 홈 화면이 비쳐 보였음(2026-12-13, 아이폰) → 이런 화면이 떠 있는 동안엔 뒤 화면 스크롤을 막고, 스크롤이 뒤로 넘어가지 않게 함 */
 /* 모든 옆 화면(글 상세·알림·MY 하위 화면 등)도 튕김을 꺼서 위 바가 끌려 내려오지 않게(2026-12-13) */
@@ -9055,10 +9058,15 @@ document.addEventListener('click', (e) => {
   if (top && top.type === 'modal' && top.kind !== 'sheet') history.back();
   else document.querySelectorAll('.overlay.open').forEach(o => closeOverlay(o.id));
 }, true);
+let _navInstantT = null;
 window.addEventListener('popstate', () => {
   if(_selfTriggeredBackCount > 0) { _selfTriggeredBackCount--; return; } // 이미 위에서 직접 처리한 close
   const entry = _navStack.pop();
   if(!entry) return; // 더 쌓인 게 없으면 기본 동작(진짜 종료 등)에 맡김
+  // 기기 뒤로 가기로 닫을 때는 움직임 없이 바로 닫음(위 html.nav-instant 설명)
+  document.documentElement.classList.add('nav-instant');
+  clearTimeout(_navInstantT);
+  _navInstantT = setTimeout(() => document.documentElement.classList.remove('nav-instant'), 400);
   if(entry.type === 'modal') {
     if(entry.kind==='overlay') closeOverlay(entry.id);
     else if(entry.kind==='subview') entry.restore();
