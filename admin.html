@@ -33,6 +33,10 @@
   .tabs { display:flex; gap:8px; margin-bottom:16px; }
   .tab-btn { padding:9px 18px; border-radius:10px; border:1px solid #ddd; background:#fff; font-size:13px; font-weight:600; cursor:pointer; color:#666; }
   .tab-btn.active { background:#2E33BC; color:#fff; border-color:#2E33BC; }
+  /* 아래 줄(묶음 안의 칸)은 작고 옅게 — 위 줄 큰 묶음과 구분 */
+  .sub-tabs { margin-top:-6px; }
+  .sub-tabs .tab-btn { padding:6px 14px; font-size:12.5px; border-radius:16px; background:#fff; border-color:#e6e7ef; color:#555; }
+  .sub-tabs .tab-btn.active { background:#e5e7fb; color:#2E33BC; border-color:#2E33BC; }
 
   .filter-bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; align-items:center; }
   .filter-bar input[type="text"], .filter-bar select { padding:8px 12px; border:1px solid #ddd; border-radius:8px; font-size:13px; background:#fff; }
@@ -168,20 +172,28 @@
     </div>
   </header>
 
-  <div class="tabs">
-    <button class="tab-btn active" id="tabRoutineBtn" onclick="switchTab('routine')">루틴</button>
-    <button class="tab-btn" id="tabYouthBtn" onclick="switchTab('youth')">청소년</button>
-    <button class="tab-btn" id="tabKkBtn" onclick="switchTab('kkutjjang')">끗짱</button>
-    <button class="tab-btn" id="tabObsBtn" onclick="switchTab('observer')">참관</button>
-    <button class="tab-btn" id="tabGatherBtn" onclick="switchTab('gather')">🎲 소모임</button>
-    <button class="tab-btn" id="tabSurveyBtn" onclick="switchTab('survey')">📋 설문</button>
-    <button class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
-    <button class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 푸시 알림</button>
-    <button class="tab-btn" id="tabRewardBtn" onclick="switchTab('reward')">🎁 리워드</button>
-    <button class="tab-btn" id="tabBannerBtn" onclick="switchTab('banner')">📢 배너</button>
-    <button class="tab-btn" id="tabNoticeBtn" onclick="switchTab('notice')">📣 공지</button>
-    <button class="tab-btn" id="tabErrBtn" onclick="switchTab('errors')">🐞 오류</button>
-    <button class="tab-btn" id="tabReportBtn" onclick="switchTab('reports')">🚨 신고<span id="reportOpenCount" style="display:none;margin-left:4px;background:#c0392b;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;"></span></button>
+  <!-- 관리 탭 묶음(2026-12-21) — 위 줄은 큰 묶음 5개, 아래 줄은 고른 묶음 안의 칸(_ADM_GROUPS) -->
+  <div class="tabs group-tabs">
+    <button class="tab-btn" id="grp_routine" onclick="switchGroup('routine')">🏃 루틴</button>
+    <button class="tab-btn" id="grp_people" onclick="switchGroup('people')">👥 사람</button>
+    <button class="tab-btn" id="grp_promo" onclick="switchGroup('promo')">📣 알리기</button>
+    <button class="tab-btn" id="grp_reward" onclick="switchGroup('reward')">🎁 리워드</button>
+    <button class="tab-btn" id="grp_ops" onclick="switchGroup('ops')">🛡️ 운영<span id="opsOpenCount" style="display:none;margin-left:4px;background:#c0392b;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;"></span></button>
+  </div>
+  <div class="tabs sub-tabs" id="subTabs">
+    <button data-grp="routine" class="tab-btn active" id="tabRoutineBtn" onclick="switchTab('routine')">루틴</button>
+    <button data-grp="routine" class="tab-btn" id="tabSurveyBtn" onclick="switchTab('survey')">📋 설문</button>
+    <button data-grp="routine" class="tab-btn" id="tabGatherBtn" onclick="switchTab('gather')">🎲 소모임</button>
+    <button data-grp="people" class="tab-btn" id="tabYouthBtn" onclick="switchTab('youth')">청소년</button>
+    <button data-grp="people" class="tab-btn" id="tabKkBtn" onclick="switchTab('kkutjjang')">끗짱</button>
+    <button data-grp="people" class="tab-btn" id="tabObsBtn" onclick="switchTab('observer')">참관</button>
+    <button data-grp="promo" class="tab-btn" id="tabNoticeBtn" onclick="switchTab('notice')">📣 공지</button>
+    <button data-grp="promo" class="tab-btn" id="tabBannerBtn" onclick="switchTab('banner')">📢 배너</button>
+    <button data-grp="promo" class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 푸시 알림</button>
+    <button data-grp="reward" class="tab-btn" id="tabRewardBtn" onclick="switchTab('reward')">🎁 리워드</button>
+    <button data-grp="ops" class="tab-btn" id="tabReportBtn" onclick="switchTab('reports')">🚨 신고<span id="reportOpenCount" style="display:none;margin-left:4px;background:#c0392b;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;"></span></button>
+    <button data-grp="ops" class="tab-btn" id="tabErrBtn" onclick="switchTab('errors')">🐞 오류</button>
+    <button data-grp="ops" class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
   </div>
 
   <div class="filter-bar" id="youthFilters" style="flex-wrap:nowrap;overflow-x:auto;">
@@ -1279,8 +1291,20 @@ async function loadData() {
   renderTable();
 }
 
+// 관리 탭 묶음(2026-12-21) — 13칸을 5묶음으로. 묶음을 누르면 그 묶음에서 마지막으로 본 칸(없으면 첫 칸)을 엶
+const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["notice", "banner", "notify"], "reward": ["reward"], "ops": ["reports", "errors", "stats"]};
+const _admLastInGroup = {};
+function _admGroupOf(tab) { return Object.keys(_ADM_GROUPS).find(g => _ADM_GROUPS[g].includes(tab)) || 'routine'; }
+function switchGroup(g) { switchTab(_admLastInGroup[g] || _ADM_GROUPS[g][0]); }
+function _syncGroupTabs(tab) {
+  const g = _admGroupOf(tab); _admLastInGroup[g] = tab;
+  Object.keys(_ADM_GROUPS).forEach(k => document.getElementById('grp_' + k).classList.toggle('active', k === g));
+  document.querySelectorAll('#subTabs .tab-btn').forEach(b => { b.style.display = b.dataset.grp === g ? '' : 'none'; });
+  document.getElementById('subTabs').style.display = _ADM_GROUPS[g].length > 1 ? '' : 'none';
+}
 function switchTab(tab) {
   currentTab = tab;
+  _syncGroupTabs(tab);
   selectedIds.clear();
   document.getElementById('tabYouthBtn').classList.toggle('active', tab === 'youth');
   document.getElementById('tabKkBtn').classList.toggle('active', tab === 'kkutjjang');
@@ -3077,6 +3101,8 @@ async function _refreshReportCount() {
   const { count } = await sb.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open');
   const el = document.getElementById('reportOpenCount');
   if (el) { el.textContent = count || ''; el.style.display = count ? 'inline-block' : 'none'; }
+  const og = document.getElementById('opsOpenCount'); // 「운영」 묶음에도 같은 숫자
+  if (og) { og.textContent = count || ''; og.style.display = count ? 'inline-block' : 'none'; }
 }
 async function renderReportView() {
   const el = document.getElementById('reportView');

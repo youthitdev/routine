@@ -7652,7 +7652,7 @@ function openKRoutineDetail(routineId) {
       ${r.status==='done'?`<button onclick="openKReportCard(${routineId})" style="display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:10px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 완주 리포트</button>`:''}
     </div>
     ${r.status==='cancelled'?`<div style="padding:12px 14px;background:#f5f5f7;border-radius:12px;font-size:12.5px;color:#888;margin-bottom:14px;">🙏 최소 인원${r.minPeople?`(${r.minPeople}명)`:''} 미달로 폐강된 루틴이에요</div>`:''}
-    ${(r.status!=='done' && r.status!=='cancelled' && (isAdmin || r.ledBy===currentUser?.id)) ? `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+    ${(r.status!=='done' && r.status!=='cancelled' && isAdmin) ? `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
       <div style="font-size:13px;font-weight:600;color:#111;">📢 루틴 공지 <span style="font-size:11px;color:#aaa;font-weight:400;">이 루틴 인증 화면 맨 위에 고정돼요</span></div>
       <button onclick="openKWriteSheet(${routineId})" style="padding:6px 12px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;">공지 쓰기</button>
     </div>
@@ -8240,7 +8240,7 @@ function _setKNoticeToggle(isNotice, routineId, editing) {
   const opts = _kNoticeRoutineOptions();
   // 이미 있는 공지의 루틴이 이미 끝났어도 관리자가 수정할 땐 그대로 보이게 목록에 넣어줌
   if (isAdmin && routineId!=null && !opts.some(r=>r.id===routineId)) { const r=(state.routines||[]).find(x=>x.id===routineId); if(r) opts.push(r); }
-  const canNotice = isAdmin || opts.length>0;
+  const canNotice = isAdmin; // 공지는 관리자만(2026-12-21, 끗짱은 소식·후기만)
   const hide = !canNotice || (editing && !isAdmin);
   document.getElementById('kPostNoticeWrap').style.display = hide ? 'none' : 'flex';
   document.getElementById('kPostIsNotice').checked = !hide && isNotice;
