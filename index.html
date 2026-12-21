@@ -9159,14 +9159,34 @@ window.addEventListener('popstate', () => {
 function _fitOverlayToKeyboard() {
   const vv = window.visualViewport;
   if (!vv) return;
-  document.querySelectorAll('.overlay.open').forEach(el => {
+  const open = document.querySelectorAll('.overlay.open');
+  open.forEach(el => {
     el.style.height = vv.height + 'px';
     el.style.top = vv.offsetTop + 'px';
   });
+  // 아이폰에서 키보드가 뜬 뒤 화면 크기가 한 번 더 바뀌어도 resize가 안 와서, 오버레이 아래로 이전 화면이
+  // 비치고 그쪽을 만지면 이전 화면이 스크롤되던 문제(2026-12-21) — 키보드가 떠 있는 동안엔 오버레이 뒤를
+  // 흰 판으로 덮고 터치·스크롤을 막음
+  const kbUp = open.length > 0 && vv.height < window.innerHeight - 80;
+  let bd = document.getElementById('kbBackdrop');
+  if (kbUp && !bd) {
+    bd = document.createElement('div'); bd.id = 'kbBackdrop';
+    bd.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:200;touch-action:none;';
+    bd.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    bd.addEventListener('pointerdown', () => { const a = document.activeElement; if (a && a.blur) a.blur(); });
+  }
+  if (bd) {
+    // 겹쳐 열린 오버레이(예: 루틴 피드 위 인증 상세)도 덮도록 맨 위 오버레이 바로 앞에 끼움(z-index가 같아 순서로 겹침)
+    if (kbUp) { const top = open[open.length - 1]; if (bd.nextSibling !== top) top.parentNode.insertBefore(bd, top); }
+    bd.style.display = kbUp ? '' : 'none';
+  }
 }
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', _fitOverlayToKeyboard);
   window.visualViewport.addEventListener('scroll', _fitOverlayToKeyboard);
+  // 키보드가 다 올라온 뒤 값으로 한 번 더 맞춤(아이폰은 올라오는 도중 값만 주고 끝나는 경우가 있음)
+  document.addEventListener('focusin', () => [120, 350, 700].forEach(t => setTimeout(_fitOverlayToKeyboard, t)));
+  document.addEventListener('focusout', () => setTimeout(_fitOverlayToKeyboard, 350));
 }
 function openOverlay(id) {
   document.getElementById(id).classList.add('open');
@@ -9182,6 +9202,7 @@ function openOverlay(id) {
 function closeOverlay(id) {
   const el = document.getElementById(id);
   el.classList.remove('open');
+  { const bd = document.getElementById('kbBackdrop'); if (bd && !document.querySelector('.overlay.open')) bd.style.display = 'none'; }
   el.style.height = ''; el.style.top = ''; // _fitOverlayToKeyboard가 남긴 인라인 크기 초기화
   // _navRemoveModal이 실제로 스택에서 지운 경우에만(=진짜 열려있던 오버레이를 지금
   // 처음 닫는 경우에만) 남아있는 history 항목을 함께 소비함 — 화면 상의 "←" 버튼이
