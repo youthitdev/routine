@@ -513,6 +513,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   #page-comm > #commFilter { padding: 0 0 12px !important; }
   #page-comm > #postList { padding: 0 0 20px !important; gap: 12px !important; }
   #page-comm > button[onclick*="openCommWriteWithRoutine"] { display: none !important; }
+  #page-comm > #commNoticeFab { display: none !important; }   /* PC는 오른쪽 칸의 「📢 공지 쓰기」를 씀 */
   /* 사람 단위(포인트·상점·내 정보)는 유스-잇 「내 기록」으로 — PC의 MY 탭은 「내 루틴」(2026-12-16) */
   #nav-my .lbl-m { display: none; } #nav-my .lbl-pc { display: inline; }
   #page-my .my-points-card { cursor: pointer; }
@@ -986,6 +987,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <div class="chip" onclick="filterComm('review',this)">후기</div>
         </div>
         <div style="padding:0 16px 80px;display:flex;flex-direction:column;gap:10px;" id="postList"></div>
+        <!-- 관리자만: 휴대폰 청소년 화면에서 공지 쓰기(2026-12-21) — 글쓰기 ＋ 버튼 바로 위. renderSwitchBtn이 보이게 함 -->
+        <button id="commNoticeFab" onclick="openKWriteSheet()" aria-label="공지 쓰기" style="display:none;position:fixed;bottom:calc(138px + env(safe-area-inset-bottom));right:calc(50% - 195px + 20px);height:40px;padding:0 14px;border-radius:20px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;font-size:13px;font-weight:700;align-items:center;gap:4px;cursor:pointer;box-shadow:0 2px 8px rgba(46,51,188,0.2);z-index:101;">📢 공지</button>
         <button onclick="openCommWriteWithRoutine(null,'review')" style="position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));right:calc(50% - 195px + 16px);width:48px;height:48px;border-radius:50%;background:#2E33BC;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(46,51,188,0.3);z-index:101;">
           <i class="ti ti-plus" style="font-size:22px;color:white;"></i>
         </button>
@@ -3450,6 +3453,7 @@ function applyRole(role) {
 }
 function renderSwitchBtn() {
   const nb = document.getElementById('commNoticeBtn'); if (nb) nb.style.display = state.loginType==='both' ? 'block' : 'none';
+  const nf = document.getElementById('commNoticeFab'); if (nf) nf.style.display = state.loginType==='both' ? 'flex' : 'none';
   document.getElementById('switchRoleArea').innerHTML = state.loginType==='both'
     ? `<button class="switch-role-btn" onclick="switchRole()"><i class="ti ti-repeat" style="font-size:16px;"></i> 끗짱으로 전환하기</button>` : '';
 }
