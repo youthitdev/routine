@@ -3833,11 +3833,14 @@ function renderRoutineGrid(type, q) {
     const bc=isCancelled?'#aaa':myDone?'#6B4300':isActive?(isMine?'#fff':'#185FA5'):isRecruit?(isPending?'#856404':isRejectedApp?'#993556':'#185FA5'):'#6B4300';
     // D-day (자유루틴이 아직 열려있으면 D-day 대신 "상시 모집" 표시)
     const dd = isOpenFree ? null : isRecruit ? _dday(r.recruitEndDate||r.startDate) : isActive ? _dday(r.endDate) : null;
-    const ddHtml = isOpenFree
+    let ddHtml = isOpenFree
       ? `<span style="font-size:10px;font-weight:700;color:#FF006C;flex-shrink:0;">상시 모집</span>`
       : dd===null ? '' : isRecruit
       ? (dd>0?`<span style="font-size:10px;font-weight:700;color:#FF006C;flex-shrink:0;">모집마감 D-${dd}</span>`:dd===0?`<span style="font-size:10px;font-weight:700;color:#FF006C;flex-shrink:0;">모집마감 오늘</span>`:'')
       : (dd>0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;flex-shrink:0;">종료 D-${dd}</span>`:dd===0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;flex-shrink:0;">마지막 날</span>`:'');
+    // 모집 시작 전(모집 시작일이 아직 안 옴) — 「모집마감 D-」 대신 「모집 시작 D-」, 버튼은 회색 카운트다운(2026-12-22)
+    const preRS = _isPreRecruit(r);
+    if (preRS) ddHtml = `<span style="font-size:10px;font-weight:700;color:#E05A00;flex-shrink:0;">모집 시작 D-${_dday(r.recruitStartDate)}</span>`;
     // 하단 정보줄
     const capPct = Math.min(100, Math.round((r.people||0)/(r.maxPeople||1)*100));
     // 모집 중 카드: 「N명 참여 중 · M자리 남았어요」 — 3자리 이하면 분홍(마감 임박), 정원이 차면 회색
@@ -3876,10 +3879,11 @@ function renderRoutineGrid(type, q) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
         : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
         : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
+        : preRS ? { t:`⏰ 모집 시작까지 <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span>`, bg:'#EDEEF3', c:'#555' }
         : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
-      const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
-      const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : '#FBEAF0';
-      const bigBadgeC = isMine ? '#fff' : isPending ? '#856404' : '#993556';
+      const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : preRS ? `🗓 ${_rsDateLabel(r.recruitStartDate)} 모집 시작` : '';
+      const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : preRS ? '#FFF1E6' : '#FBEAF0';
+      const bigBadgeC = isMine ? '#fff' : isPending ? '#856404' : preRS ? '#E05A00' : '#993556';
       return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="grid-column:1/-1;border:${bw} solid ${cardBorder};">
       <div class="rc-cover" style="aspect-ratio:3/2;">
         ${coverInner}
@@ -4001,6 +4005,35 @@ function _todayStr(d) {
   d = d || new Date();
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
+// ── 모집 시작 전 루틴: 카드·상세에서 「모집 시작까지 N일 HH:MM:SS」 시계처럼 줄어듦(2026-12-22) ──
+function _isPreRecruit(r) {
+  return !!(r && r.status === 'recruit' && !r.isFree && r.recruitStartDate && _todayStr() < r.recruitStartDate);
+}
+function _rsDateLabel(d) {
+  const t = new Date(d + 'T00:00:00');
+  return `${t.getMonth()+1}/${t.getDate()}(${'일월화수목금토'[t.getDay()]})`;
+}
+function _rsLeftMs(d) { return new Date(d + 'T00:00:00').getTime() - Date.now(); }
+function _rsCdText(d) {
+  let s = Math.max(0, Math.floor(_rsLeftMs(d) / 1000));
+  const day = Math.floor(s / 86400); s %= 86400;
+  const p = (n) => String(n).padStart(2, '0');
+  const hms = `${p(Math.floor(s/3600))}:${p(Math.floor(s%3600/60))}:${p(s%60)}`;
+  return day > 0 ? `${day}일 ${hms}` : hms;
+}
+let _rsOpened = false;
+setInterval(() => {
+  const els = document.querySelectorAll('.rs-cd');
+  if (!els.length) return;
+  let opened = false;
+  els.forEach(el => {
+    const d = el.dataset.rs;
+    if (_rsLeftMs(d) <= 0) { el.textContent = '지금 열렸어요! 🎉'; opened = true; }
+    else el.textContent = _rsCdText(d);
+  });
+  // 0이 되면 목록을 다시 그려 「참여하기」 버튼으로 바꿈(상세는 다시 열면 신청 가능)
+  if (opened && !_rsOpened) { _rsOpened = true; setTimeout(() => { try { handleSearch(); } catch(e) {} _rsOpened = false; }, 1500); }
+}, 1000);
 // OT·공유회 「없음」 체크 — 체크하면 날짜·시간·줌 링크 칸을 잠그고 비움
 function _meetNoneToggle(id) {
   const none = document.getElementById(id + 'None').checked;
@@ -5437,7 +5470,7 @@ function openRoutineDetail(id) {
         </div>
         <button class="primary-btn" onclick="openApplyOverlay(${r.id})">다시 신청하기</button>`
       : beforeRecruitStart
-      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 아직 모집 시작 전이에요<br>모집 시작일: ${r.recruitStartDate.slice(2).replace(/-/g,'.')}</div>`
+      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} 0시에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span></div></div>`
       : afterRecruitEnd
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 모집이 마감됐어요</div>`
       : (currentUser && r.eligibility==='out_of_school' && state.youth.verifyStatus==='approved' && !ADMINS.includes(currentUser.email) && !['out_of_school','alternative'].includes(state.youth.schoolStatus))
