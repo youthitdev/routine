@@ -3808,8 +3808,13 @@ function renderRoutineGrid(type, q) {
     const da = a.status==='done', db = b.status==='done';
     if (da !== db) return da ? 1 : -1;
     if (da) return _doneCmp(a, b);
+    // 지금 신청할 수 있는 루틴을 모집 시작 전 루틴보다 위에(2026-12-22)
+    const pa = _isPreRecruit(a), pb = _isPreRecruit(b);
+    if (pa !== pb) return pa ? 1 : -1;
     return _sectioned ? _rank2(a)-_rank2(b) : _rank(a)-_rank(b);
   });
+  // 모집 중 루틴이 2개 이상이면 휴대폰에서도 한 줄에 2개(작은 카드), 1개면 지금처럼 크게(2026-12-22)
+  const _openMany = (type==='recruit' ? sorted.length : sorted.filter(r=>_groupOf(r)==='open').length) >= 2;
   const _cards = sorted.map(r=>{
     // 시작 당일에도 모집 중인 루틴은 (내가 참여자가 아니면) 모집 중 카드로 표시
     const lateRecruit = _isLateRecruit(r) && !(currentUser && (r.participants||[]).some(p=>p.userId===currentUser.id));
@@ -3862,7 +3867,7 @@ function renderRoutineGrid(type, q) {
          </div>`
       : isRecruit
       ? `<div style="margin-top:9px;">
-           <div style="font-size:12px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;">👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?'정원이 모두 찼어요':`${recLeft}자리 남았어요`}</span></div>
+           <div style="font-size:${_openMany?11:12}px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?(_openMany?'정원 마감':'정원이 모두 찼어요'):(_openMany?`${recLeft}자리 남음`:`${recLeft}자리 남았어요`)}</span></div>
            <div style="height:4px;border-radius:2px;background:#f0f0f0;overflow:hidden;"><div style="height:100%;width:${capPct}%;background:${recLeft>0&&recLeft<=3?'#FF006C':'#83CA00'};border-radius:2px;"></div></div>
          </div>`
       : `<div style="margin-top:9px;font-size:11px;font-weight:700;color:#B07200;">🏅 ${r.people}명이 함께 완주했어요</div>`;
@@ -3879,42 +3884,43 @@ function renderRoutineGrid(type, q) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
         : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
         : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
-        : preRS ? { t:`🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 열려요`, bg:'#EDEEF3', c:'#555' }
+        : preRS ? { t: _openMany ? `🗓 ${_rsDateLabel(r.recruitStartDate).replace(/\(.\)$/,'')} 00시 오픈` : `🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 열려요`, bg:'#EDEEF3', c:'#555' }
         : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
       const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
       const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : preRS ? '#FFF1E6' : '#FBEAF0';
       const bigBadgeC = isMine ? '#fff' : isPending ? '#856404' : preRS ? '#E05A00' : '#993556';
-      return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="grid-column:1/-1;border:${bw} solid ${cardBorder};">
-      <div class="rc-cover" style="aspect-ratio:3/2;">
+      const _m = _openMany; // 작은 카드(한 줄에 2개)
+      return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="${_m?'':'grid-column:1/-1;'}border:${bw} solid ${cardBorder};">
+      <div class="rc-cover" style="aspect-ratio:${_m?'4/3':'3/2'};">
         ${preRS ? `<div style="position:absolute;inset:0;filter:grayscale(1) brightness(.85);">${coverInner}</div>` : coverInner}
         <div class="rc-scrim"></div>
-        ${preRS ? `<div style="position:absolute;inset:0;z-index:2;background:rgba(20,22,40,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.35);">
-          <div style="font-size:13px;font-weight:700;opacity:.95;">⏰ 모집 시작까지</div>
-          <div class="rs-cd" data-rs="${r.recruitStartDate}" style="font-size:30px;font-weight:800;letter-spacing:.5px;margin:4px 0 6px;font-variant-numeric:tabular-nums;">${_rsCdText(r.recruitStartDate)}</div>
-          <div style="font-size:12px;font-weight:700;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:999px;">${_rsDateLabel(r.recruitStartDate).replace(/\(.\)$/,'')} 00시 오픈</div>
+        ${preRS ? `<div style="position:absolute;inset:0;z-index:2;background:rgba(20,22,40,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:${_m?'26px':'0'};color:#fff;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.35);">
+          <div style="font-size:${_m?11:13}px;font-weight:700;opacity:.95;">⏰ 모집 시작까지</div>
+          <div class="rs-cd" data-rs="${r.recruitStartDate}" style="font-size:${_m?17:30}px;font-weight:800;letter-spacing:.5px;margin:4px 0 6px;font-variant-numeric:tabular-nums;">${_rsCdText(r.recruitStartDate)}</div>
+          <div style="font-size:${_m?10:12}px;font-weight:700;background:rgba(255,255,255,.2);padding:${_m?'3px 8px':'4px 10px'};border-radius:999px;">${_rsDateLabel(r.recruitStartDate).replace(/\(.\)$/,'')} 00시 오픈</div>
         </div>` : ''}
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};${r.pinned?'right:38px;':''}">${bigBadge}</span>`:''}
-        ${_eligBadgeHtml(r,11)}
+        ${_eligBadgeHtml(r,_m?10:11)}
       </div>
-      <div class="rc-body" style="background:#fff;padding:14px 16px 16px;">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-          ${_hostLogoHtml(r,44)}
+      <div class="rc-body" style="background:#fff;padding:${_m?'10px 10px 12px':'14px 16px 16px'};">
+        <div style="display:flex;align-items:center;gap:${_m?6:10}px;margin-bottom:${_m?6:8}px;">
+          ${_hostLogoHtml(r,_m?24:44)}
           <div style="min-width:0;flex:1;">
-            <div style="font-size:12px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</div>
-            <div style="font-size:16px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;">${hl(r.title)}</div>
+            <div style="font-size:${_m?10.5:12}px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</div>
+            <div style="font-size:${_m?13.5:16}px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;">${hl(r.title)}</div>
           </div>
         </div>
-        ${_partnerLineHtml(r,'font-size:12px;color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',hl)}
-        ${r.leaderName?`<div style="font-size:12px;color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_leaderLabelHtml(r,12)}</div>`:''}
+        ${_partnerLineHtml(r,(_m?'font-size:11px;':'font-size:12px;')+'color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',hl)}
+        ${r.leaderName?`<div style="font-size:${_m?11:12}px;color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_leaderLabelHtml(r,_m?11:12)}</div>`:''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <span style="font-size:12px;color:#999;">${r.period}</span>
-          ${ddHtml.replace('font-size:10px','font-size:12px')}
+          <span style="font-size:${_m?10.5:12}px;color:#999;">${r.period}</span>
+          ${_m?ddHtml:ddHtml.replace('font-size:10px','font-size:12px')}
         </div>
         ${isRecruit&&r.kickoffAt?`<div style="font-size:11px;color:#FF6B00;font-weight:700;margin-top:6px;">💻 OT ${_fmtDT(r.kickoffAt)}</div>`:''}
         ${isMine&&_zoomNow(r)?`<a href="${_zoomNow(r)}" target="_blank" onclick="event.stopPropagation();" style="display:inline-block;margin-top:8px;padding:6px 12px;background:#FF006C;color:#fff;border-radius:10px;font-size:11px;font-weight:700;text-decoration:none;">🎥 줌 열기</a>`:''}
         ${bottom}${nickHtml}
-        <div style="margin-top:12px;text-align:center;padding:11px 0;border-radius:12px;font-size:14px;font-weight:800;background:${cta.bg};color:${cta.c};">${cta.t}</div>
+        <div style="margin-top:${_m?8:12}px;text-align:center;padding:${_m?'8px 2px':'11px 0'};border-radius:${_m?10:12}px;font-size:${_m?12:14}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;background:${cta.bg};color:${cta.c};">${cta.t}</div>
       </div>
     </div>`;
     }
