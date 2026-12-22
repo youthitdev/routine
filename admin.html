@@ -339,7 +339,7 @@
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin:12px 0 8px;"><input type="checkbox" id="rtCommentKing" onchange="onRtCommentKingToggle()" style="width:16px;height:16px;">👑 댓글왕 뽑기 <span style="font-size:11px;color:#888;">(선택 · 루틴 끝난 다음 날 오전 9시에 자동 지급)</span></label>
         <div id="rtCommentKingBox" style="display:none;gap:8px;align-items:center;">
-          <input type="number" id="rtCommentKingPoints" min="1" max="1000" value="30" style="width:100px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          <input type="number" id="rtCommentKingPoints" min="1" max="1000" value="20" style="width:100px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
           <span style="font-size:11px;color:#888;">N — 이 루틴 인증글에 댓글·답글을 가장 많이 단 참여자에게(공동 1등 모두, 끗짱 제외)</span>
         </div>
       </div>
@@ -1261,7 +1261,7 @@ async function loadData() {
     partnerOrg: r.partner_org || null, sponsorOrg: r.sponsor_org || null, sponsorLogoUrl: r.sponsor_logo_url || null, sponsorLogoColor: r.sponsor_logo_color || null, eligibility: r.eligibility || 'all',
     recruitStartDate: r.recruit_start_date || '', recruitEndDate: r.recruit_end_date || '',
     kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || '', kickoffLink: r.kickoff_link || '', closingLink: r.closing_link || '',
-    isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, commentKingEnabled: !!r.comment_king_enabled, commentKingPoints: r.comment_king_points || 30, commentKingAwardedAt: r.comment_king_awarded_at || null, nadaeumEnabled: r.nadaeum_enabled !== false,
+    isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, commentKingEnabled: !!r.comment_king_enabled, commentKingPoints: r.comment_king_points || 20, commentKingAwardedAt: r.comment_king_awarded_at || null, nadaeumEnabled: r.nadaeum_enabled !== false,
     pinned: !!r.pinned, cameraOnly: !!r.camera_only, showOnYouthit: r.show_on_youthit !== false,
   }));
 
@@ -1788,7 +1788,7 @@ function resetRoutineForm() {
   document.getElementById('rtType').value = 'fixed';
   document.getElementById('rtPointAmount').value = 10;
   document.getElementById('rtNadaeumEnabled').checked = true; onRtNadaeumToggle();
-  document.getElementById('rtCommentKing').checked = false; document.getElementById('rtCommentKingPoints').value = 30; onRtCommentKingToggle();
+  document.getElementById('rtCommentKing').checked = false; document.getElementById('rtCommentKingPoints').value = 20; onRtCommentKingToggle();
   document.getElementById('rtPinned').checked = false;
   document.getElementById('rtShowYouthit').checked = true;
   document.getElementById('rtCameraOnly').checked = false;
@@ -1926,7 +1926,7 @@ function editRoutineAdmin(id) {
   document.getElementById('rtType').value = r.isFree ? 'free' : 'fixed';
   document.getElementById('rtPointAmount').value = r.certPointAmount || 10;
   document.getElementById('rtNadaeumEnabled').checked = r.nadaeumEnabled !== false; onRtNadaeumToggle();
-  document.getElementById('rtCommentKing').checked = !!r.commentKingEnabled; document.getElementById('rtCommentKingPoints').value = r.commentKingPoints || 30; onRtCommentKingToggle();
+  document.getElementById('rtCommentKing').checked = !!r.commentKingEnabled; document.getElementById('rtCommentKingPoints').value = r.commentKingPoints || 20; onRtCommentKingToggle();
   document.getElementById('rtPinned').checked = !!r.pinned;
   document.getElementById('rtShowYouthit').checked = !!r.showOnYouthit;
   document.getElementById('rtCameraOnly').checked = !!r.cameraOnly;

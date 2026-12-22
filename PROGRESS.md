@@ -2286,3 +2286,4 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - comment_kings(routine_id,user_id,comment_count,points,seen_at) 본인·관리자만 읽기, 쓰기는 서버 함수만. mark_comment_king_seen(id) RPC
 - award_comment_kings()가 지급할 때 comment_kings에 기록(같은 루틴·사람 중복 지급 방지)
 - 앱: 로그인/새로고침 때 `_maybeShowCommentKing()` — 안 본 기록이 있으면 금색 「👑 댓글왕이 됐어요!」 화면(꽃가루·루틴명·댓글 수·+N) 한 번, 완주 축하 화면이 떠 있으면 닫힌 뒤에. 예시 docs/comment-king-screen.jpg
+- (같은 날) 댓글왕 기본 포인트 20N(관리자 입력칸 기본값. 켜면 항상 값을 저장하므로 DB 기본값 30은 안 쓰임)
