@@ -3879,7 +3879,7 @@ function renderRoutineGrid(type, q) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
         : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
         : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
-        : preRS ? { t:`🗓 ${_rsDateLabel(r.recruitStartDate)} 0시에 모집이 열려요`, bg:'#EDEEF3', c:'#555' }
+        : preRS ? { t:`🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 열려요`, bg:'#EDEEF3', c:'#555' }
         : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
       const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
       const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : preRS ? '#FFF1E6' : '#FBEAF0';
@@ -3891,7 +3891,7 @@ function renderRoutineGrid(type, q) {
         ${preRS ? `<div style="position:absolute;inset:0;z-index:2;background:rgba(20,22,40,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.35);">
           <div style="font-size:13px;font-weight:700;opacity:.95;">⏰ 모집 시작까지</div>
           <div class="rs-cd" data-rs="${r.recruitStartDate}" style="font-size:30px;font-weight:800;letter-spacing:.5px;margin:4px 0 6px;font-variant-numeric:tabular-nums;">${_rsCdText(r.recruitStartDate)}</div>
-          <div style="font-size:12px;font-weight:700;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:999px;">${_rsDateLabel(r.recruitStartDate)} OPEN</div>
+          <div style="font-size:12px;font-weight:700;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:999px;">${_rsDateLabel(r.recruitStartDate).replace(/\(.\)$/,'')} 00시 오픈</div>
         </div>` : ''}
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};${r.pinned?'right:38px;':''}">${bigBadge}</span>`:''}
@@ -5475,7 +5475,7 @@ function openRoutineDetail(id) {
         </div>
         <button class="primary-btn" onclick="openApplyOverlay(${r.id})">다시 신청하기</button>`
       : beforeRecruitStart
-      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} 0시에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span></div></div>`
+      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span></div></div>`
       : afterRecruitEnd
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 모집이 마감됐어요</div>`
       : (currentUser && r.eligibility==='out_of_school' && state.youth.verifyStatus==='approved' && !ADMINS.includes(currentUser.email) && !['out_of_school','alternative'].includes(state.youth.schoolStatus))
