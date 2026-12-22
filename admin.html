@@ -192,9 +192,9 @@
     <button data-grp="promo" class="tab-btn" id="tabBannerBtn" onclick="switchTab('banner')">📢 배너</button>
     <button data-grp="promo" class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 푸시 알림</button>
     <button data-grp="reward" class="tab-btn" id="tabRewardBtn" onclick="switchTab('reward')">🎁 리워드</button>
+    <button data-grp="ops" class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
     <button data-grp="ops" class="tab-btn" id="tabReportBtn" onclick="switchTab('reports')">🚨 신고<span id="reportOpenCount" style="display:none;margin-left:4px;background:#c0392b;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;"></span></button>
     <button data-grp="ops" class="tab-btn" id="tabErrBtn" onclick="switchTab('errors')">🐞 오류</button>
-    <button data-grp="ops" class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
   </div>
 
   <div class="filter-bar" id="youthFilters" style="flex-wrap:nowrap;overflow-x:auto;">
@@ -1295,7 +1295,7 @@ async function loadData() {
 }
 
 // 관리 탭 묶음(2026-12-21) — 13칸을 5묶음으로. 묶음을 누르면 그 묶음에서 마지막으로 본 칸(없으면 첫 칸)을 엶
-const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["notice", "banner", "notify"], "reward": ["reward"], "ops": ["reports", "errors", "stats"]};
+const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["notice", "banner", "notify"], "reward": ["reward"], "ops": ["stats", "reports", "errors"]};
 const _admLastInGroup = {};
 function _admGroupOf(tab) { return Object.keys(_ADM_GROUPS).find(g => _ADM_GROUPS[g].includes(tab)) || 'routine'; }
 function switchGroup(g) { switchTab(_admLastInGroup[g] || _ADM_GROUPS[g][0]); }
