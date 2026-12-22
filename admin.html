@@ -2156,8 +2156,14 @@ async function _rsdLoad(r, memberIds) {
     ]);
     inter = (lk.count || 0) + (cm.count || 0);
   }
+  // 참여자별 댓글 수 — 이 루틴 인증글에 각자 남긴 댓글(답글 포함)
+  const cmBy = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: cs } = await sb.from('cert_comments').select('user_id').in('cert_id', ids.slice(i, i + 200)).limit(5000);
+    (cs || []).forEach(c => { cmBy[c.user_id] = (cmBy[c.user_id] || 0) + 1; });
+  }
   const { data: sv } = await sb.from('routine_surveys').select('user_id,satisfaction,interest,rejoin').eq('routine_id', r.id);
-  return (_rsdCache[r.id] = { inter, surveys: (sv || []).filter(x => memberIds.has(x.user_id)) });
+  return (_rsdCache[r.id] = { inter, cmBy, surveys: (sv || []).filter(x => memberIds.has(x.user_id)) });
 }
 async function renderRoutineStatsDetail() {
   const box = document.getElementById('routineStatsDetail'); if (!box) return;
@@ -2186,6 +2192,15 @@ async function renderRoutineStatsDetail() {
           <div style="position:absolute;top:-2px;bottom:-2px;left:${d.goal / max * 100}%;border-left:2px dashed #E05A00;"></div>
         </div>
         <div style="width:34px;text-align:right;font-weight:700;">${x.n}회</div></div>`).join('') || '<div style="color:#aaa;font-size:12px;">참여자가 없어요</div>';
+    let cmBars = '<div style="color:#aaa;font-size:12px;">불러오는 중...</div>';
+    if (extra) {
+      const cr = d.rows.map(x => ({ name: x.name, n: (extra.cmBy || {})[x.u] || 0 })).sort((a, b) => b.n - a.n);
+      const cmax = Math.max(1, ...cr.map(x => x.n));
+      cmBars = cr.map(x => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px;">
+        <div style="width:84px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_rrEsc(x.name)}</div>
+        <div style="flex:1;height:16px;background:#f1f1f4;border-radius:4px;"><div style="width:${x.n / cmax * 100}%;height:100%;background:#83CA00;border-radius:4px;"></div></div>
+        <div style="width:34px;text-align:right;font-weight:700;">${x.n}개</div></div>`).join('') || '<div style="color:#aaa;font-size:12px;">참여자가 없어요</div>';
+    }
     let sv = '<div style="color:#aaa;font-size:12px;">불러오는 중...</div>';
     if (extra) {
       const S = extra.surveys;
@@ -2202,7 +2217,8 @@ async function renderRoutineStatsDetail() {
         ${tile(d.total + '회', '총 인증 수')}${tile(avg.toFixed(1) + '회', '1인 평균 인증 수')}${tile(rate + '%', '평균 인증률')}${tile(extra ? extra.inter + '회' : '…', '소통 수(좋아요+댓글)')}
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;" class="rsd-grid">
-        <div><div style="font-weight:600;font-size:12.5px;margin-bottom:6px;">참여자별 인증 수 <span style="font-weight:400;color:#E05A00;font-size:11.5px;">┆ 완주 기준 ${d.goal}회</span></div>${bars}</div>
+        <div><div style="font-weight:600;font-size:12.5px;margin-bottom:6px;">참여자별 인증 수 <span style="font-weight:400;color:#E05A00;font-size:11.5px;">┆ 완주 기준 ${d.goal}회</span></div>${bars}
+          <div style="font-weight:600;font-size:12.5px;margin:16px 0 6px;">참여자별 댓글 수 <span style="font-weight:400;color:#888;font-size:11.5px;">이 루틴 인증글에 남긴 댓글·답글</span></div>${cmBars}</div>
         <div><div style="font-weight:600;font-size:12.5px;margin-bottom:6px;">만족도 조사 결과</div>${sv}</div>
       </div></div>`;
   };
