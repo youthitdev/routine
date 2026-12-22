@@ -1478,6 +1478,7 @@ function renderRoutineTable() {
     <th>기간</th>
     <th onclick="toggleSort('people')">참여인원</th>
     <th onclick="toggleSort('leaderName')">담당 끗짱</th>
+    <th onclick="toggleSort('sponsorOrg')">후원 기관</th>
     <th onclick="toggleSort('eligibility')">참여 대상</th>
     <th>보관</th>
     <th></th>
@@ -1489,6 +1490,7 @@ function renderRoutineTable() {
       <td>${r.startDate} ~ ${r.endDate}</td>
       <td>${r.people}/${r.maxPeople}${r.minPeople?` (최소 ${r.minPeople})`:''}${r.pending?` <span class="pill" style="background:#FFF3CD;color:#856404;">대기 ${r.pending}</span>`:''}</td>
       <td>${r.leaderName}</td>
+      <td>${r.sponsorOrg ? _rrEsc(r.sponsorOrg) : '<span style="color:#bbb;">-</span>'}</td>
       <td>${r.eligibility==='out_of_school'?'<span class="pill" style="background:#FFEBDD;color:#C25400;font-weight:600;">학교 밖 청소년</span>':'<span style="color:#666;font-size:12.5px;">청소년 누구나</span>'}</td>
       <td>${r.archived?'<span class="pill pill-rejected">보관됨</span>':'-'}</td>
       <td class="rt-act">
