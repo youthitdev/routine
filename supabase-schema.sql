@@ -6593,3 +6593,52 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 REVOKE EXECUTE ON FUNCTION on_notice_push() FROM PUBLIC;
 DROP TRIGGER IF EXISTS trg_notice_push ON posts;
 CREATE TRIGGER trg_notice_push AFTER INSERT ON posts FOR EACH ROW EXECUTE FUNCTION on_notice_push();
+
+-- ════════ 2026-12-22a: 모집 시작일 오픈 알림(푸시) ════════
+-- 매일 한국 09:00, 오늘이 모집 시작일(recruit_start_date)인 기획 루틴을 청소년 회원에게 알림.
+-- 학교밖 전용 루틴은 학교밖·대안학교로 가입한 청소년에게만. 이미 신청한 사람·같은 날 받은 사람은 뺌.
+-- 푸시 구독이 없으면 알림함에만. 알림톡은 안 함.
+CREATE OR REPLACE FUNCTION send_recruit_open_notices()
+RETURNS void AS $$
+DECLARE
+  r record; uid uuid;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  ttl text := '🌱 새 루틴 모집 시작!';
+  body text; url text;
+BEGIN
+  FOR r IN
+    SELECT id, title, eligibility FROM routines
+    WHERE coalesce(archived, false) = false
+      AND coalesce(is_free, false) = false
+      AND status = 'recruit'
+      AND recruit_start_date = today
+  LOOP
+    body := '"' || r.title || '" 루틴 모집이 오늘 열렸어요. 자리가 차기 전에 신청해 보세요!';
+    url := '/routine/?routine=' || r.id;
+    FOR uid IN
+      SELECT p.id FROM profiles p
+      WHERE p.role = 'youth'
+        AND (r.eligibility IS DISTINCT FROM 'out_of_school' OR p.school_status IN ('out_of_school', 'alternative'))
+        AND NOT EXISTS (SELECT 1 FROM routine_participants rp WHERE rp.routine_id = r.id AND rp.user_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = p.id AND n.title = ttl AND n.link = url)
+    LOOP
+      BEGIN
+        IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = uid) THEN
+          PERFORM notify_push(uid, ttl, body, url);
+        ELSE
+          INSERT INTO notifications(user_id, title, body, link) VALUES (uid, ttl, body, url);
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING '모집 오픈 알림 실패(무시): %', SQLERRM;
+      END;
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION send_recruit_open_notices() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION send_recruit_open_notices() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION send_recruit_open_notices() FROM anon;
+
+SELECT cron.unschedule('hankkut-recruit-open')
+ WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-recruit-open');
+SELECT cron.schedule('hankkut-recruit-open', '0 0 * * *', 'SELECT send_recruit_open_notices()');
