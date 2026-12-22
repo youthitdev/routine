@@ -8028,17 +8028,58 @@ function _firstEmoji(v) {
   const segs = (typeof Intl !== 'undefined' && Intl.Segmenter) ? [...new Intl.Segmenter('ko', {granularity:'grapheme'}).segment(v)].map(x => x.segment) : Array.from(v);
   return segs.find(g => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) || '';
 }
-function renderEmojiGrid() {
-  const v = String(selectedEmoji||'').replace(/"/g,'&quot;');
-  document.getElementById('emojiGrid').innerHTML = `<div style="grid-column:1/-1;display:flex;align-items:center;gap:10px;"><input id="emojiCustom" type="text" inputmode="text" autocomplete="off" value="${v}" placeholder="＋" oninput="customEmojiInput(this)" onblur="this.value=selectedEmoji||''" style="width:56px;height:56px;padding:0;font-size:28px;text-align:center;border-radius:12px;border:${v?'1.5px solid #2E33BC':'1px dashed #c9cbe0'};background:${v?'#f0f1fb':'#fff'};outline:none;"><span style="font-size:12px;color:#888;line-height:1.5;">칸을 누르고 키보드에서<br>루틴에 어울리는 이모지 1개를 골라 주세요</span></div>`;
+// ── 이모지 고르기 창(2026-12-22): 루틴 이모지 칸을 누르면 분류별 이모지 목록이 뜸. 맨 아래엔 키보드로 직접 넣는 칸 ──
+const _EP_CATS = [
+  ['🌱 자연', '🌱 🌿 🍀 🌳 🌲 🌵 🌸 🌼 🌻 🌷 🍁 🍂 🌊 🌙 ⭐ ☀️ 🌈 ❄️ 🔥 💧 🌍 🐾 🐶 🐱'],
+  ['🏃 운동', '🏃 🚶 🧘 🏋️ 🚴 🏊 ⚽ 🏀 🏸 🎾 🤸 🧗 ⛹️ 🥾 🛹 ⛷️ 💪 🤾 🏓 🥊 🧎 🦵 👟 🏆'],
+  ['📚 공부', '📚 📖 ✏️ ✍️ 📝 💻 📓 🎓 🔍 🧠 📅 ⏰ 📌 💡 🗂️ 📊 🧾 🖊️ 📐 🌐 🗣️ 🔤 🧮 📰'],
+  ['🍳 음식', '🍳 🥗 🍎 🥕 🥛 ☕ 🍵 🍚 🥪 🍱 🍜 🍓 🥑 🧃 🍌 🍙 🥦 🍞 🥚 🍲 🫖 🍊 🥜 💧'],
+  ['😊 마음·생활', '🙂 😊 😌 😴 🛏️ 🧹 🧺 🪴 🛁 🪥 💤 🙏 💌 ❤️ 🌞 🌅 🧸 🕯️ 📵 🧴 👕 🗑️ 💰 🏠'],
+  ['🎨 취미', '🎵 🎸 🎹 🎨 📷 🎬 🎮 🧶 ✂️ 🪡 🧩 ♟️ 🎤 📸 🖌️ 🎧 🎻 🥁 📺 🎲 🪁 🎭 🍿 🛠️'],
+  ['✨ 기타', '✨ 🎯 🏆 🎉 🚀 🔑 💎 🌟 ✅ 📣 🎁 🧭 🔔 📍 🧡 💙 💚 💜 🤝 👍 👏 🙌 🫶 🌀'],
+];
+let _epCat = 0, _epPick = null;
+function _epClose() {
+  const p = document.getElementById('emojiPickerPop'); if (p) p.remove();
+  document.removeEventListener('pointerdown', _epOutside, true);
+  document.removeEventListener('scroll', _epScroll, true);
 }
-function customEmojiInput(el){
-  const e = _firstEmoji(el.value);
-  if (!e) { if (!el.value.trim()) { selectedEmoji=''; el.style.border='1px dashed #c9cbe0'; el.style.background='#fff'; updateCreatePreview(); } return; }
-  if (el.value !== e) el.value = e;
-  selectedEmoji = e;
-  el.style.border = '1.5px solid #2E33BC'; el.style.background = '#f0f1fb';
-  updateCreatePreview();
+// 뒤 화면이 스크롤되면 창 위치가 어긋나니 닫음(창 안 목록 스크롤은 제외)
+function _epScroll(e) { const p = document.getElementById('emojiPickerPop'); if (document.activeElement && document.activeElement.id === 'epKeyInput') return; if (p && !(e.target instanceof Node && p.contains(e.target))) _epClose(); }
+function _epOutside(e) {
+  const p = document.getElementById('emojiPickerPop');
+  if (p && !p.contains(e.target) && !e.target.closest('[data-ep-anchor]')) _epClose();
+}
+function _epRender() {
+  const p = document.getElementById('emojiPickerPop'); if (!p) return;
+  const tabs = _EP_CATS.map((c, i) => `<button type="button" onclick="_epCat=${i};_epRender()" style="flex-shrink:0;padding:5px 9px;border-radius:999px;border:none;font-size:12px;font-weight:700;cursor:pointer;background:${i===_epCat?'#2E33BC':'#f0f1f5'};color:${i===_epCat?'#fff':'#555'};">${c[0]}</button>`).join('');
+  const grid = _EP_CATS[_epCat][1].split(' ').map(e => `<button type="button" onclick="_epChoose('${e}')" style="aspect-ratio:1;border:none;background:none;font-size:24px;cursor:pointer;border-radius:8px;padding:0;" onmouseover="this.style.background='#f0f1fb'" onmouseout="this.style.background='none'">${e}</button>`).join('');
+  p.innerHTML = `<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch;scrollbar-width:none;">${tabs}</div>
+    <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:200px;overflow-y:auto;">${grid}</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #eee;">
+      <input id="epKeyInput" type="text" autocomplete="off" placeholder="⌨️" oninput="_epKey(this)" style="width:52px;height:36px;font-size:20px;text-align:center;border:1px solid #ddd;border-radius:8px;outline:none;">
+      <span style="font-size:11px;color:#999;line-height:1.4;">목록에 없으면 키보드로 이모지 1개를 넣어 주세요</span>
+    </div>`;
+}
+function _epChoose(e) { const f = _epPick; _epClose(); if (f) f(e); }
+function _epKey(el) { const e = _firstEmoji(el.value); if (e) _epChoose(e); }
+function openEmojiPicker(anchor, onPick) {
+  if (document.getElementById('emojiPickerPop')) { _epClose(); return; }
+  _epPick = onPick;
+  const p = document.createElement('div');
+  p.id = 'emojiPickerPop';
+  p.style.cssText = 'position:fixed;z-index:3000;width:min(330px,calc(100vw - 24px));background:#fff;border:1px solid #e3e4ec;border-radius:14px;box-shadow:0 10px 30px rgba(20,22,60,.18);padding:10px;';
+  document.body.appendChild(p);
+  _epRender();
+  const r = anchor.getBoundingClientRect(), h = p.offsetHeight, w = p.offsetWidth;
+  let top = r.bottom + 6; if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  p.style.top = top + 'px';
+  p.style.left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12)) + 'px';
+  setTimeout(() => { document.addEventListener('pointerdown', _epOutside, true); document.addEventListener('scroll', _epScroll, true); }, 0);
+}
+function renderEmojiGrid() {
+  const v = selectedEmoji || '';
+  document.getElementById('emojiGrid').innerHTML = `<div style="grid-column:1/-1;display:flex;align-items:center;gap:10px;"><button type="button" data-ep-anchor onclick="openEmojiPicker(this, e=>{selectedEmoji=e;renderEmojiGrid();updateCreatePreview();})" style="width:56px;height:56px;padding:0;font-size:${v?28:24}px;color:#888;border-radius:12px;border:${v?'1.5px solid #2E33BC':'1px dashed #c9cbe0'};background:${v?'#f0f1fb':'#fff'};cursor:pointer;">${v||'＋'}</button><span style="font-size:12px;color:#888;line-height:1.5;">${v?'눌러서 다른 이모지로 바꿀 수 있어요':'눌러서 루틴에 어울리는<br>이모지 1개를 골라 주세요'}</span></div>`;
 }
 function updateDuration(){
   const s=document.getElementById('rStart').value,e=document.getElementById('rEnd').value,b=document.getElementById('durationBadge');
