@@ -143,6 +143,7 @@
     table[data-pin="3"] thead th:nth-child(3), table[data-pin="1"] thead th:nth-child(1) { z-index:2; background:#fafafa; }
     table[data-pin="3"] tbody tr:hover td:nth-child(3), table[data-pin="1"] tbody tr:hover td:nth-child(1) { background:#fafbff; }
   }
+@media (max-width: 720px) { .rsd-grid { grid-template-columns: 1fr !important; } }
 </style>
 </head>
 <body>
@@ -486,6 +487,7 @@
           <tbody id="routineCompletionBody"></tbody>
         </table>
       </div>
+      <div id="routineStatsDetail"></div>
     </div>
   </div>
 
@@ -2132,11 +2134,86 @@ function renderCompletionTable(list) {
       <td>${c.achievers}명</td>
       <td>${c.rate}%</td>
     </tr>`).join('') : `<tr class="empty-row"><td colspan="7">진행 중·완료된 루틴이 없어요</td></tr>`;
-  _syncStatsCheckAll();
+  _syncStatsCheckAll();  renderRoutineStatsDetail();
 }
 function toggleStatsRoutine(id, el) {
   if (el.checked) statsSelectedRoutines.add(id); else statsSelectedRoutines.delete(id);
   _syncStatsCheckAll();
+  renderRoutineStatsDetail();
+}
+// ── 체크한 루틴 통계(2026-12-22) — 요약 숫자 4칸 · 참여자별 인증 수 · 만족도 조사 결과
+// 소통 수(좋아요+댓글)와 만족도 응답은 루틴마다 한 번만 불러와 보관
+const _rsdCache = {};
+async function _rsdLoad(r, memberIds) {
+  if (_rsdCache[r.id]) return _rsdCache[r.id];
+  const ids = rawCerts.filter(c => c.routine_id === r.id).length ? ((await sb.from('certifications').select('id').eq('routine_id', r.id)).data || []).map(c => c.id) : [];
+  let inter = 0;
+  if (ids.length) {
+    const [lk, cm] = await Promise.all([
+      sb.from('cert_likes').select('cert_id', { count: 'exact', head: true }).in('cert_id', ids),
+      sb.from('cert_comments').select('cert_id', { count: 'exact', head: true }).in('cert_id', ids),
+    ]);
+    inter = (lk.count || 0) + (cm.count || 0);
+  }
+  const { data: sv } = await sb.from('routine_surveys').select('user_id,satisfaction,interest,rejoin').eq('routine_id', r.id);
+  return (_rsdCache[r.id] = { inter, surveys: (sv || []).filter(x => memberIds.has(x.user_id)) });
+}
+async function renderRoutineStatsDetail() {
+  const box = document.getElementById('routineStatsDetail'); if (!box) return;
+  const ids = _lastCompletionList.map(c => c.id).filter(id => statsSelectedRoutines.has(id));
+  if (!ids.length) { box.innerHTML = ''; return; }
+  const youthIds = new Set(youthRows.filter(y => !y.excludeStats).map(y => y.id));
+  const parts = ids.map(id => {
+    const r = routineRows.find(x => x.id === id); if (!r) return null;
+    const members = rawParticipants.filter(p => p.routine_id === id && p.status === 'approved' && youthIds.has(p.user_id) && p.user_id !== r.ledBy).map(p => p.user_id);
+    const cnt = {}; rawCerts.forEach(c => { if (c.routine_id === id) cnt[c.user_id] = (cnt[c.user_id] || 0) + 1; });
+    const days = _routineDayCount(r.startDate, r.endDate);
+    const goal = Math.max(1, Math.floor(days * (r.completionRatio || 67) / 100));
+    const rows = members.map(u => ({ u, name: (profileById[u] || {}).name || '이름 없음', n: cnt[u] || 0 })).sort((a, b) => b.n - a.n);
+    const total = rows.reduce((a, x) => a + x.n, 0);
+    return { r, rows, total, days, goal, memberIds: new Set(members) };
+  }).filter(Boolean);
+  const tile = (v, l) => `<div style="flex:1;min-width:110px;background:#F3F4FD;border-radius:10px;padding:12px 10px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#2E33BC;">${v}</div><div style="font-size:11.5px;color:#666;margin-top:2px;">${l}</div></div>`;
+  const draw = (d, extra) => {
+    const n = d.rows.length, avg = n ? d.total / n : 0;
+    const rate = n && d.days ? Math.round(avg / d.days * 100) : 0;
+    const max = Math.max(d.goal, d.days, ...d.rows.map(x => x.n), 1);
+    const bars = d.rows.map(x => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px;">
+        <div style="width:84px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_rrEsc(x.name)}</div>
+        <div style="flex:1;position:relative;height:16px;background:#f1f1f4;border-radius:4px;">
+          <div style="width:${x.n / max * 100}%;height:100%;background:${x.n >= d.goal ? '#2E33BC' : '#B9BCEB'};border-radius:4px;"></div>
+          <div style="position:absolute;top:-2px;bottom:-2px;left:${d.goal / max * 100}%;border-left:2px dashed #E05A00;"></div>
+        </div>
+        <div style="width:34px;text-align:right;font-weight:700;">${x.n}회</div></div>`).join('') || '<div style="color:#aaa;font-size:12px;">참여자가 없어요</div>';
+    let sv = '<div style="color:#aaa;font-size:12px;">불러오는 중...</div>';
+    if (extra) {
+      const S = extra.surveys;
+      if (!S.length) sv = `<div style="color:#999;font-size:12.5px;">아직 응답이 없어요${d.r.status === 'done' ? '' : ' (만족도 조사는 루틴이 끝난 뒤 받아요)'}</div>`;
+      else {
+        const st = k => { const v = S.map(x => +x[k]).filter(x => x > 0); return v.length ? { pct: Math.round(v.filter(x => x >= 4).length / v.length * 100), avg: (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) } : null; };
+        const line = (lbl, k) => { const o = st(k); return o ? `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:12.5px;"><span>${lbl}</span><span><b>${o.avg}점</b> <span style="color:#888;">(긍정 ${o.pct}%)</span></span></div>` : ''; };
+        sv = `<div style="font-size:12.5px;margin-bottom:6px;">응답 <b>${S.length}명</b> <span style="color:#888;">(참여자 ${n}명 중 ${n ? Math.round(S.length / n * 100) : 0}%)</span></div>${line('만족도', 'satisfaction')}${line('흥미', 'interest')}${line('재참여 의향', 'rejoin')}<div style="font-size:11px;color:#999;margin-top:6px;">5점 만점 평균 · 4점 이상을 긍정으로 셈</div>`;
+      }
+    }
+    return `<div style="border:1px solid #e6e7f2;border-radius:12px;padding:16px;margin-top:14px;" data-rsd="${d.r.id}">
+      <div style="font-weight:700;font-size:14px;margin-bottom:10px;">📊 ${_rrEsc(d.r.title)} <span style="font-weight:400;color:#888;font-size:12px;">${d.r.startDate || ''} ~ ${d.r.endDate || ''} · ${d.days}일</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        ${tile(d.total + '회', '총 인증 수')}${tile(avg.toFixed(1) + '회', '1인 평균 인증 수')}${tile(rate + '%', '평균 인증률')}${tile(extra ? extra.inter + '회' : '…', '소통 수(좋아요+댓글)')}
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;" class="rsd-grid">
+        <div><div style="font-weight:600;font-size:12.5px;margin-bottom:6px;">참여자별 인증 수 <span style="font-weight:400;color:#E05A00;font-size:11.5px;">┆ 완주 기준 ${d.goal}회</span></div>${bars}</div>
+        <div><div style="font-weight:600;font-size:12.5px;margin-bottom:6px;">만족도 조사 결과</div>${sv}</div>
+      </div></div>`;
+  };
+  box.innerHTML = parts.map(d => draw(d, _rsdCache[d.r.id])).join('');
+  for (const d of parts) {
+    if (_rsdCache[d.r.id]) continue;
+    try {
+      const ex = await _rsdLoad(d.r, d.memberIds);
+      const el = box.querySelector(`[data-rsd="${d.r.id}"]`);
+      if (el) el.outerHTML = draw(d, ex);
+    } catch (e) { console.warn('루틴 통계 불러오기 실패', e); }
+  }
 }
 function toggleAllStatsRoutines(el) {
   if (el.checked) _lastCompletionList.forEach(c => statsSelectedRoutines.add(c.id));
