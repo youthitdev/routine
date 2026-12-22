@@ -2281,3 +2281,8 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - routines: comment_king_enabled / comment_king_points(기본 30) / comment_king_awarded_at
 - award_comment_kings() + cron `hankkut-comment-king` '0 0 * * *'(09시 KST): 끝난(end_date<오늘) 댓글왕 켠 루틴마다 그 루틴 인증글 댓글·답글 수 1등(공동 모두, 승인 참여자만, 끗짱·관리자 제외, 0개면 없음)에게 나다움 지급+nadaeum_log「댓글왕 · 제목」+푸시「👑 댓글왕이 됐어요!」. 루틴당 한 번(awarded_at)
 - 관리자 루틴 만들기/수정: 「👑 댓글왕 뽑기」 체크 + 포인트 칸(무료 루틴은 숨김)
+
+### 2026-12-22 댓글왕 축하 화면 — 마이그레이션 2026-12-22c 실행 완료
+- comment_kings(routine_id,user_id,comment_count,points,seen_at) 본인·관리자만 읽기, 쓰기는 서버 함수만. mark_comment_king_seen(id) RPC
+- award_comment_kings()가 지급할 때 comment_kings에 기록(같은 루틴·사람 중복 지급 방지)
+- 앱: 로그인/새로고침 때 `_maybeShowCommentKing()` — 안 본 기록이 있으면 금색 「👑 댓글왕이 됐어요!」 화면(꽃가루·루틴명·댓글 수·+N) 한 번, 완주 축하 화면이 떠 있으면 닫힌 뒤에. 예시 docs/comment-king-screen.jpg

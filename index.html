@@ -1797,6 +1797,24 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     <button class="primary-btn" style="width:auto;padding:12px 32px;margin-top:4px;" onclick="closeLetterSuccess()">확인</button>
   </div>
 
+  <!-- 완료 화면: 댓글왕(2026-12-22) — 루틴이 끝난 다음 날 자동 지급된 뒤 앱을 열면 한 번 뜸 -->
+  <div class="complete-scr" id="commentKingScr" style="background:linear-gradient(160deg,#7A3E00 0%,#E08A00 50%,#FFB800 100%);">
+    <div class="confetti-wrap" id="ckConfettiWrap"></div>
+    <div class="badge-wrap">
+      <div class="badge-glow"></div>
+      <div class="badge-circle" style="background:linear-gradient(135deg,#fff7d6,#FFD700);">👑</div>
+      <div class="badge-ribbon" style="background:#fff;color:#B35F00;">댓글왕 등극!</div>
+    </div>
+    <div class="complete-title">댓글왕이 됐어요! 🎉</div>
+    <div class="complete-routine-name" id="ckRoutineName"></div>
+    <div class="complete-stats">
+      <div class="complete-stat"><div class="complete-stat-val" id="ckComments">0개</div><div class="complete-stat-label">내가 단 댓글</div></div>
+      <div class="complete-stat"><div class="complete-stat-val" id="ckPoints" style="color:#FFF3B0;">+0N</div><div class="complete-stat-label">나다움 포인트</div></div>
+    </div>
+    <div style="font-size:13.5px;color:rgba(255,255,255,0.9);text-align:center;line-height:1.6;margin:-8px 24px 24px;">친구들 인증에 가장 많이 응원을 남겨 줬어요.<br>따뜻한 한 마디 고마워요 💛</div>
+    <button class="complete-btn-primary" style="color:#B35F00;" onclick="closeCommentKing()">고마워요!</button>
+  </div>
+
   <!-- 완료 화면: 루틴 완주 -->
   <div class="complete-scr" id="completeSuccess">
     <div class="confetti-wrap" id="confettiWrap"></div>
@@ -2411,6 +2429,7 @@ async function loadProfileAndEnter() {
   enterAs(_startRole);
   maybeShowInstallPrompt();
   _maybeCelebrateCompletion();
+  _maybeShowCommentKing();
   refreshNotifUnreadDot();
   updateCommNavBadge();
   updateHeaderStreakBadge();
@@ -8891,8 +8910,36 @@ function _maybeCelebrateCompletion() {
     .eq('routine_id', target.id).eq('user_id', currentUser.id).then(()=>{});
   openCompleteSuccess(target.id);
 }
-function spawnConfetti() {
-  const wrap=document.getElementById('confettiWrap');
+// ── 댓글왕 축하 화면(2026-12-22) — comment_kings에 아직 안 본 기록이 있으면 한 번 띄움.
+// 완주 축하 화면과 같은 날 겹칠 수 있어서, 그 화면이 떠 있으면 닫힌 뒤에 띄움
+let _ckChecking = false;
+async function _maybeShowCommentKing() {
+  if (_ckChecking || !currentUser || state.currentRole !== 'youth') return;
+  _ckChecking = true;
+  try {
+    const { data, error } = await sb.from('comment_kings').select('id,routine_id,comment_count,points').eq('user_id', currentUser.id).is('seen_at', null).order('created_at', { ascending: true }).limit(1);
+    if (error || !data || !data.length) return;
+    const k = data[0];
+    for (let i = 0; i < 300 && document.getElementById('completeSuccess').classList.contains('open'); i++) await new Promise(r => setTimeout(r, 1000));
+    if (document.getElementById('completeSuccess').classList.contains('open')) return;
+    const r = (state.routines || []).find(x => x.id === k.routine_id);
+    let title = r ? r.title : '';
+    if (!title) { const { data: rr } = await sb.from('routines').select('title').eq('id', k.routine_id).maybeSingle(); title = rr ? rr.title : ''; }
+    document.getElementById('ckRoutineName').textContent = title;
+    document.getElementById('ckComments').textContent = k.comment_count + '개';
+    document.getElementById('ckPoints').textContent = '+' + k.points + 'N';
+    spawnConfetti('ckConfettiWrap');
+    document.getElementById('commentKingScr').classList.add('open');
+    sb.rpc('mark_comment_king_seen', { p_id: k.id }).then(() => {});
+  } catch (e) { console.warn('댓글왕 확인 실패', e); }
+  finally { _ckChecking = false; }
+}
+function closeCommentKing() {
+  document.getElementById('commentKingScr').classList.remove('open');
+  document.getElementById('ckConfettiWrap').innerHTML = '';
+}
+function spawnConfetti(wrapId) {
+  const wrap=document.getElementById(wrapId||'confettiWrap');
   wrap.innerHTML='';
   const colors=['#FFD700','#FF6B6B','#4ECDC4','#83CA00','#FF006C','#fff','#FFA500','#A78BFA'];
   for(let i=0;i<60;i++){
@@ -9462,6 +9509,7 @@ async function refetchOnResume() {
   const tab = activePage && activePage.id.startsWith(prefix) ? activePage.id.slice(prefix.length) : null;
   if (tab) { isYouth ? switchTab(tab) : kSwitchTab(tab); }
   _maybeCelebrateCompletion();
+  _maybeShowCommentKing();
   refreshNotifUnreadDot();
   updateHeaderStreakBadge();
   updateCommNavBadge();

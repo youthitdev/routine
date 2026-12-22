@@ -6700,3 +6700,80 @@ REVOKE EXECUTE ON FUNCTION award_comment_kings() FROM anon;
 SELECT cron.unschedule('hankkut-comment-king')
  WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-comment-king');
 SELECT cron.schedule('hankkut-comment-king', '0 0 * * *', 'SELECT award_comment_kings()');
+
+-- ════════ 2026-12-22c: 댓글왕 기록 + 앱 축하 화면 ════════
+-- 누가 어느 루틴에서 몇 개로 댓글왕이 됐는지 남기고, 본인이 앱에서 축하 화면을 봤는지(seen_at) 기록.
+CREATE TABLE IF NOT EXISTS comment_kings (
+  id            bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  routine_id    bigint NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+  user_id       uuid   NOT NULL REFERENCES auth.users ON DELETE CASCADE,
+  comment_count int    NOT NULL,
+  points        int    NOT NULL,
+  seen_at       timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (routine_id, user_id)
+);
+ALTER TABLE comment_kings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "ck_select" ON comment_kings;
+CREATE POLICY "ck_select" ON comment_kings FOR SELECT USING (auth.uid() = user_id OR is_admin());
+-- 쓰기는 서버 함수만(직접 INSERT/UPDATE 정책 없음)
+
+-- 본인이 축하 화면을 봤다고 표시
+CREATE OR REPLACE FUNCTION mark_comment_king_seen(p_id bigint)
+RETURNS void AS $$
+  UPDATE comment_kings SET seen_at = now() WHERE id = p_id AND user_id = auth.uid() AND seen_at IS NULL;
+$$ LANGUAGE sql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION mark_comment_king_seen(bigint) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION mark_comment_king_seen(bigint) FROM anon;
+GRANT EXECUTE ON FUNCTION mark_comment_king_seen(bigint) TO authenticated;
+
+-- 지급 함수: 댓글왕 기록도 남기도록 다시 정의(나머지는 2026-12-22b와 같음)
+CREATE OR REPLACE FUNCTION award_comment_kings()
+RETURNS void AS $$
+DECLARE
+  r record; k record; top int;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  FOR r IN
+    SELECT id, title, led_by, comment_king_points AS pts FROM routines
+    WHERE comment_king_enabled AND comment_king_awarded_at IS NULL
+      AND coalesce(is_free, false) = false
+      AND status IS DISTINCT FROM 'cancelled'
+      AND end_date IS NOT NULL AND end_date < today
+    FOR UPDATE SKIP LOCKED
+  LOOP
+    CREATE TEMP TABLE IF NOT EXISTS _ck(user_id uuid, n int) ON COMMIT DROP;
+    TRUNCATE _ck;
+    INSERT INTO _ck
+      SELECT cc.user_id, count(*)::int FROM cert_comments cc
+        JOIN certifications c ON c.id = cc.cert_id
+       WHERE c.routine_id = r.id
+         AND EXISTS (SELECT 1 FROM routine_participants rp WHERE rp.routine_id = r.id AND rp.user_id = cc.user_id AND rp.status = 'approved')
+         AND cc.user_id IS DISTINCT FROM r.led_by
+         AND cc.user_id NOT IN (SELECT admin_user_ids())
+       GROUP BY cc.user_id;
+    SELECT max(n) INTO top FROM _ck;
+    IF coalesce(top, 0) > 0 AND r.pts > 0 THEN
+      FOR k IN SELECT user_id FROM _ck WHERE n = top LOOP
+        INSERT INTO comment_kings(routine_id, user_id, comment_count, points)
+          VALUES (r.id, k.user_id, top, r.pts) ON CONFLICT (routine_id, user_id) DO NOTHING;
+        IF NOT FOUND THEN CONTINUE; END IF;
+        PERFORM _mark_nadaeum_trusted();
+        UPDATE profiles SET nadaeum = nadaeum + r.pts WHERE id = k.user_id;
+        INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (k.user_id, r.pts, '댓글왕 · ' || r.title);
+        BEGIN
+          PERFORM notify_push(k.user_id, '👑 댓글왕이 됐어요!',
+            '"' || r.title || '" 루틴에서 댓글 ' || top || '개로 댓글왕! 나다움 ' || r.pts || 'N을 드렸어요.',
+            '/routine/?routine=' || r.id);
+        EXCEPTION WHEN OTHERS THEN
+          RAISE WARNING '댓글왕 알림 실패(무시): %', SQLERRM;
+        END;
+      END LOOP;
+    END IF;
+    UPDATE routines SET comment_king_awarded_at = now() WHERE id = r.id;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION award_comment_kings() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION award_comment_kings() FROM authenticated;
+REVOKE EXECUTE ON FUNCTION award_comment_kings() FROM anon;
