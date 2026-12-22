@@ -2535,7 +2535,7 @@ th,td { border:1px solid #444; padding:6px 8px; } th { background:#e3e3e3; } .c 
 .hint { background:#FFF8E1; } .fill, .fld { background:#FFF8E1; }
 @media print { body { background:#fff; } .bar,.noprint { display:none !important; } #doc { margin:0; padding:0; width:auto; } .fill,.fld,.hint { background:none !important; } .pbox { border:0; padding:0; } .pbox:not(:has(img)) { display:none; } .pimgs img { max-width:48%; } tr, .pbox { page-break-inside:avoid; } }
 </style></head><body>
-<div class="bar noprint"><button onclick="window.print()">🖨 인쇄 / PDF로 저장</button><span>노란 칸(리워드 지급)과 사진은 직접 입력하세요. 만족도는 앱 만족도 조사 응답으로 자동 집계했고, 후기·소감은 참가자 후기 글과 만족도 조사 「느낀 점」에서 가져왔어요(작성자 이름은 싣지 않아요). 문서 어디든 눌러서 고칠 수 있어요. 입력한 내용은 저장되지 않으니 입력한 뒤 바로 인쇄·저장해 주세요.</span></div>
+<div class="bar noprint"><button onclick="window.print()">🖨 인쇄 / PDF로 저장</button><button onclick="saveWord()">📄 Word로 저장</button><span>노란 칸(리워드 지급)과 사진은 직접 입력하세요. 다 채운 뒤 Word로 저장하면 고친 내용·사진까지 담겨요. 만족도는 앱 만족도 조사 응답으로 자동 집계했고, 후기·소감은 참가자 후기 글과 만족도 조사 「느낀 점」에서 가져왔어요(작성자 이름은 싣지 않아요). 문서 어디든 눌러서 고칠 수 있어요. 입력한 내용은 저장되지 않으니 입력한 뒤 바로 인쇄·저장해 주세요.</span></div>
 <div id="doc" contenteditable="true">
 <h1>2026 유스보이스 한끗루틴${org}<br>${monthTxt}활동 결과보고</h1>
 <div class="date">${_rrEsc(ym)}</div>
@@ -2561,6 +2561,140 @@ ${svN ? '<div class="note">*5점 만점, 4점 이상을 긍정 응답으로 집�
 <div class="opin"><div class="h">참가자 후기·소감</div><div class="b${reviews.length ? '' : ' hint'}">${reviews.length ? reviews.map((t, i) => `<div style="margin:0 0 10px;">${_rrNum(i)} ${_rrEsc(t).replace(/\r?\n/g, '<br>')}</div>`).join('') : '❶ <br>❷ <br>❸ '}</div></div>
 <p style="text-align:center;margin-top:28px;font-size:12px;">본 보고서는 유스보이스와 협업 센터가 함께 만든 변화를 바탕으로 제작·제공되었습니다.</p>
 </div></body></html>`;
+}
+// 결과보고서 → Word(.docx). 화면의 문서(고친 내용·넣은 사진 포함)를 Word 서식으로 바꿔 JSZip으로 묶음(2026-12-22)
+async function _rrSaveWord(w, title) {
+  const src = w.document.getElementById('doc');
+  const srcImgs = [...src.querySelectorAll('.pimgs img')];
+  const doc = src.cloneNode(true);
+  doc.querySelectorAll('.noprint, input').forEach(e => e.remove());
+  doc.querySelectorAll('.pbox').forEach(b => { if (!b.querySelector('img')) b.remove(); });
+  const X = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const media = []; // {name, data(base64), type, w, h}
+  [...doc.querySelectorAll('img')].forEach((im, i) => {
+    const m = /^data:([^;]+);base64,(.*)$/.exec(im.getAttribute('src') || '');
+    if (!m) { im.remove(); return; }
+    const ext = /png/.test(m[1]) ? 'png' : /gif/.test(m[1]) ? 'gif' : 'jpeg';
+    const o = srcImgs[i]; const nw = (o && o.naturalWidth) || 800, nh = (o && o.naturalHeight) || 600;
+    const W = 290, H = Math.round(W * nh / nw);
+    media.push({ name: `image${media.length + 1}.${ext}`, data: m[2], w: W, h: H });
+    im.setAttribute('data-media', media.length);
+  });
+  const BLOCK = new Set(['DIV', 'P', 'H1', 'H2', 'TABLE', 'UL', 'OL', 'LI']);
+  const PW = 10092; // A4 폭(11906) − 좌우 여백(907×2), 단위 1/20pt
+  const pPr = (el) => {
+    const c = el.classList, st = (el.getAttribute('style') || '');
+    let jc = '', ind = '', sp = '', sz = 20, bold = false, color = '';
+    if (el.tagName === 'H1') { jc = 'center'; sz = 32; bold = true; sp = '<w:spacing w:after="80"/>'; }
+    else if (el.tagName === 'H2') { sz = 24; bold = true; sp = '<w:spacing w:before="300" w:after="100"/>'; }
+    if (c.contains('date')) jc = 'right';
+    if (c.contains('li')) ind = '<w:ind w:left="60"/>';
+    if (c.contains('sub')) ind = '<w:ind w:left="400"/>';
+    if (c.contains('note')) { sz = 18; color = '555555'; }
+    if (c.contains('pt')) bold = true;
+    if (c.contains('c') || /text-align:\s*center/.test(st)) jc = 'center';
+    if (/font-size:\s*12px/.test(st)) sz = 18;
+    return { jc, ind, sp, sz, bold, color };
+  };
+  const runXml = (text, f) => `<w:r><w:rPr>${f.bold ? '<w:b/>' : ''}${f.color ? `<w:color w:val="${f.color}"/>` : ''}<w:sz w:val="${f.sz}"/><w:szCs w:val="${f.sz}"/></w:rPr><w:t xml:space="preserve">${X(text)}</w:t></w:r>`;
+  const imgXml = (n) => {
+    const m = media[n - 1], cx = m.w * 9525, cy = m.h * 9525;
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="사진 ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="${m.name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>`;
+  };
+  // 블록 요소 하나 → 문단들(안에 블록이 섞여 있으면 그 앞뒤로 문단을 나눔)
+  function blocks(el, inherit) {
+    const f0 = pPr(el);
+    if (inherit && inherit.bold) f0.bold = true;
+    if (inherit && inherit.jc && !f0.jc) f0.jc = inherit.jc;
+    let out = '', runs = '', has = false;
+    const flush = () => {
+      if (!has) { runs = ''; return; }
+      out += `<w:p><w:pPr>${f0.sp}${f0.ind}${f0.jc ? `<w:jc w:val="${f0.jc}"/>` : ''}</w:pPr>${runs}</w:p>`;
+      runs = ''; has = false;
+    };
+    const inline = (node, f) => {
+      if (node.nodeType === 3) {
+        let t = node.nodeValue.replace(/\s+/g, ' ');
+        if (!has) t = t.replace(/^ /, '');
+        if (t) { runs += runXml(t, f); has = true; }
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node.tagName === 'BR') { runs += '<w:r><w:br/></w:r>'; return; }
+      if (node.tagName === 'IMG') { const n = +node.getAttribute('data-media'); if (n) { runs += imgXml(n); has = true; } return; }
+      const g = { ...f, bold: f.bold || node.tagName === 'B' || node.tagName === 'STRONG' };
+      node.childNodes.forEach(ch => walk(ch, g));
+    };
+    const walk = (node, f) => {
+      if (node.nodeType === 1 && BLOCK.has(node.tagName)) {
+        flush();
+        if (node.tagName === 'TABLE') out += tableXml(node);
+        else if (node.classList.contains('tiles')) out += tilesXml(node);
+        else if (node.classList.contains('opin')) out += opinXml(node);
+        else out += blocks(node, { bold: f.bold });
+        return;
+      }
+      inline(node, f);
+    };
+    el.childNodes.forEach(ch => walk(ch, f0));
+    flush();
+    return out;
+  }
+  const B = (c) => `<w:top w:val="single" w:sz="4" w:color="${c}"/><w:left w:val="single" w:sz="4" w:color="${c}"/><w:bottom w:val="single" w:sz="4" w:color="${c}"/><w:right w:val="single" w:sz="4" w:color="${c}"/><w:insideH w:val="single" w:sz="4" w:color="${c}"/><w:insideV w:val="single" w:sz="4" w:color="${c}"/>`;
+  function tableXml(tb) {
+    const rows = [...tb.querySelectorAll('tr')];
+    const pending = {}; // 열 번호 → 남은 세로 병합 줄 수
+    const ncols = rows.length ? [...rows[0].children].reduce((a, c) => a + (+c.getAttribute('colspan') || 1), 0) : 1;
+    const widths = ncols === 5 ? [2500, 1900, 1900, 1500, 2292] : Array(ncols).fill(Math.floor(PW / ncols));
+    let xml = `<w:tbl><w:tblPr><w:tblW w:w="${PW}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${B('444444')}</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(x => `<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>`;
+    rows.forEach(tr => {
+      xml += '<w:tr>';
+      const cells = [...tr.children].filter(c => c.tagName === 'TD' || c.tagName === 'TH');
+      let col = 0, ci = 0;
+      while (ci < cells.length || pending[col] > 0) {
+        if (pending[col] > 0) { xml += `<w:tc><w:tcPr><w:tcW w:w="${widths[col] || 0}" w:type="dxa"/><w:vMerge/><w:vAlign w:val="center"/></w:tcPr><w:p/></w:tc>`; pending[col]--; col++; continue; }
+        const c = cells[ci++]; const th = c.tagName === 'TH';
+        const rs = +c.getAttribute('rowspan') || 1, cs = +c.getAttribute('colspan') || 1;
+        if (rs > 1) pending[col] = rs - 1;
+        let body = blocks(c, { bold: th, jc: th || c.classList.contains('c') ? 'center' : '' });
+        if (th && /text-align:\s*left/.test(c.getAttribute('style') || '')) body = body.replace(/<w:jc w:val="center"\/>/g, '');
+        const cw = widths.slice(col, col + cs).reduce((a, x) => a + x, 0);
+        xml += `<w:tc><w:tcPr><w:tcW w:w="${cw}" w:type="dxa"/>${cs > 1 ? `<w:gridSpan w:val="${cs}"/>` : ''}${rs > 1 ? '<w:vMerge w:val="restart"/>' : ''}${th ? '<w:shd w:val="clear" w:color="auto" w:fill="E3E3E3"/>' : ''}<w:vAlign w:val="center"/></w:tcPr>${body || '<w:p/>'}</w:tc>`;
+        col += cs;
+      }
+      xml += '</w:tr>';
+    });
+    return xml + '</w:tbl><w:p/>';
+  }
+  function tilesXml(t) {
+    const tl = [...t.querySelectorAll('.tile')], tw = Math.floor(PW / Math.max(1, tl.length));
+    const tds = tl.map(x => `<w:tc><w:tcPr><w:tcW w:w="${tw}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="BBD6F7"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="160"/><w:jc w:val="center"/></w:pPr>${runXml(x.querySelector('b').textContent, { bold: true, sz: 40 })}</w:p><w:p><w:pPr><w:spacing w:after="160"/><w:jc w:val="center"/></w:pPr>${runXml(x.querySelector('span').textContent, { bold: true, sz: 22, color: '6B86A8' })}</w:p></w:tc>`).join('');
+    return `<w:tbl><w:tblPr><w:tblW w:w="${PW}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${B('BBD6F7')}</w:tblBorders></w:tblPr><w:tblGrid>${tl.map(() => `<w:gridCol w:w="${tw}"/>`).join('')}</w:tblGrid><w:tr>${tds}</w:tr></w:tbl>`;
+  }
+  function opinXml(o) {
+    const head = blocks(o.querySelector('.h'), { bold: true });
+    const body = blocks(o.querySelector('.b'), {});
+    return `<w:tbl><w:tblPr><w:tblW w:w="${PW}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${B('444444')}</w:tblBorders><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${PW}"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="${PW}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="E3E3E3"/></w:tcPr>${head || '<w:p/>'}</w:tc></w:tr><w:tr><w:tc><w:tcPr><w:tcW w:w="${PW}" w:type="dxa"/></w:tcPr>${body || '<w:p/>'}</w:tc></w:tr></w:tbl><w:p/>`;
+  }
+  const bodyXml = blocks(doc, {});
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${bodyXml}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1020" w:right="907" w:bottom="1020" w:left="907" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Malgun Gothic" w:hAnsi="Malgun Gothic" w:eastAsia="Malgun Gothic" w:cs="Malgun Gothic"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-US" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="40" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${media.map((m, i) => `<Relationship Id="rImg${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.name}"/>`).join('')}</Relationships>`;
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`);
+  zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  zip.file('word/document.xml', documentXml);
+  zip.file('word/styles.xml', stylesXml);
+  zip.file('word/_rels/document.xml.rels', rels);
+  media.forEach(m => zip.file('word/media/' + m.name, m.data, { base64: true }));
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const a = w.document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${String(title || '한끗루틴').replace(/[\\/:*?"<>|]/g, '')} 결과보고서.docx`;
+  w.document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return blob;
 }
 async function openResultReport(routineId) {
   const r = routineRows.find(x => x.id === routineId); if (!r) return;
@@ -2595,6 +2729,8 @@ async function openResultReport(routineId) {
     surveys.forEach(x => { const t = (x.feeling || '').trim(); if (t && !reviews.includes(t)) reviews.push(t); });
     const html = buildResultReportHtml(r, members, list.filter(c => memberIds.has(c.user_id)), interactions, reviews, surveys);
     w.document.open(); w.document.write(html); w.document.close();
+    // Word로 저장 — 지금 화면의 문서(고친 내용·넣은 사진 포함)를 .docx로 내려받음
+    w.saveWord = function () { _rrSaveWord(w, r.title).catch(e => w.alert('Word 파일을 만들지 못했어요: ' + (e && e.message ? e.message : e))); };
     // 사진 추가(문서 안 인라인 핸들러가 부름) — 이미지를 읽어 그 칸에 넣음
     w.addPhotos = function (input) {
       const box = input.closest('.pbox').querySelector('.pimgs');
