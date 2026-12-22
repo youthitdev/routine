@@ -4057,10 +4057,10 @@ function _meetNoneToggle(id) {
 }
 // 모임별 줌 링크(예전에 하나로 저장된 링크는 둘 다에 쓰임)
 function _meetLink(r, which) { return (which === 'kickoff' ? r.kickoffLink : r.closingLink) || r.meetingLink || null; }
-// 지금(모임 24시간 전~1시간 후)에 열어야 할 줌 링크 — OT·공유회 중 해당 시간대인 쪽
+// 지금(모임 1시간 전~1시간 후)에 열어야 할 줌 링크 — OT·공유회 중 해당 시간대인 쪽
 function _zoomNow(r) {
   const now = Date.now();
-  const within = (iso) => { if (!iso) return false; const t = new Date(iso).getTime(); return now >= t - 24*60*60000 && now <= t + 60*60000; };
+  const within = (iso) => { if (!iso) return false; const t = new Date(iso).getTime(); return now >= t - 60*60000 && now <= t + 60*60000; };
   if (within(r.kickoffAt) && _meetLink(r, 'kickoff')) return _meetLink(r, 'kickoff');
   if (within(r.closingAt) && _meetLink(r, 'closing')) return _meetLink(r, 'closing');
   return null;
@@ -4089,7 +4089,7 @@ function _isToday(iso) {
   if(!iso) return false;
   return new Date(iso).toDateString() === new Date().toDateString();
 }
-// 줌 링크는 모임 시작 24시간 전부터 뜨고, 시작 1시간 후엔 사라짐(QA 요청) — 원래
+// 줌 링크는 모임 시작 1시간 전부터 뜨고(2026-12-22: 24시간 전→1시간 전), 시작 1시간 후엔 사라짐(QA 요청) — 원래
 // OT(kickoffAt) 기준으로만 판단해서, OT가 지나고 나면 클로징(공유회) 당일이 돼도 버튼이
 // 다시 안 뜨던 문제(QA: "공유회 줌 링크가 홈화면에 안 나와요") — OT/클로징 둘 중 하나라도
 // 지금이 그 시간대(전후 24h/1h)면 보이도록 수정. 일정 자체가 없으면 노출 안 함
@@ -4098,7 +4098,7 @@ function _zoomLinkVisible(kickoffAtIso, closingAtIso) {
   const within = (iso) => {
     if(!iso) return false;
     const t = new Date(iso).getTime();
-    return now >= t - 24*60*60000 && now <= t + 60*60000;
+    return now >= t - 60*60000 && now <= t + 60*60000;
   };
   return within(kickoffAtIso) || within(closingAtIso);
 }
