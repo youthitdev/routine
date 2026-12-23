@@ -3997,7 +3997,8 @@ function renderRoutineGrid(type, q) {
       : (dd>0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;flex-shrink:0;">종료 D-${dd}</span>`:dd===0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;flex-shrink:0;">마지막 날</span>`:'');
     // 모집 시작 전(모집 시작일이 아직 안 옴) — 「모집마감 D-」 대신 「모집 시작 D-」, 버튼은 회색 카운트다운(2026-12-22)
     const preRS = _isPreRecruit(r);
-    if (preRS) ddHtml = `<span style="font-size:10px;font-weight:700;color:#E05A00;flex-shrink:0;">모집 시작 D-${_dday(r.recruitStartDate)}</span>`;
+    // 모집 시작 전은 표지에 카운트다운이 있어서 「모집 시작 D-」는 빼고 기간을 한 줄로(2026-12-23 요청)
+    if (preRS) ddHtml = '';
     // 하단 정보줄
     const capPct = Math.min(100, Math.round((r.people||0)/(r.maxPeople||1)*100));
     // 모집 중 카드: 「N명 참여 중 · M자리 남았어요」 — 3자리 이하면 분홍(마감 임박), 정원이 차면 회색
