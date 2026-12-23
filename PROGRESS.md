@@ -2291,3 +2291,4 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 ### 2026-12-23 완주 횟수 프로필 테두리 — 마이그레이션 2026-12-23a 실행 완료
 - completion_counts() RPC(로그인만): done·기간제·보관 아님 루틴에서 승인 참여자로 완주 기준(일수×비율) 이상 인증 또는 담당 끗짱이면 1번(루틴당 한 번)
 - 앱: loadAvatars에서 state.complById 채움. `_avatarHtml`이 완주 1~2 연두/3~4 파랑/5~9 금색/10+ 무지개 링 + 28px 이상이면 숫자 배지. 인증 피드 닉네임 옆 「🏅 완주 N번」. MY 아바타 테두리도 단계색+숫자. 예시 docs/profile-ring-feed.jpg
+- 2026-12-23b 실행 완료: completion_counts()가 status='done' 외에 active+종료일 지남(KST)도 끝난 루틴으로 셈(상태 write-back은 관리자 세션에서만 일어나서)

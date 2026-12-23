@@ -6809,3 +6809,34 @@ $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 REVOKE EXECUTE ON FUNCTION completion_counts() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION completion_counts() FROM anon;
 GRANT EXECUTE ON FUNCTION completion_counts() TO authenticated;
+
+-- ════════ 2026-12-23b: 완주 횟수 — 종료일 기준으로도 셈 ════════
+-- 루틴 상태(status)는 관리자가 앱을 열 때 'done'으로 바뀌어서, 그 전에는 끝난 루틴이 안 세지던 문제.
+-- 종료일이 지났으면(KST) 끝난 것으로 봄. 취소 루틴은 계속 제외.
+CREATE OR REPLACE FUNCTION completion_counts()
+RETURNS TABLE(user_id uuid, n int) AS $$
+  WITH rt AS (
+    SELECT id, led_by,
+           greatest(1, floor(
+             (CASE WHEN start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date
+                   THEN (end_date - start_date + 1) ELSE 21 END)
+             * coalesce(completion_ratio_pct, 67) / 100.0))::int AS goal
+      FROM routines
+     WHERE (status = 'done' OR (status = 'active' AND end_date < (now() AT TIME ZONE 'Asia/Seoul')::date))
+       AND coalesce(is_free, false) = false AND coalesce(archived, false) = false
+  ),
+  done_youth AS (
+    SELECT rp.user_id, rt.id AS routine_id
+      FROM rt JOIN routine_participants rp ON rp.routine_id = rt.id AND rp.status = 'approved'
+     WHERE (SELECT count(*) FROM certifications c WHERE c.routine_id = rt.id AND c.user_id = rp.user_id) >= rt.goal
+  ),
+  done_leader AS (
+    SELECT led_by AS user_id, id AS routine_id FROM rt WHERE led_by IS NOT NULL
+  )
+  SELECT user_id, count(DISTINCT routine_id)::int AS n
+    FROM (SELECT * FROM done_youth UNION SELECT * FROM done_leader) x
+   GROUP BY user_id;
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION completion_counts() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION completion_counts() FROM anon;
+GRANT EXECUTE ON FUNCTION completion_counts() TO authenticated;
