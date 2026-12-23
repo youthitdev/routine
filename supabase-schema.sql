@@ -6840,3 +6840,107 @@ $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 REVOKE EXECUTE ON FUNCTION completion_counts() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION completion_counts() FROM anon;
 GRANT EXECUTE ON FUNCTION completion_counts() TO authenticated;
+
+-- ════════ 2026-12-23c: 나다움 새 지급 기준(2027년 1월 이후 시작하는 루틴부터) ════════
+-- · 인증: 완주 기준을 기다리지 않고 인증할 때마다 바로 cert_point_amount(기본 10N). 같은 날(KST) 두 번째 인증부터는 없음
+-- · OT·공유회 참석: 출석 체크하면 50N, 체크 취소하면 50N 회수(meeting_attendance.points에 준 만큼 기록)
+-- · 2026년에 시작한 루틴은 예전 방식(완주 기준 달성 시 일괄 지급) 그대로. 자유루틴·나다움 지급을 끈 루틴은 지급 없음
+CREATE OR REPLACE FUNCTION on_cert_nadaeum_payout()
+RETURNS TRIGGER AS $$
+DECLARE
+  cnt int;
+  r_start date;
+  r_end date;
+  r_title text;
+  r_is_free boolean;
+  r_enabled boolean;
+  r_ratio int;
+  r_point int;
+  day_count int;
+  cert_goal int;
+  paid boolean;
+BEGIN
+  SELECT count(*) INTO cnt FROM certifications WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+  SELECT start_date, end_date, title, is_free, completion_ratio_pct, cert_point_amount, nadaeum_enabled
+    INTO r_start, r_end, r_title, r_is_free, r_ratio, r_point, r_enabled FROM routines WHERE id = NEW.routine_id;
+
+  IF r_is_free OR NOT coalesce(r_enabled, true) THEN
+    RETURN NEW;
+  END IF;
+
+  -- 새 기준(2027-01-01 이후 시작): 인증할 때마다 바로, 하루 1번만
+  IF r_start IS NOT NULL AND r_start >= DATE '2027-01-01' THEN
+    IF EXISTS (SELECT 1 FROM certifications c
+                WHERE c.routine_id = NEW.routine_id AND c.user_id = NEW.user_id AND c.id <> NEW.id
+                  AND (c.created_at AT TIME ZONE 'Asia/Seoul')::date = (NEW.created_at AT TIME ZONE 'Asia/Seoul')::date) THEN
+      RETURN NEW;
+    END IF;
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + coalesce(r_point, 10) WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, coalesce(r_point, 10), '루틴 인증 · ' || coalesce(r_title, ''));
+    RETURN NEW;
+  END IF;
+
+  -- 예전 기준: 완주 기준 달성 시 일괄 지급, 이후 인증마다
+  day_count := GREATEST(1, COALESCE((r_end - r_start), 20) + 1);
+  cert_goal := GREATEST(1, FLOOR(day_count * r_ratio / 100.0)::int);
+
+  SELECT nadaeum_paid INTO paid FROM routine_participants WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+
+  IF paid THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + r_point WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, r_point, '루틴 인증 (완주 후 추가 인증)');
+  ELSIF cnt >= cert_goal THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + (cnt * r_point) WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, cnt * r_point, '루틴 완주 기준 달성 (인증 ' || cnt || '회 적립분 일괄 지급)');
+    UPDATE routine_participants SET nadaeum_paid = true WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+    PERFORM notify_push(
+      NEW.user_id,
+      '🎉 완주 기준 달성!',
+      '"' || coalesce(r_title, '루틴') || '"에서 나다움 ' || (cnt * r_point) || 'N이 지급됐어요. 상점에서 리워드로 교환해보세요!'
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- OT·공유회 참석 포인트
+ALTER TABLE meeting_attendance ADD COLUMN IF NOT EXISTS points int NOT NULL DEFAULT 0;
+
+CREATE OR REPLACE FUNCTION on_meeting_attendance_points() RETURNS trigger AS $$
+DECLARE r record; lbl text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT title, start_date, is_free, nadaeum_enabled INTO r FROM routines WHERE id = NEW.routine_id;
+    IF r.start_date IS NOT NULL AND r.start_date >= DATE '2027-01-01'
+       AND NOT coalesce(r.is_free, false) AND coalesce(r.nadaeum_enabled, true) THEN
+      NEW.points := 50;
+      lbl := CASE NEW.meeting WHEN 'kickoff' THEN 'OT 참석' ELSE '공유회 참석' END;
+      PERFORM _mark_nadaeum_trusted();
+      UPDATE profiles SET nadaeum = nadaeum + 50 WHERE id = NEW.user_id;
+      INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, 50, lbl || ' · ' || coalesce(r.title, ''));
+    ELSE
+      NEW.points := 0;
+    END IF;
+    RETURN NEW;
+  ELSE
+    IF coalesce(OLD.points, 0) > 0 THEN
+      SELECT title INTO r FROM routines WHERE id = OLD.routine_id;
+      lbl := CASE OLD.meeting WHEN 'kickoff' THEN 'OT 참석 취소' ELSE '공유회 참석 취소' END;
+      PERFORM _mark_nadaeum_trusted();
+      UPDATE profiles SET nadaeum = greatest(0, nadaeum - OLD.points) WHERE id = OLD.user_id;
+      INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (OLD.user_id, -OLD.points, lbl || ' · ' || coalesce(r.title, ''));
+    END IF;
+    RETURN OLD;
+  END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION on_meeting_attendance_points() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_meeting_attendance_points_ins ON meeting_attendance;
+CREATE TRIGGER trg_meeting_attendance_points_ins BEFORE INSERT ON meeting_attendance
+  FOR EACH ROW EXECUTE FUNCTION on_meeting_attendance_points();
+DROP TRIGGER IF EXISTS trg_meeting_attendance_points_del ON meeting_attendance;
+CREATE TRIGGER trg_meeting_attendance_points_del AFTER DELETE ON meeting_attendance
+  FOR EACH ROW EXECUTE FUNCTION on_meeting_attendance_points();
