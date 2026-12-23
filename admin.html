@@ -144,6 +144,15 @@
     table[data-pin="3"] tbody tr:hover td:nth-child(3), table[data-pin="1"] tbody tr:hover td:nth-child(1) { background:#fafbff; }
   }
 @media (max-width: 720px) { .rsd-grid { grid-template-columns: 1fr !important; } }
+/* 드롭다운 화살표가 오른쪽 끝에 붙어 보이던 것 — 기본 화살표 대신 여백 있는 화살표(2026-12-23) */
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none; appearance: none;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23666' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 12px 8px;
+  padding-right: 38px !important;
+}
+select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
 </style>
 </head>
 <body>
