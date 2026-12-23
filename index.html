@@ -3184,10 +3184,38 @@ async function loadAvatars() {
   const map = {};
   (data || []).forEach(p => { if (p.avatar_url) map[p.id] = p.avatar_url; });
   state.avatarById = map;
+  // 완주 횟수(프로필 테두리·숫자용, 마이그레이션 2026-12-23a) — 없으면 테두리 없이 그대로
+  try {
+    const { data: cc, error: ce } = await sb.rpc('completion_counts');
+    if (!ce) { const m = {}; (cc || []).forEach(x => { m[x.user_id] = x.n; }); state.complById = m; }
+  } catch (e) {}
+}
+// 완주 횟수별 테두리(2026-12-23): 1~2 연두, 3~4 파랑, 5~9 금색, 10+ 무지개
+function _complTier(n) {
+  if (!n) return null;
+  if (n >= 10) return { ring: 'conic-gradient(#FF006C,#FFB800,#83CA00,#2E9BFF,#7B4BFF,#FF006C)', badge: '#7B4BFF' };
+  if (n >= 5) return { ring: 'linear-gradient(135deg,#FFD700,#FFA500)', badge: '#F2A900' };
+  if (n >= 3) return { ring: 'linear-gradient(#2E33BC,#2E33BC)', badge: '#2E33BC' };
+  return { ring: 'linear-gradient(#83CA00,#83CA00)', badge: '#6FB000' };
+}
+function _complCount(userId) { return (userId && state.complById && state.complById[userId]) || 0; }
+// 닉네임 옆 「🏅 완주 N번」(완주 1번 이상만)
+function _complChip(userId) {
+  const n = _complCount(userId); if (!n) return '';
+  return `<span style="flex-shrink:0;font-size:9.5px;font-weight:700;color:#B35F00;background:#FFF4D6;border-radius:8px;padding:1px 6px;">🏅 완주 ${n}번</span>`;
 }
 // 사람 아바타를 그리는 공용 헬퍼 — 사진이 있으면 사진, 없으면 기존처럼 이름 첫 글자
 // 원형 배지. 댓글/게시글/신청자 목록 등 사람이 표시되는 모든 곳에서 재사용
 function _avatarHtml(userId, name, size, bg, color) {
+  const t = _complTier(_complCount(userId));
+  if (!t) return _avatarHtmlBase(userId, name, size, bg, color);
+  // 테두리 링(그라데이션 가능) + 흰 틈 + 원래 아바타, 28px 이상이면 오른쪽 아래 완주 숫자
+  const bw = size >= 40 ? 3 : 2, gap = size >= 40 ? 2 : 1.5, inner = Math.round(size - 2 * (bw + gap));
+  const n = _complCount(userId), bs = Math.max(13, Math.round(size * 0.42));
+  const badge = size >= 28 ? `<span style="position:absolute;right:${-Math.round(bs*0.25)}px;bottom:${-Math.round(bs*0.15)}px;min-width:${bs}px;height:${bs}px;padding:0 3px;box-sizing:border-box;border-radius:${bs}px;background:${t.badge};color:#fff;font-size:${Math.max(8, Math.round(bs*0.55))}px;font-weight:800;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff;line-height:1;">${n}</span>` : '';
+  return `<div style="position:relative;width:${size}px;height:${size}px;flex-shrink:0;"><div style="width:100%;height:100%;border-radius:50%;background:${t.ring};padding:${bw}px;box-sizing:border-box;"><div style="width:100%;height:100%;border-radius:50%;background:#fff;padding:${gap}px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;">${_avatarHtmlBase(userId, name, inner, bg, color)}</div></div>${badge}</div>`;
+}
+function _avatarHtmlBase(userId, name, size, bg, color) {
   const url = userId && state.avatarById && state.avatarById[userId];
   if (url) return `<img src="${url}" onerror="_retryImgLoad(this)" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;flex-shrink:0;">`;
   return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;font-size:${Math.round(size*0.42)}px;font-weight:600;color:${color};flex-shrink:0;">${(name||'?')[0]}</div>`;
@@ -4418,7 +4446,7 @@ function _feedCardHtml(c) {
     <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;">
       ${_avatarHtml(c.userId, c.name, 30, c.color, 'rgba(0,0,0,0.55)')}
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:700;color:#111;display:flex;align-items:center;gap:4px;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.name}</span>${today?'<span style="background:#FF006C;color:#fff;font-size:9.5px;font-weight:800;border-radius:6px;padding:1px 5px;flex-shrink:0;">오늘</span>':''}</div>
+        <div style="font-size:13px;font-weight:700;color:#111;display:flex;align-items:center;gap:4px;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.name}</span>${_complChip(c.userId)}${today?'<span style="background:#FF006C;color:#fff;font-size:9.5px;font-weight:800;border-radius:6px;padding:1px 5px;flex-shrink:0;">오늘</span>':''}</div>
         <div style="font-size:11px;color:#999;">${c.day}${c.day?' · ':''}${timeAgo(c.ts)}</div>
       </div>
       ${_reportBtnHtml('cert', c.id, c.userId, c.name, '18px')}
@@ -6892,6 +6920,21 @@ function renderMy() {
   const av=document.getElementById('myAvatar');
   const myAvatarUrl = currentUser && state.avatarById && state.avatarById[currentUser.id];
   av.innerHTML = state.youth.avatar?`<img src="${state.youth.avatar}">`:(myAvatarUrl?`<img src="${myAvatarUrl}" onerror="_retryImgLoad(this)">`:state.youth.name[0]);
+  // 완주 횟수 테두리(2026-12-23) — 원래 파란 2px 테두리 자리에 단계별 색, 오른쪽 아래 숫자
+  const myN = _complCount(currentUser && currentUser.id), myT = _complTier(myN);
+  av.style.border = myT ? '3px solid transparent' : '';
+  av.style.background = myT ? `linear-gradient(#E6F1FB,#E6F1FB) padding-box, ${myT.ring} border-box` : '';
+  let myB = document.getElementById('myComplBadge');
+  if (myT) {
+    // 아바타는 overflow:hidden이라 숫자가 잘리므로, 한 번만 감싸는 칸을 만들어 그 안에 띄움
+    if (!myB) {
+      const wrap = document.createElement('div'); wrap.style.cssText = 'position:relative;flex-shrink:0;';
+      av.parentElement.insertBefore(wrap, av); wrap.appendChild(av);
+      myB = document.createElement('span'); myB.id = 'myComplBadge'; wrap.appendChild(myB);
+    }
+    myB.textContent = myN;
+    myB.style.cssText = `position:absolute;right:-5px;bottom:-3px;min-width:22px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:11px;background:${myT.badge};color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;pointer-events:none;`;
+  } else if (myB) myB.remove();
   document.getElementById('myName').textContent=state.youth.name;
   document.getElementById('myLevelBadge').textContent = _isObserver() ? '👀 참관' : `${lv.emoji} 레벨${lv.level} · ${lv.name}`;
   document.getElementById('myVerifiedBadge').style.display = state.youth.verifyStatus==='approved' ? 'inline-flex' : 'none';

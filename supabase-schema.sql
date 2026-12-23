@@ -6777,3 +6777,35 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 REVOKE EXECUTE ON FUNCTION award_comment_kings() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION award_comment_kings() FROM authenticated;
 REVOKE EXECUTE ON FUNCTION award_comment_kings() FROM anon;
+
+-- ════════ 2026-12-23a: 완주 횟수(프로필 테두리용) ════════
+-- 사람마다 완주한 루틴 수. 끝난(done) 기간제 루틴에서
+--   ① 승인된 참여자로 완주 기준 인증 수(기간 일수 × 완주 비율, 기본 67%) 이상 인증했거나
+--   ② 그 루틴의 담당 끗짱이었으면 1번으로 셈(같은 루틴은 한 번만). 자유루틴·취소·보관 루틴은 빼요.
+-- 숫자만 돌려주고(누가 어느 루틴을 했는지는 안 줌) 로그인한 사람만 부를 수 있음.
+CREATE OR REPLACE FUNCTION completion_counts()
+RETURNS TABLE(user_id uuid, n int) AS $$
+  WITH rt AS (
+    SELECT id, led_by,
+           greatest(1, floor(
+             (CASE WHEN start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date
+                   THEN (end_date - start_date + 1) ELSE 21 END)
+             * coalesce(completion_ratio_pct, 67) / 100.0))::int AS goal
+      FROM routines
+     WHERE status = 'done' AND coalesce(is_free, false) = false AND coalesce(archived, false) = false
+  ),
+  done_youth AS (
+    SELECT rp.user_id, rt.id AS routine_id
+      FROM rt JOIN routine_participants rp ON rp.routine_id = rt.id AND rp.status = 'approved'
+     WHERE (SELECT count(*) FROM certifications c WHERE c.routine_id = rt.id AND c.user_id = rp.user_id) >= rt.goal
+  ),
+  done_leader AS (
+    SELECT led_by AS user_id, id AS routine_id FROM rt WHERE led_by IS NOT NULL
+  )
+  SELECT user_id, count(DISTINCT routine_id)::int AS n
+    FROM (SELECT * FROM done_youth UNION SELECT * FROM done_leader) x
+   GROUP BY user_id;
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION completion_counts() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION completion_counts() FROM anon;
+GRANT EXECUTE ON FUNCTION completion_counts() TO authenticated;
