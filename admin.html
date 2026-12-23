@@ -1264,6 +1264,11 @@ async function loadData() {
     isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, commentKingEnabled: !!r.comment_king_enabled, commentKingPoints: r.comment_king_points || 20, commentKingAwardedAt: r.comment_king_awarded_at || null, nadaeumEnabled: r.nadaeum_enabled !== false,
     pinned: !!r.pinned, cameraOnly: !!r.camera_only, showOnYouthit: r.show_on_youthit !== false,
   }));
+  // 모집 오픈 알림 신청 수(마이그레이션 2026-12-23d) — 없으면 표시 안 함
+  try {
+    const { data: ic, error: ie } = await sb.rpc('routine_interest_counts');
+    if (!ie) { const m = {}; (ic || []).forEach(x => { m[x.routine_id] = x.n; }); routineRows.forEach(r => { r.interest = m[r.id] || 0; }); }
+  } catch (e) {}
 
   youthRows = profiles.filter(p => p.role === 'youth').map(p => ({
     id: p.id, name: p.name, realName: p.real_name || '', birthDate: p.birth_date || '',
@@ -1496,7 +1501,7 @@ function renderRoutineTable() {
       <td>${r.pinned?'📌 ':''}${r.title}</td>
       <td><span class="pill" style="background:${r.status==='active'?'#E6F1FB':r.status==='done'?'#f0f0f0':r.status==='cancelled'?'#f0f0f0':'#FFF3CD'};color:${r.status==='active'?'#185FA5':r.status==='cancelled'?'#aaa':r.status==='done'?'#aaa':'#856404'};">${R_STATUS_LABEL[r.status]||r.status}</span>${r.isFree?` <span class="pill" style="background:#FBEAF0;color:#993556;">자유루틴</span>`:''}</td>
       <td>${r.startDate} ~ ${r.endDate}</td>
-      <td>${r.people}/${r.maxPeople}${r.minPeople?` (최소 ${r.minPeople})`:''}${r.pending?` <span class="pill" style="background:#FFF3CD;color:#856404;">대기 ${r.pending}</span>`:''}</td>
+      <td>${r.people}/${r.maxPeople}${r.minPeople?` (최소 ${r.minPeople})`:''}${r.pending?` <span class="pill" style="background:#FFF3CD;color:#856404;">대기 ${r.pending}</span>`:''}${r.interest?` <span class="pill" style="background:#EEF0FF;color:#2E33BC;" title="모집 오픈 알림을 신청한 사람">🔔 관심 ${r.interest}</span>`:''}</td>
       <td>${r.leaderName}</td>
       <td>${r.sponsorOrg ? _rrEsc(r.sponsorOrg) : '<span style="color:#bbb;">-</span>'}</td>
       <td>${r.eligibility==='out_of_school'?'<span class="pill" style="background:#FFEBDD;color:#C25400;font-weight:600;">학교 밖 청소년</span>':'<span style="color:#666;font-size:12.5px;">청소년 누구나</span>'}</td>

@@ -6944,3 +6944,109 @@ CREATE TRIGGER trg_meeting_attendance_points_ins BEFORE INSERT ON meeting_attend
 DROP TRIGGER IF EXISTS trg_meeting_attendance_points_del ON meeting_attendance;
 CREATE TRIGGER trg_meeting_attendance_points_del AFTER DELETE ON meeting_attendance
   FOR EACH ROW EXECUTE FUNCTION on_meeting_attendance_points();
+
+-- ════════ 2026-12-23d: 모집 오픈 알림 신청(관심) ════════
+-- · routine_interests: 모집 시작 전 루틴에 「🔔 오픈 알림 받기」를 누른 사람. 본인만 넣고·빼고·보기, 관리자는 전부 보기
+-- · routine_interest_counts(): 루틴별 신청 수(누구나 볼 수 있는 숫자만)
+-- · send_interest_open_notices(): 매일 한국 00:00, 오늘 모집이 열린 루틴의 신청자에게 바로 푸시(신청했거나 이미 받은 사람 빼고)
+-- · send_recruit_open_notices()(09:00 전체 알림)는 알림 신청자를 빼서 두 번 안 받게
+CREATE TABLE IF NOT EXISTS routine_interests (
+  routine_id bigint NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+  user_id    uuid   NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (routine_id, user_id)
+);
+ALTER TABLE routine_interests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "ri_select" ON routine_interests;
+CREATE POLICY "ri_select" ON routine_interests FOR SELECT USING (user_id = auth.uid() OR is_admin());
+DROP POLICY IF EXISTS "ri_insert" ON routine_interests;
+CREATE POLICY "ri_insert" ON routine_interests FOR INSERT WITH CHECK (
+  user_id = auth.uid()
+  AND EXISTS (SELECT 1 FROM routines r WHERE r.id = routine_interests.routine_id
+              AND r.status = 'recruit' AND r.recruit_start_date > (now() AT TIME ZONE 'Asia/Seoul')::date)
+);
+DROP POLICY IF EXISTS "ri_delete" ON routine_interests;
+CREATE POLICY "ri_delete" ON routine_interests FOR DELETE USING (user_id = auth.uid());
+
+CREATE OR REPLACE FUNCTION routine_interest_counts()
+RETURNS TABLE(routine_id bigint, n int) AS $$
+  SELECT routine_id, count(*)::int FROM routine_interests GROUP BY routine_id;
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
+GRANT EXECUTE ON FUNCTION routine_interest_counts() TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION send_interest_open_notices()
+RETURNS void AS $$
+DECLARE
+  r record; uid uuid;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  ttl text := '🔔 기다리던 루틴 모집이 열렸어요!';
+  body text; url text;
+BEGIN
+  FOR r IN
+    SELECT id, title FROM routines
+    WHERE coalesce(archived, false) = false AND coalesce(is_free, false) = false
+      AND status = 'recruit' AND recruit_start_date = today
+  LOOP
+    body := '"' || r.title || '" 지금 신청할 수 있어요. 자리가 차기 전에 서둘러요!';
+    url := '/routine/?routine=' || r.id;
+    FOR uid IN
+      SELECT i.user_id FROM routine_interests i
+      WHERE i.routine_id = r.id
+        AND NOT EXISTS (SELECT 1 FROM routine_participants rp WHERE rp.routine_id = r.id AND rp.user_id = i.user_id)
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = i.user_id AND n.title = ttl AND n.link = url)
+    LOOP
+      BEGIN
+        IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = uid) THEN
+          PERFORM notify_push(uid, ttl, body, url);
+        ELSE
+          INSERT INTO notifications(user_id, title, body, link) VALUES (uid, ttl, body, url);
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING '오픈 알림(신청자) 실패(무시): %', SQLERRM;
+      END;
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION send_interest_open_notices() FROM PUBLIC, anon, authenticated;
+SELECT cron.unschedule('hankkut-interest-open') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-interest-open');
+SELECT cron.schedule('hankkut-interest-open', '0 15 * * *', 'SELECT send_interest_open_notices()');
+
+CREATE OR REPLACE FUNCTION send_recruit_open_notices()
+RETURNS void AS $$
+DECLARE
+  r record; uid uuid;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  ttl text := '🌱 새 루틴 모집 시작!';
+  body text; url text;
+BEGIN
+  FOR r IN
+    SELECT id, title, eligibility FROM routines
+    WHERE coalesce(archived, false) = false
+      AND coalesce(is_free, false) = false
+      AND status = 'recruit'
+      AND recruit_start_date = today
+  LOOP
+    body := '"' || r.title || '" 루틴 모집이 오늘 열렸어요. 자리가 차기 전에 신청해 보세요!';
+    url := '/routine/?routine=' || r.id;
+    FOR uid IN
+      SELECT p.id FROM profiles p
+      WHERE p.role = 'youth'
+        AND (r.eligibility IS DISTINCT FROM 'out_of_school' OR p.school_status IN ('out_of_school', 'alternative'))
+        AND NOT EXISTS (SELECT 1 FROM routine_participants rp WHERE rp.routine_id = r.id AND rp.user_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM routine_interests ri WHERE ri.routine_id = r.id AND ri.user_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = p.id AND n.title = ttl AND n.link = url)
+    LOOP
+      BEGIN
+        IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = uid) THEN
+          PERFORM notify_push(uid, ttl, body, url);
+        ELSE
+          INSERT INTO notifications(user_id, title, body, link) VALUES (uid, ttl, body, url);
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING '모집 오픈 알림 실패(무시): %', SQLERRM;
+      END;
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;

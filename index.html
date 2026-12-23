@@ -2986,6 +2986,54 @@ async function loadRoutines() {
     parts.filter(p => p.user_id === currentUser.id && p.status === 'rejected')
       .forEach(p => { state.youth.rejectedRoutines[p.routine_id] = p.reject_reason || ''; });
   }
+  await _loadInterests();
+}
+// 모집 오픈 알림 신청(관심, 마이그레이션 2026-12-23d) — 표가 없으면 조용히 넘어감
+async function _loadInterests() {
+  if (!state.routines.some(_isPreRecruit)) { state.interestCnt = {}; state.interestMine = []; return; }
+  try {
+    const { data: cnt, error } = await sb.rpc('routine_interest_counts');
+    if (error) return;
+    const m = {}; (cnt || []).forEach(x => { m[x.routine_id] = x.n; }); state.interestCnt = m;
+    if (currentUser) {
+      const { data: mine } = await sb.from('routine_interests').select('routine_id').eq('user_id', currentUser.id);
+      state.interestMine = (mine || []).map(x => x.routine_id);
+    } else state.interestMine = [];
+  } catch (e) {}
+}
+function _interested(id) { return (state.interestMine || []).includes(id); }
+async function toggleInterest(id, ev) {
+  if (ev) ev.stopPropagation();
+  if (!currentUser) { if (confirm('로그인하면 모집이 열릴 때 알려 드려요. 로그인할까요?')) _guestGoLogin(); return; }
+  const on = _interested(id);
+  // 알림을 켠 적이 없으면 이 버튼을 누른 순간(사용자 동작)에 함께 허용을 물어봄
+  let pushOk = false;
+  if (!on) { try { if (_pushSupported() && Notification.permission === 'default') pushOk = (await _subscribePush()).ok; else pushOk = _pushSupported() && Notification.permission === 'granted'; } catch (e) {} }
+  state.interestMine = on ? state.interestMine.filter(x => x !== id) : [...(state.interestMine || []), id];
+  state.interestCnt = state.interestCnt || {};
+  state.interestCnt[id] = Math.max(0, (state.interestCnt[id] || 0) + (on ? -1 : 1));
+  _rerenderInterest();
+  const { error } = on
+    ? await sb.from('routine_interests').delete().eq('routine_id', id).eq('user_id', currentUser.id)
+    : await sb.from('routine_interests').insert({ routine_id: id, user_id: currentUser.id });
+  if (error) {
+    state.interestMine = on ? [...state.interestMine, id] : state.interestMine.filter(x => x !== id);
+    state.interestCnt[id] = Math.max(0, (state.interestCnt[id] || 0) + (on ? 1 : -1));
+    _rerenderInterest();
+    alert('⚠️ 잠시 후 다시 시도해 주세요.'); return;
+  }
+  if (!on) showNadaeumToast(pushOk ? '🔔 모집이 열리면 바로 알려 드릴게요' : '🔔 신청됐어요 · 알림함으로 알려 드릴게요');
+}
+function _rerenderInterest() {
+  try { renderRoutine(); } catch (e) {}
+  const el = document.getElementById('rdInterest');
+  if (el) { const r = state.routines.find(x => x.id === +el.dataset.id); if (r) el.innerHTML = _rdInterestHtml(r); }
+}
+// 상세 화면(모집 시작 전) 알림 신청 버튼
+function _rdInterestHtml(r) {
+  const on = _interested(r.id), n = (state.interestCnt || {})[r.id] || 0;
+  return `<button onclick="toggleInterest(${r.id},event)" style="width:100%;margin-top:10px;padding:13px;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;${on?'background:#EEF0FF;color:#2E33BC;border:1.5px solid #C9CCF5;':'background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;'}">${on?'✓ 알림 신청됨':'🔔 오픈 알림 받기'}</button>
+    <div style="margin-top:6px;font-size:12px;color:#888;text-align:center;">${n?`🔔 ${n}명이 기다리는 중 · `:''}모집이 열리는 00시에 바로 알려 드려요</div>`;
 }
 
 async function loadPosts() {
@@ -3971,7 +4019,7 @@ function renderRoutineGrid(type, q) {
          </div>`
       : isRecruit
       ? `<div style="margin-top:9px;">
-           <div style="font-size:${_openMany?11:12}px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?(_openMany?'정원 마감':'정원이 모두 찼어요'):(_openMany?`${recLeft}자리 남음`:`${recLeft}자리 남았어요`)}</span></div>
+           <div style="font-size:${_openMany?11:12}px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_isPreRecruit(r)?`🔔 <span style="color:#2E33BC;">${(state.interestCnt||{})[r.id]||0}명</span>이 기다리는 중 · ${r.maxPeople}자리`:`👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?(_openMany?'정원 마감':'정원이 모두 찼어요'):(_openMany?`${recLeft}자리 남음`:`${recLeft}자리 남았어요`)}</span>`}</div>
            <div style="height:4px;border-radius:2px;background:#f0f0f0;overflow:hidden;"><div style="height:100%;width:${capPct}%;background:${recLeft>0&&recLeft<=3?'#FF006C':'#83CA00'};border-radius:2px;"></div></div>
          </div>`
       : `<div style="margin-top:9px;font-size:11px;font-weight:700;color:#B07200;">🏅 ${r.people}명이 함께 완주했어요</div>`;
@@ -3988,7 +4036,7 @@ function renderRoutineGrid(type, q) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
         : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
         : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
-        : preRS ? { t: _openMany ? `🗓 ${_rsDateLabel(r.recruitStartDate).replace(/\(.\)$/,'')} 00시 오픈` : `🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 열려요`, bg:'#EDEEF3', c:'#555' }
+        : preRS ? (_interested(r.id) ? { t:'✓ 알림 신청됨', bg:'#EEF0FF', c:'#2E33BC', bd:'#C9CCF5', click:true } : { t:'🔔 오픈 알림 받기', bg:'#fff', c:'#2E33BC', bd:'#2E33BC', click:true })
         : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
       const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
       const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : preRS ? '#FFF1E6' : '#FBEAF0';
@@ -4024,7 +4072,7 @@ function renderRoutineGrid(type, q) {
         ${isRecruit&&r.kickoffAt?`<div style="font-size:11px;color:#FF6B00;font-weight:700;margin-top:6px;">💻 OT ${_fmtDT(r.kickoffAt)}</div>`:''}
         ${isMine&&_zoomNow(r)?`<a href="${_zoomNow(r)}" target="_blank" onclick="event.stopPropagation();" style="display:inline-block;margin-top:8px;padding:6px 12px;background:#FF006C;color:#fff;border-radius:10px;font-size:11px;font-weight:700;text-decoration:none;">🎥 줌 열기</a>`:''}
         ${bottom}${nickHtml}
-        <div style="margin-top:${_m?8:12}px;text-align:center;padding:${_m?'8px 2px':'11px 0'};border-radius:${_m?10:12}px;font-size:${_m?12:14}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;background:${cta.bg};color:${cta.c};">${cta.t}</div>
+        <div ${cta.click?`onclick="toggleInterest(${r.id},event)" `:''}style="margin-top:${_m?8:12}px;text-align:center;padding:${_m?'8px 2px':'11px 0'};border-radius:${_m?10:12}px;font-size:${_m?12:14}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;background:${cta.bg};color:${cta.c};${cta.bd?`box-shadow:inset 0 0 0 1.5px ${cta.bd};cursor:pointer;`:''}">${cta.t}</div>
       </div>
     </div>`;
     }
@@ -5585,7 +5633,7 @@ function openRoutineDetail(id) {
         </div>
         <button class="primary-btn" onclick="openApplyOverlay(${r.id})">다시 신청하기</button>`
       : beforeRecruitStart
-      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span></div></div>`
+      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span></div></div><div id="rdInterest" data-id="${r.id}">${_rdInterestHtml(r)}</div>`
       : afterRecruitEnd
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 모집이 마감됐어요</div>`
       : (currentUser && r.eligibility==='out_of_school' && state.youth.verifyStatus==='approved' && !ADMINS.includes(currentUser.email) && !['out_of_school','alternative'].includes(state.youth.schoolStatus))
