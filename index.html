@@ -3677,9 +3677,18 @@ function _completedRoutineCardHtml(r) {
   return `<div onclick="closeOverlay('myCompletedOverlay');openRoutineFeed(${r.id})" style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:0.5px solid #f0f0f0;cursor:pointer;"><div><div style="font-size:13px;color:#111;">${r.emoji} ${r.title}</div><div style="font-size:11px;color:#888;">${r.period}</div></div><div style="display:flex;align-items:center;gap:6px;">${replayBtn}${shareBtn}${completeBadge}</div></div>`;
 }
 // 완주한 루틴은 계속 쌓이므로, MY 홈엔 최근 몇 개만 미리보기로 보여주고 전체는 별도 화면에서(QA 요청)
+// 완주 기준(기간 일수 × 완주 비율)을 채운 끝난 루틴만 — MY 「완주한 루틴」 숫자·목록용(2026-12-23).
+// 프로필 테두리(completion_counts)와 같은 기준. 자유루틴은 개인 기간이 끝났으면 그대로 인정
+function _myAchievedRoutines() {
+  return _myCompletedRoutines().filter(r => {
+    if (r.isFree) return true;
+    const me = (r.participants || []).find(p => p.userId === currentUser.id);
+    return me && (me.cert || 0) >= _completionGoal(r).certGoal;
+  });
+}
 function openMyCompleted() {
   if(!currentUser) return;
-  const done = _myCompletedRoutines();
+  const done = _myAchievedRoutines();
   document.getElementById('myCompletedBody').innerHTML = done.length===0
     ? `<div style="padding:48px 16px;text-align:center;color:#aaa;font-size:14px;line-height:1.6;">아직 완주한 루틴이 없어요</div>`
     : done.map(_completedRoutineCardHtml).join('');
@@ -6944,7 +6953,7 @@ function renderMy() {
   document.getElementById('myCertCount').textContent=state.youth.certCount;
   document.getElementById('myStreak').textContent=_streak(state.youth.certDates)+'일';
   document.getElementById('myCommCount').textContent=state.youth.commCount;
-  const done=_myCompletedRoutines();
+  const done=_myAchievedRoutines();
   document.getElementById('myCompleteCount').textContent=done.length;
   renderCal();
   renderBadges();
