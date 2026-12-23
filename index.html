@@ -1028,7 +1028,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <div class="stats-grid-3" style="grid-template-columns:repeat(4,minmax(0,1fr));">
             <div class="stat-card" onclick="openMyCerts()" style="padding:10px 4px;cursor:pointer;"><span style="font-size:16px;">📸</span><span class="stat-val" id="myCertCount">0</span><span class="stat-label" style="font-size:10px;">총 인증 수</span></div>
             <div class="stat-card" style="padding:10px 4px;"><span style="font-size:16px;">🔥</span><span class="stat-val" id="myStreak">0</span><span class="stat-label" style="font-size:10px;">연속 인증</span></div>
-            <div class="stat-card" onclick="openMyComm()" style="padding:10px 4px;cursor:pointer;"><span style="font-size:16px;">💬</span><span class="stat-val" id="myCommCount">0</span><span class="stat-label" style="font-size:10px;">소통 수</span></div>
+            <div class="stat-card" onclick="openMyJoined()" style="padding:10px 4px;cursor:pointer;"><span style="font-size:16px;">🏃</span><span class="stat-val" id="myJoinedCount">0</span><span class="stat-label" style="font-size:10px;">참여한 루틴</span></div>
             <div class="stat-card" onclick="openMyCompleted()" style="padding:10px 4px;cursor:pointer;"><span style="font-size:16px;">🏅</span><span class="stat-val" id="myCompleteCount">0</span><span class="stat-label" style="font-size:10px;">완주한 루틴</span></div>
           </div>
           <div class="section-card">
@@ -1488,7 +1488,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   <div class="overlay" id="myCompletedOverlay">
     <div class="overlay-hd">
       <button class="back-btn" onclick="closeOverlay('myCompletedOverlay')"><i class="ti ti-arrow-left" style="font-size:20px;"></i></button>
-      <div><div style="font-size:11px;opacity:0.75;">MY</div><div style="font-size:16px;font-weight:600;">🏅 완주한 루틴</div></div>
+      <div><div style="font-size:11px;opacity:0.75;">MY</div><div style="font-size:16px;font-weight:600;" id="myCompletedTitle">🏅 완주한 루틴</div></div>
     </div>
     <div class="overlay-body" id="myCompletedBody" style="padding:12px 16px 16px;"></div>
   </div>
@@ -3686,8 +3686,33 @@ function _myAchievedRoutines() {
     return me && (me.cert || 0) >= _completionGoal(r).certGoal;
   });
 }
+// 승인받아 참여한 루틴 전부(진행 중·끝남, 대기 중 신청은 빼고) — MY 「참여한 루틴」(2026-12-23)
+function _myJoinedRoutines() {
+  if (!currentUser) return [];
+  return (state.routines || []).filter(r => r.status !== 'cancelled' && (r.participants || []).some(p => p.userId === currentUser.id))
+    .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+}
+function openMyJoined() {
+  if (!currentUser) return;
+  const list = _myJoinedRoutines();
+  const achieved = new Set(_myAchievedRoutines().map(r => r.id));
+  const doneIds = new Set(_myCompletedRoutines().map(r => r.id));
+  document.getElementById('myCompletedTitle').textContent = '🏃 참여한 루틴';
+  document.getElementById('myCompletedBody').innerHTML = list.length === 0
+    ? `<div style="padding:48px 16px;text-align:center;color:#aaa;font-size:14px;line-height:1.6;">아직 참여한 루틴이 없어요</div>`
+    : list.map(r => {
+      const chip = achieved.has(r.id) ? ['🏅 완주', '#EAF3DE', '#3B6D11'] : doneIds.has(r.id) ? ['끝남', '#f0f0f0', '#888'] : ['진행 중', '#E6F1FB', '#185FA5'];
+      return `<div onclick="closeOverlay('myCompletedOverlay');openRoutineFeed(${r.id})" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:0.5px solid #f0f0f0;cursor:pointer;">
+        <div style="width:40px;height:40px;border-radius:12px;background:#f3f4fb;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.emoji || '🌱'}</div>
+        <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_escHtml(r.title)}</div><div style="font-size:11.5px;color:#999;margin-top:2px;">${r.period || ''}</div></div>
+        <span style="flex-shrink:0;font-size:11px;padding:3px 9px;border-radius:10px;background:${chip[1]};color:${chip[2]};font-weight:600;">${chip[0]}</span>
+      </div>`;
+    }).join('');
+  openOverlay('myCompletedOverlay');
+}
 function openMyCompleted() {
   if(!currentUser) return;
+  document.getElementById('myCompletedTitle').textContent = '🏅 완주한 루틴';
   const done = _myAchievedRoutines();
   document.getElementById('myCompletedBody').innerHTML = done.length===0
     ? `<div style="padding:48px 16px;text-align:center;color:#aaa;font-size:14px;line-height:1.6;">아직 완주한 루틴이 없어요</div>`
@@ -6952,7 +6977,7 @@ function renderMy() {
   document.getElementById('myBirthday').textContent=bday?` · 🎂 ${bday.label}`:'';
   document.getElementById('myCertCount').textContent=state.youth.certCount;
   document.getElementById('myStreak').textContent=_streak(state.youth.certDates)+'일';
-  document.getElementById('myCommCount').textContent=state.youth.commCount;
+  document.getElementById('myJoinedCount').textContent=_myJoinedRoutines().length;
   const done=_myAchievedRoutines();
   document.getElementById('myCompleteCount').textContent=done.length;
   renderCal();
