@@ -517,7 +517,18 @@
         <select id="notifyTarget" onchange="onNotifyTargetChange()" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
           <option value="all">전체 구독자</option>
           <option value="routine">특정 루틴 참여자(승인됨)</option>
+          <option value="users">특정 사람 골라서</option>
         </select>
+      </div>
+
+      <div id="notifyUsersWrap" style="margin-bottom:14px;display:none;">
+        <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:6px;">받을 사람</div>
+        <div id="notifyPickedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+        <div style="position:relative;">
+          <input type="text" id="notifyUserSearch" oninput="renderNotifyUserResults()" placeholder="이름·닉네임·이메일로 검색" autocomplete="off" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          <div id="notifyUserResults" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.08);max-height:240px;overflow-y:auto;z-index:20;"></div>
+        </div>
+        <div id="notifyUsersHint" style="font-size:11px;color:#aaa;margin-top:6px;"></div>
       </div>
 
       <div id="notifyRoutineWrap" style="margin-bottom:14px;display:none;">
@@ -1209,6 +1220,8 @@ async function loadData() {
   const nameById = {};
   profileById = {};
   profiles.forEach(p => { nameById[p.id] = p.name; profileById[p.id] = { name: p.name, realName: p.real_name || '', phone: p.phone || '' }; });
+  // 푸시 「특정 사람 골라서」 검색용(2026-12-23)
+  notifyPeople = profiles.map(p => ({ id: p.id, name: p.name || '', realName: p.real_name || '', email: _email(p), role: p.role }));
   const routineTitleById = {};
   routines.forEach(r => routineTitleById[r.id] = r.title);
   const routinesByUser = {};
@@ -2875,6 +2888,7 @@ async function openResultReport(routineId) {
 }
 
 let notifyTemplates = [];
+let notifyPeople = [], notifyPicked = [];
 function renderNotifyView() {
   const sel = document.getElementById('notifyRoutine');
   const notArchived = routineRows.filter(r => !r.archived);
@@ -2959,11 +2973,45 @@ async function deleteTemplate() {
 function onNotifyTargetChange() {
   const target = document.getElementById('notifyTarget').value;
   document.getElementById('notifyRoutineWrap').style.display = target === 'routine' ? 'block' : 'none';
+  document.getElementById('notifyUsersWrap').style.display = target === 'users' ? 'block' : 'none';
+  // 사람 지정은 예약 발송 미지원 → 바로 발송으로 고정
+  const whenSel = document.getElementById('notifyWhen');
+  [...whenSel.options].forEach(o => { if (o.value === 'schedule') o.disabled = target === 'users'; });
+  if (target === 'users' && whenSel.value === 'schedule') { whenSel.value = 'now'; onNotifyWhenChange(); }
+  if (target === 'users') renderNotifyPicked();
   if (target === 'routine') {
     const r = routineRows.find(x => x.id === Number(document.getElementById('notifyRoutine').value));
     document.getElementById('notifyRoutineHint').textContent = r ? `승인된 참여자 ${r.peopleAll}명 중, 알림을 켜둔 사람에게만 전달돼요.` : '';
   }
 }
+function _npEsc(t) { return String(t || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function _npLabel(p) { return (p.name || '이름 없음') + (p.realName && p.realName !== p.name ? ` (${p.realName})` : ''); }
+function renderNotifyUserResults() {
+  const box = document.getElementById('notifyUserResults');
+  const q = document.getElementById('notifyUserSearch').value.trim().toLowerCase();
+  if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const hits = notifyPeople.filter(p => !notifyPicked.includes(p.id) &&
+    (p.name.toLowerCase().includes(q) || p.realName.toLowerCase().includes(q) || p.email.toLowerCase().includes(q))).slice(0, 20);
+  box.innerHTML = hits.length ? hits.map(p => `<div onclick="pickNotifyUser('${p.id}')" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #f3f3f3;font-size:13px;" onmouseover="this.style.background='#f5f6ff'" onmouseout="this.style.background=''">
+      <b>${_npEsc(_npLabel(p))}</b> <span style="color:#999;font-size:11px;">${p.role === 'kkutjjang' ? '끗짱' : '청소년'}${p.email ? ' · ' + _npEsc(p.email) : ''}</span></div>`).join('')
+    : '<div style="padding:10px 12px;font-size:12px;color:#aaa;">찾는 사람이 없어요</div>';
+  box.style.display = 'block';
+}
+function pickNotifyUser(id) {
+  if (!notifyPicked.includes(id)) notifyPicked.push(id);
+  const inp = document.getElementById('notifyUserSearch'); inp.value = ''; inp.focus();
+  renderNotifyUserResults(); renderNotifyPicked();
+}
+function unpickNotifyUser(id) { notifyPicked = notifyPicked.filter(x => x !== id); renderNotifyPicked(); }
+function renderNotifyPicked() {
+  const byId = Object.fromEntries(notifyPeople.map(p => [p.id, p]));
+  document.getElementById('notifyPickedChips').innerHTML = notifyPicked.map(id => `<span style="display:inline-flex;align-items:center;gap:4px;padding:5px 6px 5px 10px;background:#EEF0FF;color:#2E33BC;border-radius:14px;font-size:12px;font-weight:600;">
+    ${_npEsc(byId[id] ? _npLabel(byId[id]) : '알 수 없음')}<button onclick="unpickNotifyUser('${id}')" style="border:none;background:none;color:#2E33BC;cursor:pointer;font-size:13px;padding:0 2px;line-height:1;">✕</button></span>`).join('');
+  document.getElementById('notifyUsersHint').textContent = notifyPicked.length
+    ? `${notifyPicked.length}명 선택 · 알림을 켠 기기에만 가요. 알림함(🔔)에는 모두 남아요.`
+    : '검색해서 받을 사람을 골라 주세요. 여러 명 고를 수 있어요.';
+}
+document.addEventListener('click', e => { const w = document.getElementById('notifyUsersWrap'); if (w && !w.contains(e.target)) { const b = document.getElementById('notifyUserResults'); if (b) b.style.display = 'none'; } });
 async function sendBroadcast() {
   const target = document.getElementById('notifyTarget').value;
   const title = document.getElementById('notifyTitle').value.trim();
@@ -2977,6 +3025,13 @@ async function sendBroadcast() {
   if (target === 'all') {
     payload.target = 'all';
     targetLabel = '전체 구독자';
+  } else if (target === 'users') {
+    if (!notifyPicked.length) { alert('받을 사람을 골라 주세요.'); return; }
+    if (isScheduled) { alert('사람을 골라 보내는 알림은 바로 발송만 돼요.'); return; }
+    payload.user_ids = [...notifyPicked];
+    const byId = Object.fromEntries(notifyPeople.map(p => [p.id, p]));
+    const names = notifyPicked.map(id => byId[id] ? byId[id].name : '?');
+    targetLabel = names.length > 3 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명` : names.join(', ');
   } else {
     routineId = document.getElementById('notifyRoutine').value;
     if (!routineId) { alert('루틴을 선택해주세요.'); return; }

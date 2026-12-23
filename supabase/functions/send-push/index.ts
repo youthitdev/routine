@@ -199,9 +199,11 @@ Deno.serve(async (req) => {
   // 관리자 화면에서 직접 보낸 알림은 notify_push를 거치지 않으니 여기서 남김
   const alreadyRecorded = fromService && !!body.user_id && !body.target;
   const uniqueUserIds = [...new Set((subs ?? []).map((s) => s.user_id))];
-  if (!alreadyRecorded && uniqueUserIds.length) {
+  // 관리자가 사람을 골라 보낸 알림(user_ids)은 알림을 안 켠 사람도 알림함(🔔)에는 남김(2026-12-23)
+  const recordIds = !fromService && body.user_ids?.length ? [...new Set(body.user_ids)] : uniqueUserIds;
+  if (!alreadyRecorded && recordIds.length) {
     await supabase.from("notifications").insert(
-      uniqueUserIds.map((uid) => ({
+      recordIds.map((uid) => ({
         user_id: uid,
         title: body.title,
         body: body.body ?? "",
