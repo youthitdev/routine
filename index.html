@@ -1018,7 +1018,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
             <div class="my-points-card" onclick="_goRecord('points')" style="flex:1;min-width:0;background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;">
               <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;">내 나다움 포인트</div>
               <div style="font-size:24px;font-weight:700;color:white;margin-bottom:4px;"><span class="nadaeum-val">0N</span></div>
-              <div style="font-size:10px;color:rgba(255,255,255,0.6);line-height:1.4;">완주 기준을 채우면 인증 1회당 +10N(루틴마다 다름)이 한 번에 · 댓글 +1N(하루 5번) · 후기 +20N · 만족도 조사 +10N</div>
+              <div onclick="event.stopPropagation();const d=document.getElementById('myPtHow');const o=d.style.display==='none';d.style.display=o?'':'none';this.querySelector('b').textContent=o?'▴':'▾';" style="display:inline-flex;align-items:center;gap:3px;font-size:11px;color:rgba(255,255,255,0.85);cursor:pointer;padding:2px 0;">ⓘ 포인트 모으는 방법 <b style="font-weight:400;">▾</b></div>
+              <div id="myPtHow" style="display:none;font-size:10.5px;color:rgba(255,255,255,0.75);line-height:1.5;margin-top:4px;">완주 기준을 채우면 인증 1회당 +10N(루틴마다 다름)이 한 번에 · 댓글 +1N(하루 5번) · 후기 +20N · 만족도 조사 +10N</div>
             </div>
             <button onclick="openShop()" style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 20px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;"><span style="font-size:28px;line-height:1;">🎁</span>상점</button>
           </div>
