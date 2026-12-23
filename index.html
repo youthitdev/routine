@@ -4292,10 +4292,10 @@ function _isFreeOpen(r) {
 function openDoneList() {
   // 「완료」 탭으로 이동하고 검색창을 열어 둠
   filterRoutine('done', document.getElementById('routineChipDone'));
-  if (!searchOpen) toggleSearch();
+  if (!searchOpen) toggleSearch(true); // 검색창은 열어 두되 키보드는 안 띄움(포커스 X)
   window.scrollTo({top:0,behavior:'smooth'});
 }
-function toggleSearch() {
+function toggleSearch(noFocus) {
   searchOpen=!searchOpen;
   const wrap=document.getElementById('searchBarWrap');
   const icon=document.getElementById('searchIcon');
@@ -4304,7 +4304,7 @@ function toggleSearch() {
   icon.style.color=searchOpen?'#2E33BC':'#888';
   btn.style.background=searchOpen?'#f0f1fb':'none';
   btn.style.borderRadius=searchOpen?'10px':'0';
-  if(searchOpen) document.getElementById('routineSearchInput').focus();
+  if(searchOpen && noFocus!==true) document.getElementById('routineSearchInput').focus();
   else clearSearch();
 }
 function handleSearch() {
