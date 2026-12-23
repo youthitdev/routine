@@ -1841,7 +1841,6 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     </div>
     <button class="complete-btn-primary" id="completeSurveyBtn" style="display:none;" onclick="closeCompleteSuccess();openSurvey(currentLetterRoutineId)">📋 만족도 조사하고 +10N</button>
     <button class="complete-btn-primary" style="background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.5);" onclick="closeCompleteSuccess();openReportCard(currentLetterRoutineId)">📤 완주 리포트 공유</button>
-    <div onclick="closeCompleteSuccess();openReport()" style="font-size:12.5px;color:rgba(255,255,255,0.75);text-decoration:underline;cursor:pointer;margin-top:10px;">📊 내 루틴 AI 리포트도 보러가기</div>
     <button class="complete-btn-secondary" onclick="closeCompleteSuccess()">나중에 할게요</button>
   </div>
 
@@ -8953,10 +8952,13 @@ function openCompleteSuccess(routineId) {
   if (svBtn) svBtn.style.display = (r && _surveyState(r) === 'open') ? '' : 'none';
   spawnConfetti();
   document.getElementById('completeSuccess').classList.add('open');
+  _navPushModal('screen', 'completeSuccess'); // 기기 뒤로가기로 닫히게(2026-12-23)
 }
 function closeCompleteSuccess() {
   document.getElementById('completeSuccess').classList.remove('open');
   document.getElementById('confettiWrap').innerHTML='';
+  // 버튼으로 닫았으면 쌓아 둔 뒤로가기 칸도 같이 소비(뒤로가기로 닫힌 경우엔 이미 빠져 있어 false)
+  if (_navRemoveModal('screen', 'completeSuccess')) { _selfTriggeredBackCount++; history.back(); }
 }
 // 루틴이 done으로 전환된 걸 감지해서 완주 축하 화면을 한 번만 자동으로 띄움
 // "이미 축하함" 여부는 서버(routine_participants.celebrated_at)에 기록 — localStorage에만
@@ -8995,6 +8997,7 @@ async function _maybeShowCommentKing() {
     document.getElementById('ckPoints').textContent = '+' + k.points + 'N';
     spawnConfetti('ckConfettiWrap');
     document.getElementById('commentKingScr').classList.add('open');
+    _navPushModal('screen', 'commentKingScr');
     sb.rpc('mark_comment_king_seen', { p_id: k.id }).then(() => {});
   } catch (e) { console.warn('댓글왕 확인 실패', e); }
   finally { _ckChecking = false; }
@@ -9002,6 +9005,7 @@ async function _maybeShowCommentKing() {
 function closeCommentKing() {
   document.getElementById('commentKingScr').classList.remove('open');
   document.getElementById('ckConfettiWrap').innerHTML = '';
+  if (_navRemoveModal('screen', 'commentKingScr')) { _selfTriggeredBackCount++; history.back(); }
 }
 function spawnConfetti(wrapId) {
   const wrap=document.getElementById(wrapId||'confettiWrap');
@@ -9373,6 +9377,7 @@ window.addEventListener('popstate', () => {
   if(entry.type === 'modal') {
     if(entry.kind==='overlay') closeOverlay(entry.id);
     else if(entry.kind==='subview') entry.restore();
+    else if(entry.kind==='screen') { if (entry.id === 'commentKingScr') closeCommentKing(); else closeCompleteSuccess(); }
     else closeSheet(entry.id);
     return;
   }
