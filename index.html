@@ -2727,6 +2727,8 @@ async function submitCompleteProfile() {
 
 async function doLogout() {
   if (!confirm('로그아웃할까요?')) return;
+  // 실제 앱: 이 기기 알림 토큰을 계정에서 떼어 둠(다른 계정으로 로그인하면 그 계정에 다시 붙음)
+  if (_NP()) { const t = localStorage.getItem(NP_TOKEN_KEY); if (t) { try { await sb.from('push_subscriptions').delete().eq('endpoint', t); } catch (e) {} } localStorage.removeItem(NP_TOKEN_KEY); _npBootedFor = null; }
   await sb.auth.signOut(); _setAppBadge(0);
 }
 
@@ -3010,7 +3012,7 @@ async function toggleInterest(id, ev) {
   const on = _interested(id);
   // 알림을 켠 적이 없으면 이 버튼을 누른 순간(사용자 동작)에 함께 허용을 물어봄
   let pushOk = false;
-  if (!on) { try { if (_pushSupported() && Notification.permission === 'default') pushOk = (await _subscribePush()).ok; else pushOk = _pushSupported() && Notification.permission === 'granted'; } catch (e) {} }
+  if (!on) { try { if (_NP()) pushOk = (await _subscribePush()).ok; else if (_pushSupported() && Notification.permission === 'default') pushOk = (await _subscribePush()).ok; else pushOk = _pushSupported() && Notification.permission === 'granted'; } catch (e) {} }
   state.interestMine = on ? state.interestMine.filter(x => x !== id) : [...(state.interestMine || []), id];
   state.interestCnt = state.interestCnt || {};
   state.interestCnt[id] = Math.max(0, (state.interestCnt[id] || 0) + (on ? -1 : 1));
@@ -3847,6 +3849,7 @@ function renderRoutineBanners() {
   const notDone = active.filter(r=>!r.todayCert);
   updateCertNavBadge(notDone.length + banners.length);
   renderPushNudge(); // 알림 미설정자에게 켜기 유도 배너 (비동기)
+  _npBoot(); // 실제 앱: 알림 토큰 등록(처음이면 허용 묻기)
 }
 function updateCertNavBadge(count) {
   const el = document.getElementById('navCertBadge');
@@ -5770,7 +5773,7 @@ async function submitApplyRoutine(){
     try {
       if (_isIOSNeedsInstall()) { openNotifSetting(); return; }
       if (!_pushSupported()) return;
-      if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return;
+      if (_NP() ? (await _npStatus()) === 'denied' : (typeof Notification !== 'undefined' && Notification.permission === 'denied')) return;
       const sub = await _getPushSubscriptionSafe();
       if (sub === null) openNotifSetting(); // 미구독 확실할 때만
     } catch (e) {}
@@ -7368,7 +7371,67 @@ function _urlB64ToUint8Array(s) {
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
 }
 function _pushSupported() {
+  if (_NP()) return true; // 실제 앱은 앱 알림(아래 _np*)
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+// ── 실제 앱 알림(2026-12-23) ──────────────────────────────────────────
+// 아이폰은 애플(APNs), 안드로이드는 구글(FCM) 기기 토큰을 push_subscriptions에 endpoint 'apns:…'/'fcm:…'로 저장
+// (p256dh·auth는 '-'). 보내는 쪽은 send-push 함수가 endpoint 앞부분을 보고 나눠 보냄.
+// 웹 알림 화면(켜기·끄기·배너)은 아래 _pushSupported/_subscribePush/_getPushSubscriptionSafe를 거쳐 그대로 씀
+const NP_TOKEN_KEY = 'hankkut_np_token';
+function _NP() { try { return (_isNativeApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications) || null; } catch (e) { return null; } }
+let _npListening = false, _npBootedFor = null, _npToken = null;
+function _npListen() {
+  const P = _NP(); if (!P || _npListening) return; _npListening = true;
+  P.addListener('registration', async t => {
+    _npToken = (window.Capacitor.getPlatform() === 'ios' ? 'apns:' : 'fcm:') + t.value;
+    await _npSave();
+  });
+  P.addListener('registrationError', e => console.warn('앱 알림 등록 실패', e));
+  // 알림을 눌러서 들어오면 그 화면으로(앱이 꺼져 있었어도 Capacitor가 이 이벤트를 붙잡아 뒀다가 넘겨 줌)
+  P.addListener('pushNotificationActionPerformed', a => {
+    const url = a && a.notification && a.notification.data && a.notification.data.url;
+    if (url) setTimeout(() => _npOpenUrl(url), 300);
+  });
+}
+async function _npSave() {
+  if (!_npToken || !currentUser) return;
+  const { error } = await sb.from('push_subscriptions').upsert({ user_id: currentUser.id, endpoint: _npToken, p256dh: '-', auth: '-' }, { onConflict: 'endpoint' });
+  if (error) { console.warn('앱 알림 토큰 저장 실패', error.message); return; }
+  localStorage.setItem(NP_TOKEN_KEY, _npToken);
+  try { refreshPushToggle(); renderPushNudge(); } catch (e) {}
+}
+async function _npStatus() { try { return (await _NP().checkPermissions()).receive; } catch (e) { return null; } }
+async function _npEnable() {
+  const P = _NP(); if (!P) return { ok: false };
+  _npListen();
+  let st = await _npStatus();
+  if (st !== 'granted' && st !== 'denied') { try { st = (await P.requestPermissions()).receive; } catch (e) {} }
+  if (st !== 'granted') return { ok: false, denied: st === 'denied' };
+  try { await P.register(); } catch (e) { return { ok: false, error: e.message || String(e) }; }
+  return { ok: true };
+}
+async function _npDisable() {
+  const t = localStorage.getItem(NP_TOKEN_KEY) || _npToken;
+  if (t) await sb.from('push_subscriptions').delete().eq('endpoint', t);
+  localStorage.removeItem(NP_TOKEN_KEY); _npToken = null;
+  try { await _NP().unregister(); } catch (e) {}
+}
+// 로그인해서 앱에 들어올 때 한 번: 이미 허용했으면 토큰을 새로 받아 이 계정에 저장, 처음이면 허용을 물어봄
+async function _npBoot() {
+  if (!_NP() || !currentUser || _npBootedFor === currentUser.id) return;
+  _npBootedFor = currentUser.id;
+  _npListen();
+  const st = await _npStatus();
+  if (st === 'granted') { try { await _NP().register(); } catch (e) {} }
+  else if (st !== 'denied' && !localStorage.getItem('hankkut_np_asked')) { localStorage.setItem('hankkut_np_asked', '1'); _npEnable(); }
+}
+function _npOpenUrl(url) {
+  try {
+    const q = new URL(url, location.href).searchParams;
+    const d = {}; ['routine', 'post', 'cert', 'survey', 'tab'].forEach(k => { if (q.get(k)) d[k] = q.get(k); });
+    _notifNavigate(d);
+  } catch (e) {}
 }
 function _isIOSNeedsInstall() {
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -7389,6 +7452,13 @@ async function refreshPushToggle() {
   wrap.style.display = '';
   btn.style.display = '';
   hint.textContent = '';
+  if (_NP()) {
+    const st = await _npStatus(), on = !!(await _getPushSubscriptionSafe());
+    btn.textContent = on ? '🔕 알림 끄기' : '🔔 알림 켜기';
+    btn.style.color = on ? '#888' : '#2E33BC'; btn.style.borderColor = on ? '#ddd' : '#2E33BC';
+    hint.textContent = on ? '이 기기에서 앱 알림을 받는 중이에요.' : st === 'denied' ? '알림이 꺼져 있어요. 휴대폰 설정 → 한끗루틴 → 알림에서 허용해 주세요.' : '';
+    return;
+  }
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
@@ -7410,6 +7480,7 @@ async function refreshPushToggle() {
 }
 // 구독 시도 공용 로직 (알림 설정 시트·홈 배너에서 함께 사용)
 async function _subscribePush() {
+  if (_NP()) return _npEnable();
   const reg = await navigator.serviceWorker.ready;
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return { ok: false, denied: perm === 'denied' };
@@ -7426,6 +7497,7 @@ async function _subscribePush() {
 }
 // serviceWorker.ready가 영영 안 풀리는 환경(설치 실패 등) 대비 타임아웃 조회
 async function _getPushSubscriptionSafe() {
+  if (_NP()) return (await _npStatus()) === 'granted' && localStorage.getItem(NP_TOKEN_KEY) ? { endpoint: localStorage.getItem(NP_TOKEN_KEY) } : null;
   const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 1500))]);
   if (!reg) return undefined; // 확인 불가
   return reg.pushManager.getSubscription();
@@ -7434,6 +7506,17 @@ async function togglePush() {
   if (!currentUser) { alert('로그인이 필요해요.'); return; }
   const btn = document.getElementById('pushToggleBtn');
   btn.disabled = true;
+  if (_NP()) {
+    try {
+      if (await _getPushSubscriptionSafe()) await _npDisable();
+      else {
+        const r = await _npEnable();
+        if (!r.ok && r.denied) alert('알림이 꺼져 있어요. 휴대폰 설정 → 한끗루틴 → 알림에서 허용한 뒤 다시 눌러 주세요.');
+        else if (!r.ok && r.error) alert('알림 등록 실패: ' + r.error);
+      }
+    } finally { btn.disabled = false; setTimeout(refreshPushToggle, 800); }
+    return;
+  }
   try {
     const reg = await navigator.serviceWorker.ready;
     const existing = await reg.pushManager.getSubscription();
@@ -7483,7 +7566,8 @@ async function renderPushNudge() {
     }
     return;
   }
-  if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return; // 차단한 사람에겐 반복 노출 안 함
+  if (_NP()) { if ((await _npStatus()) === 'denied') return; }
+  else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return; // 차단한 사람에겐 반복 노출 안 함
   try {
     const sub = await _getPushSubscriptionSafe();
     if (sub || sub === undefined) return; // 이미 구독했거나 확인 불가면 숨김
@@ -9852,7 +9936,15 @@ if('serviceWorker' in navigator) {
   // 일부 환경에서 안 먹혀서 focus만 되고 "홈"(기본 탭)에 그대로 있는 것처럼 보이던
   // 문제를 우회. tab만 오던 것에서 routine/post/cert(빈도 높은 알림 4종)까지 확장
   navigator.serviceWorker.addEventListener('message', (e) => {
-    if (!e.data || e.data.type !== 'notif-navigate' || !currentUser) return;
+    if (!e.data || e.data.type !== 'notif-navigate') return;
+    _notifNavigate(e.data);
+  });
+}
+// 알림을 눌렀을 때 그 화면으로(웹: 서비스워커 메시지, 실제 앱: _npOpenUrl)
+function _notifNavigate(d) {
+  if (!d || !currentUser) return;
+  const e = { data: d };
+  {
     if (e.data.routine && state.routines.some(r => r.id === parseInt(e.data.routine))) {
       _openRoutineSmart(parseInt(e.data.routine));
       return;
@@ -9872,7 +9964,7 @@ if('serviceWorker' in navigator) {
       const validTabs = isYouth ? (_isObserver() ? ['routine','comm','my'] : ['routine','cert','comm','my']) : ['home','routine','cert','review','my'];
       if (validTabs.includes(tab)) { isYouth ? switchTab(tab) : kSwitchTab(tab); }
     }
-  });
+  }
 }
 </script>
 </body>

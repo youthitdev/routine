@@ -28,6 +28,93 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// ── 실제 앱 알림(2026-12-23) ─────────────────────────────────────────────
+// push_subscriptions.endpoint 가 'apns:<토큰>'(아이폰) 또는 'fcm:<토큰>'(안드로이드)면 웹 푸시 대신 여기로 보냄.
+// 시크릿: APNS_KEY(.p8 내용), APNS_KEY_ID, APNS_TEAM_ID / FCM_SERVICE_ACCOUNT(서비스 계정 JSON 전체)
+const APNS_TOPIC = "kr.or.youthvoice.routine";
+const b64url = (b: ArrayBuffer | Uint8Array | string) => {
+  const bytes = typeof b === "string" ? new TextEncoder().encode(b) : new Uint8Array(b as ArrayBuffer);
+  let s = ""; bytes.forEach((x) => s += String.fromCharCode(x));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+const pemToDer = (pem: string) => Uint8Array.from(atob(pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+
+let apnsJwt: { token: string; at: number } | null = null;
+async function getApnsJwt(): Promise<string | null> {
+  const key = Deno.env.get("APNS_KEY"), kid = Deno.env.get("APNS_KEY_ID"), iss = Deno.env.get("APNS_TEAM_ID");
+  if (!key || !kid || !iss) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (apnsJwt && now - apnsJwt.at < 3000) return apnsJwt.token; // 애플은 20분~1시간 사이 재사용 권장
+  const k = await crypto.subtle.importKey("pkcs8", pemToDer(key), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const unsigned = b64url(JSON.stringify({ alg: "ES256", kid })) + "." + b64url(JSON.stringify({ iss, iat: now }));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k, new TextEncoder().encode(unsigned));
+  apnsJwt = { token: unsigned + "." + b64url(sig), at: now };
+  return apnsJwt.token;
+}
+// 결과: "ok" | "gone"(토큰 정리) | "fail"
+async function sendApns(deviceToken: string, title: string, bodyText: string, url: string): Promise<"ok" | "gone" | "fail"> {
+  const jwt = await getApnsJwt();
+  if (!jwt) return "fail";
+  const payload = JSON.stringify({ aps: { alert: { title, body: bodyText }, sound: "default" }, url });
+  // TestFlight·앱스토어는 운영 서버, Xcode로 직접 설치한 앱은 개발 서버 토큰이라 운영에서 BadDeviceToken이면 개발 서버로 한 번 더
+  for (const host of ["api.push.apple.com", "api.sandbox.push.apple.com"]) {
+    const r = await fetch(`https://${host}/3/device/${deviceToken}`, {
+      method: "POST",
+      headers: { authorization: `bearer ${jwt}`, "apns-topic": APNS_TOPIC, "apns-push-type": "alert", "apns-priority": "10" },
+      body: payload,
+    });
+    if (r.ok) return "ok";
+    const reason = (await r.json().catch(() => ({}))).reason ?? "";
+    if (r.status === 410 || reason === "Unregistered") return "gone";
+    if (reason === "BadDeviceToken" && host === "api.push.apple.com") continue;
+    if (reason === "BadDeviceToken") return "gone";
+    console.warn("APNs 실패", r.status, reason);
+    return "fail";
+  }
+  return "fail";
+}
+
+let fcmAuth: { token: string; exp: number; project: string } | null = null;
+async function getFcmAuth() {
+  const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
+  if (!raw) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (fcmAuth && fcmAuth.exp - 60 > now) return fcmAuth;
+  const sa = JSON.parse(raw);
+  const k = await crypto.subtle.importKey("pkcs8", pemToDer(sa.private_key), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const unsigned = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64url(JSON.stringify({
+    iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+  }));
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", k, new TextEncoder().encode(unsigned));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: unsigned + "." + b64url(sig) }),
+  });
+  const j = await r.json();
+  if (!j.access_token) { console.warn("FCM 인증 실패", j); return null; }
+  fcmAuth = { token: j.access_token, exp: now + (j.expires_in ?? 3600), project: sa.project_id };
+  return fcmAuth;
+}
+async function sendFcm(deviceToken: string, title: string, bodyText: string, url: string): Promise<"ok" | "gone" | "fail"> {
+  const a = await getFcmAuth();
+  if (!a) return "fail";
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project}/messages:send`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: {
+      token: deviceToken, notification: { title, body: bodyText }, data: { url },
+      android: { priority: "high", notification: { sound: "default", color: "#2E33BC" } },
+    } }),
+  });
+  if (r.ok) return "ok";
+  const err = await r.json().catch(() => ({}));
+  const code = err?.error?.details?.find?.((d: { errorCode?: string }) => d.errorCode)?.errorCode ?? err?.error?.status;
+  if (r.status === 404 || code === "UNREGISTERED") return "gone";
+  console.warn("FCM 실패", r.status, JSON.stringify(err).slice(0, 300));
+  return "fail";
+}
+
 function json(status: number, data: unknown): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -140,6 +227,17 @@ Deno.serve(async (req) => {
 
   let sent = 0, removed = 0, failed = 0;
   await Promise.all((subs ?? []).map(async (s) => {
+    // 실제 앱(아이폰·안드로이드) 토큰
+    if (s.endpoint.startsWith("apns:") || s.endpoint.startsWith("fcm:")) {
+      const url = s.app === "admin" ? (body.admin_url ?? "") : (body.url ?? "/routine/");
+      const fn = s.endpoint.startsWith("apns:") ? sendApns : sendFcm;
+      let r: "ok" | "gone" | "fail" = "fail";
+      try { r = await fn(s.endpoint.replace(/^(apns|fcm):/, ""), body.title!, body.body ?? "", url); } catch (e) { console.warn("앱 알림 오류", e); }
+      if (r === "ok") sent++;
+      else if (r === "gone") { await supabase.from("push_subscriptions").delete().eq("id", s.id); removed++; }
+      else failed++;
+      return;
+    }
     try {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },

@@ -2321,3 +2321,8 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 앱: 모집 시작 전 카드 버튼 「🔔 오픈 알림 받기」/「✓ 알림 신청됨」(누르면 알림 허용도 물어봄), 「🔔 N명이 기다리는 중」, 상세 화면 같은 버튼(`_rdInterestHtml`). 관리자 루틴 목록 참여인원 칸 「🔔 관심 N」
 - (같은 날) 모집 시작 전 카드에서 「모집 시작 D-N」 뺌(표지 카운트다운과 중복) → 기간이 한 줄로
 - (같은 날) 실제 앱에서는 첫 파란 화면 이름을 Youth-it 대신 「한끗루틴」(Capacitor 감지, 웹·PWA는 그대로)
+
+### 2026-12-23 실제 앱 알림(푸시) — 코드 완료, 키·배포 대기
+- 앱(hankkut-app): @capacitor/push-notifications, AppDelegate 토큰 전달, App.entitlements(aps-environment), 안드로이드 알림 아이콘·POST_NOTIFICATIONS. google-services.json 넣어야 안드로이드 동작
+- 웹(index.html): `_NP()`·`_npBoot`·`_npEnable`·`_npDisable`·`_npOpenUrl`. 토큰은 push_subscriptions에 endpoint 'apns:…'/'fcm:…'(p256dh·auth '-')로 저장 → 기존 「구독 있으면 푸시」 조건들 그대로 동작. 웹 알림 켜기·끄기·배너가 앱에서는 앱 알림으로. 알림 누르면 `_notifNavigate`(서비스워커 메시지 처리와 공용)
+- send-push: endpoint 앞부분으로 APNs(ES256 JWT, 운영→개발 서버 재시도)/FCM v1(서비스 계정 JWT) 발송, 만료 토큰 정리. 시크릿 APNS_KEY·APNS_KEY_ID·APNS_TEAM_ID·FCM_SERVICE_ACCOUNT 필요. 배포는 사용자
