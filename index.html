@@ -3012,7 +3012,7 @@ async function toggleInterest(id, ev) {
   const on = _interested(id);
   // 알림을 켠 적이 없으면 이 버튼을 누른 순간(사용자 동작)에 함께 허용을 물어봄
   let pushOk = false;
-  if (!on) { try { if (_NP()) pushOk = (await _subscribePush()).ok; else if (_pushSupported() && Notification.permission === 'default') pushOk = (await _subscribePush()).ok; else pushOk = _pushSupported() && Notification.permission === 'granted'; } catch (e) {} }
+  if (!on) { try { if (_NP()) pushOk = localStorage.getItem(NP_TOKEN_KEY) ? true : (await _subscribePush()).ok; else if (_pushSupported() && Notification.permission === 'default') pushOk = (await _subscribePush()).ok; else pushOk = _pushSupported() && Notification.permission === 'granted'; } catch (e) {} }
   state.interestMine = on ? state.interestMine.filter(x => x !== id) : [...(state.interestMine || []), id];
   state.interestCnt = state.interestCnt || {};
   state.interestCnt[id] = Math.max(0, (state.interestCnt[id] || 0) + (on ? -1 : 1));
@@ -7380,14 +7380,18 @@ function _pushSupported() {
 // 웹 알림 화면(켜기·끄기·배너)은 아래 _pushSupported/_subscribePush/_getPushSubscriptionSafe를 거쳐 그대로 씀
 const NP_TOKEN_KEY = 'hankkut_np_token';
 function _NP() { try { return (_isNativeApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications) || null; } catch (e) { return null; } }
-let _npListening = false, _npBootedFor = null, _npToken = null;
+let _npListening = false, _npBootedFor = null, _npToken = null, _npWait = null;
 function _npListen() {
   const P = _NP(); if (!P || _npListening) return; _npListening = true;
   P.addListener('registration', async t => {
     _npToken = (window.Capacitor.getPlatform() === 'ios' ? 'apns:' : 'fcm:') + t.value;
-    await _npSave();
+    const err = await _npSave();
+    if (_npWait) { _npWait(err ? { ok: false, error: err } : { ok: true }); _npWait = null; }
   });
-  P.addListener('registrationError', e => console.warn('앱 알림 등록 실패', e));
+  P.addListener('registrationError', e => {
+    console.warn('앱 알림 등록 실패', e);
+    if (_npWait) { _npWait({ ok: false, error: (e && e.error) || '알림 등록 실패' }); _npWait = null; }
+  });
   // 알림을 눌러서 들어오면 그 화면으로(앱이 꺼져 있었어도 Capacitor가 이 이벤트를 붙잡아 뒀다가 넘겨 줌)
   P.addListener('pushNotificationActionPerformed', a => {
     const url = a && a.notification && a.notification.data && a.notification.data.url;
@@ -7397,9 +7401,10 @@ function _npListen() {
 async function _npSave() {
   if (!_npToken || !currentUser) return;
   const { error } = await sb.from('push_subscriptions').upsert({ user_id: currentUser.id, endpoint: _npToken, p256dh: '-', auth: '-' }, { onConflict: 'endpoint' });
-  if (error) { console.warn('앱 알림 토큰 저장 실패', error.message); return; }
+  if (error) { console.warn('앱 알림 토큰 저장 실패', error.message); return error.message; }
   localStorage.setItem(NP_TOKEN_KEY, _npToken);
   try { refreshPushToggle(); renderPushNudge(); } catch (e) {}
+  return null;
 }
 async function _npStatus() { try { return (await _NP().checkPermissions()).receive; } catch (e) { return null; } }
 async function _npEnable() {
@@ -7408,8 +7413,10 @@ async function _npEnable() {
   let st = await _npStatus();
   if (st !== 'granted' && st !== 'denied') { try { st = (await P.requestPermissions()).receive; } catch (e) {} }
   if (st !== 'granted') return { ok: false, denied: st === 'denied' };
-  try { await P.register(); } catch (e) { return { ok: false, error: e.message || String(e) }; }
-  return { ok: true };
+  // 토큰이 실제로 와서 저장될 때까지 기다림(최대 10초) — 안 오면 실패로 알려 줌
+  const done = new Promise(res => { _npWait = res; setTimeout(() => { if (_npWait === res) { _npWait = null; res({ ok: false, error: '기기 등록 응답이 없어요' }); } }, 10000); });
+  try { await P.register(); } catch (e) { _npWait = null; return { ok: false, error: e.message || String(e) }; }
+  return done;
 }
 async function _npDisable() {
   const t = localStorage.getItem(NP_TOKEN_KEY) || _npToken;
@@ -7608,7 +7615,7 @@ async function enablePushFromNudge(btn) {
         <div style="font-size:20px;">🎉</div><div style="font-size:12px;color:#3B6D11;font-weight:600;">알림이 켜졌어요! 이제 소식을 바로 받아요</div></div>`;
       setTimeout(() => { const e2 = document.getElementById('pushNudgeArea'); if (e2) e2.innerHTML = ''; }, 3000);
     } else if (r.denied) {
-      alert('알림이 차단됐어요. 브라우저 설정에서 이 사이트의 알림을 허용한 후 다시 시도해주세요.');
+      alert(_NP() ? '알림이 꺼져 있어요. 휴대폰 설정 → 한끗루틴 → 알림에서 허용해 주세요.' : '알림이 차단됐어요. 브라우저 설정에서 이 사이트의 알림을 허용한 후 다시 시도해주세요.');
       dismissPushNudge();
     } else if (r.error) {
       alert('알림 등록 실패: ' + r.error);
