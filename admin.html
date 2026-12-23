@@ -3010,8 +3010,11 @@ async function sendBroadcast() {
   const { data, error } = await sb.functions.invoke('send-push', { body: payload });
   btn.disabled = false; btn.textContent = '📨 발송하기';
   if (error) {
+    // 함수가 돌려준 실제 이유(상태 코드·메시지)를 같이 보여 줌 — "non-2xx"만으로는 원인을 알 수 없어서
+    let detail = '';
+    try { const r = error.context; if (r && r.status) { const t = await r.text(); detail = ` (${r.status}) ${t.slice(0, 300)}`; } } catch (e) {}
     resultEl.style.color = '#c00';
-    resultEl.textContent = '발송 실패: ' + error.message;
+    resultEl.textContent = '발송 실패: ' + error.message + detail;
     return;
   }
   resultEl.style.color = '#3B6D11';
