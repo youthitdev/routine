@@ -6680,6 +6680,7 @@ async function submitPost() {
   if(btn){btn.disabled=false;}
   document.getElementById('postContent').value='';
   renderComm(commFilter);
+  if (document.getElementById('page-cert')?.classList.contains('active')) renderCertTab();
   // 후기 작성 직후 열려있던 루틴 상세/피드 화면이 있으면 버튼을 바로 회색으로 갱신
   if (typeof reviewedRoutineId==='number') {
     if (_isOverlayOpen('routineDetailOverlay')) openRoutineDetail(reviewedRoutineId);
@@ -8826,17 +8827,38 @@ function _surveyBtnHtml(r, pad) {
   if (st === 'open') return `<button onclick="openSurvey(${r.id})" style="flex:1;padding:${pad}px 8px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📋 설문 +10N</button>`;
   return '';
 }
+// 루틴 마무리 카드(2026-12-23) — 후기·만족도를 한 카드에.
+// 마지막 날은 그날 인증을 끝낸 뒤에만, 끝난 다음 날부터 6일 동안은 인증과 상관없이 보임.
+// 둘 다 냈으면 카드 없음. (만족도 서버 기준은 그대로: 마지막 날~+6일)
+function _finishPhase(r) {
+  if (!currentUser || state.currentRole !== 'youth' || _isObserver() || !r) return null;
+  const me = (r.participants || []).find(p => p.userId === currentUser.id);
+  if (!me) return null;
+  const end = _personalPeriod(r, me).endDate;
+  if (!end) return null;
+  const today = _todayStr();
+  if (today === end) return r.todayCert ? 'lastday' : null;
+  if (today > end && today <= _addDays(end, 6)) return 'after';
+  return null;
+}
 function _surveyCardsHtml() {
-  const list = (state.routines || []).filter(r => _surveyState(r) === 'open');
+  const list = (state.routines || []).filter(r => _finishPhase(r));
   return list.map(r => {
+    const phase = _finishPhase(r);
+    const sv = _surveyState(r);
+    const hasReview = (state.posts || []).some(p => p.routineId === r.id && p.authorId === currentUser.id && p.type === 'review');
+    if (hasReview && sv !== 'open') return '';
     const left = _surveyDaysLeft(r);
-    return `<div class="sv-card" onclick="openSurvey(${r.id})" style="display:flex;align-items:center;gap:12px;margin:12px 16px 4px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#2E33BC,#4B50D4);color:#fff;cursor:pointer;">
-      <div style="font-size:26px;flex-shrink:0;">📋</div>
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji||''} ${r.title} 만족도 조사</div>
-        <div style="font-size:11.5px;opacity:.8;margin-top:2px;">1분이면 끝나요 · ${left > 0 ? left + '일 남았어요' : '오늘까지예요'}</div>
-      </div>
-      <span style="flex-shrink:0;background:#fff;color:#2E33BC;font-size:12px;font-weight:700;padding:7px 12px;border-radius:10px;">+10N</span>
+    const on = 'flex:1;text-align:center;background:#fff;color:#2E33BC;border:none;font-size:13px;font-weight:700;padding:10px 6px;border-radius:10px;cursor:pointer;font-family:inherit;';
+    const off = 'flex:1;text-align:center;background:rgba(255,255,255,.25);color:rgba(255,255,255,.85);border:none;font-size:13px;font-weight:700;padding:10px 6px;border-radius:10px;cursor:default;font-family:inherit;';
+    const head = phase === 'lastday'
+      ? `<div style="font-size:26px;flex-shrink:0;">🎉</div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;">마지막 인증 완료! 수고했어요</div><div style="font-size:11.5px;opacity:.85;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji||''} ${_escHtml(r.title)} · 후기와 만족도를 남겨 주세요</div></div>`
+      : `<div style="font-size:26px;flex-shrink:0;">🏅</div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_escHtml(r.title)}, 끝까지 함께했어요</div><div style="font-size:11.5px;opacity:.85;margin-top:2px;">${sv === 'open' ? '만족도는 1분이면 끝나요 · ' + (left > 0 ? left + '일 남았어요' : '오늘까지예요') : '후기를 남겨 주세요'}</div></div>`;
+    const revBtn = hasReview ? `<button disabled style="${off}">✍️ 후기 작성완료</button>` : `<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="${on}">✍️ 후기 쓰기</button>`;
+    const svBtn = sv === 'open' ? `<button onclick="openSurvey(${r.id})" style="${on}">📋 만족도 +10N</button>` : sv === 'done' ? `<button disabled style="${off}">📋 만족도 완료</button>` : '';
+    return `<div class="sv-card" style="margin:12px 16px 4px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#2E33BC,#4B50D4);color:#fff;">
+      <div style="display:flex;align-items:center;gap:12px;">${head}</div>
+      <div style="display:flex;gap:8px;margin-top:12px;">${revBtn}${svBtn}</div>
     </div>`;
   }).join('');
 }
