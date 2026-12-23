@@ -145,7 +145,8 @@ Deno.serve(async (req) => {
   if (!fromService) {
     const { data: { user }, error } = await supabase.auth.getUser(token);
     if (error || !user || !ADMINS.includes(user.email ?? "")) {
-      return json(403, { error: "관리자만 발송할 수 있어요" });
+      // 원인 구분용(2026-12-23): 로그인 확인 실패인지, 관리자 아닌 계정인지
+      return json(403, { error: "관리자만 발송할 수 있어요", reason: error ? `로그인 확인 실패: ${error.message}` : !user ? "로그인 정보 없음" : `관리자 아닌 계정: ${user.email}` });
     }
   }
 
