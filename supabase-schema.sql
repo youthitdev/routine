@@ -7050,3 +7050,59 @@ BEGIN
   END LOOP;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+
+-- =====================================================
+-- [마이그레이션 2026-12-23e] OT·공유회 1시간 전 알림톡이 안 가던 오류 수정
+-- · send_meeting_soon_notices() 안의 변수 이름 link가 notifications 표의 link 칸과 겹쳐서
+--   모임 1시간 전이 되는 순간 "column reference link is ambiguous" 오류로 통째로 실패(알림톡·푸시 모두 취소됨)
+-- · 변수 이름을 v_link로 바꾸고 표 칸은 notifications.link로 명확히 씀. 예약 작업(10분마다)은 그대로
+-- =====================================================
+CREATE OR REPLACE FUNCTION send_meeting_soon_notices()
+RETURNS void AS $$
+DECLARE
+  r record;
+  m record;
+  mtype text;
+  at_ts timestamptz;
+  v_link text;
+  label text;
+  ttl text;
+BEGIN
+  FOR r IN
+    SELECT id, title, led_by, kickoff_at, closing_at, kickoff_link, closing_link, meeting_link
+    FROM routines
+    WHERE coalesce(archived, false) = false
+      AND status IN ('recruit', 'active')
+      AND ((kickoff_at BETWEEN now() + interval '50 minutes' AND now() + interval '70 minutes')
+        OR (closing_at BETWEEN now() + interval '50 minutes' AND now() + interval '70 minutes'))
+  LOOP
+    FOREACH mtype IN ARRAY ARRAY['kickoff', 'closing'] LOOP
+      at_ts := CASE mtype WHEN 'kickoff' THEN r.kickoff_at ELSE r.closing_at END;
+      v_link := coalesce(nullif(CASE mtype WHEN 'kickoff' THEN r.kickoff_link ELSE r.closing_link END, ''), nullif(r.meeting_link, ''));
+      CONTINUE WHEN at_ts IS NULL OR v_link IS NULL
+        OR at_ts NOT BETWEEN now() + interval '50 minutes' AND now() + interval '70 minutes';
+      label := CASE mtype WHEN 'kickoff' THEN '오리엔테이션' ELSE '공유회' END;
+      FOR m IN
+        SELECT user_id FROM routine_participants
+        WHERE routine_id = r.id AND status = 'approved' AND user_id IS DISTINCT FROM r.led_by
+      LOOP
+        PERFORM notify_alimtalk(m.user_id, 'meeting_soon', r.id, mtype);
+      END LOOP;
+      IF r.led_by IS NOT NULL THEN
+        PERFORM notify_alimtalk(r.led_by, 'meeting_soon', r.id, mtype); -- 담당 끗짱도 알림톡(2026-12-09c)
+        ttl := '⏰ 1시간 뒤 ' || label || '이 시작돼요';
+        IF NOT EXISTS (
+          SELECT 1 FROM notifications
+          WHERE user_id = r.led_by AND title = ttl AND notifications.link = '/routine/?routine=' || r.id
+            AND created_at > now() - interval '3 hours'
+        ) THEN
+          PERFORM notify_push(r.led_by, ttl,
+            '"' || r.title || '" ' || to_char(at_ts AT TIME ZONE 'Asia/Seoul', 'HH24:MI') || ' — 줌 링크를 확인해 주세요.',
+            '/routine/?routine=' || r.id);
+        END IF;
+      END IF;
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

@@ -2327,3 +2327,4 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 웹(index.html): `_NP()`·`_npBoot`·`_npEnable`·`_npDisable`·`_npOpenUrl`. 토큰은 push_subscriptions에 endpoint 'apns:…'/'fcm:…'(p256dh·auth '-')로 저장 → 기존 「구독 있으면 푸시」 조건들 그대로 동작. 웹 알림 켜기·끄기·배너가 앱에서는 앱 알림으로. 알림 누르면 `_notifNavigate`(서비스워커 메시지 처리와 공용)
 - send-push: endpoint 앞부분으로 APNs(ES256 JWT, 운영→개발 서버 재시도)/FCM v1(서비스 계정 JWT) 발송, 만료 토큰 정리. 시크릿 APNS_KEY·APNS_KEY_ID·APNS_TEAM_ID·FCM_SERVICE_ACCOUNT 필요. 배포는 사용자
 - 2026-12-23 아이폰 앱 알림 실제 수신 확인(TestFlight 빌드 5, 관리자 화면 발송). 빌드 3은 aps-environment 빠져서 실패 → archive 뒤 ad-hoc codesign으로 entitlements 넣는 순서를 hankkut-app README에 기록. 카카오 로그인 앱 안에서 열리게(allowNavigation kakao). 안드로이드 aab 3번 확인 대기
+- 2026-12-23e 실행 완료: send_meeting_soon_notices() 변수 link → v_link(notifications.link와 겹쳐 1시간 전 알림톡이 오류로 통째 실패하던 문제). 다음 OT·공유회 때 cron.job_run_details로 succeeded·alimtalk_log 확인 필요
