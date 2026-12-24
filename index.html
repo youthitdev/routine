@@ -1033,11 +1033,12 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
               <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;">내 나다움 포인트</div>
               <div style="font-size:24px;font-weight:700;color:white;margin-bottom:4px;"><span class="nadaeum-val">0N</span></div>
               <div onclick="event.stopPropagation();const d=document.getElementById('myPtHow');const o=d.style.display==='none';d.style.display=o?'':'none';this.querySelector('b').textContent=o?'▴':'▾';" style="display:inline-flex;align-items:center;gap:3px;font-size:11px;color:rgba(255,255,255,0.85);cursor:pointer;padding:2px 0;">ⓘ 포인트 모으는 방법 <b style="font-weight:400;">▾</b></div>
-              <div id="myPtHow" style="display:none;font-size:10.5px;color:rgba(255,255,255,0.8);line-height:1.55;margin-top:4px;">인증 1일 1회 +10N · OT·공유회 참석 각 +50N · 댓글 1개 +1N(하루 5개) · 후기 +20N · 만족도 조사 +10N (루틴 1번에 최대 355N)<br>🎁 300N = 문화상품권 2만 원 · 포인트는 적립 후 3개월 동안 남아 있어요</div>
+              <div id="myPtHow" style="display:none;font-size:10.5px;color:rgba(255,255,255,0.8);line-height:1.55;margin-top:4px;">인증 1일 1회 +10N · OT·공유회 참석 각 +50N · 댓글 1개 +1N(하루 5개) · 후기 +20N · 만족도 조사 +10N (루틴 1번에 최대 355N)<br>📦 루틴에서 받는 포인트(인증·댓글·OT·공유회·댓글왕)는 적립 예정으로 쌓였다가, 루틴이 끝나고 만족도 조사를 내면 한 번에 들어와요 (7일 안에 안 내면 사라져요)<br>🎁 300N = 문화상품권 2만 원 · 포인트는 적립 후 3개월 동안 남아 있어요</div>
             </div>
             <button onclick="openShop()" style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 20px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;"><span style="font-size:28px;line-height:1;">🎁</span>상점</button>
           </div>
           <div id="myImpactCard" style="display:none;"></div>
+          <div id="myPendingCard" style="display:none;"></div>
           <div id="myExpiryBanner" style="display:none;background:#FFF3CD;border-radius:12px;padding:10px 14px;font-size:12px;color:#856404;line-height:1.5;"></div>
           </div>
           <div class="my-main">
@@ -1558,7 +1559,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;">내 나다움 포인트</div>
         <div style="font-size:22px;font-weight:700;color:white;" id="shopMyNadaeum">0N</div>
         <div onclick="const d=document.getElementById('shopPtHow');const o=d.style.display==='none';d.style.display=o?'':'none';this.querySelector('b').textContent=o?'▴':'▾';" style="display:inline-flex;align-items:center;gap:3px;font-size:11px;color:rgba(255,255,255,0.85);cursor:pointer;padding:2px 0;margin-top:2px;">ⓘ 포인트 모으는 방법 <b style="font-weight:400;">▾</b></div>
-        <div id="shopPtHow" style="display:none;font-size:10.5px;color:rgba(255,255,255,0.8);line-height:1.55;margin-top:4px;">인증 1일 1회 +10N · OT·공유회 참석 각 +50N · 댓글 1개 +1N(하루 5개) · 후기 +20N · 만족도 조사 +10N (루틴 1번에 최대 355N)<br>🎁 300N = 문화상품권 2만 원 · 포인트는 적립 후 3개월 동안 남아 있어요</div>
+        <div id="shopPtHow" style="display:none;font-size:10.5px;color:rgba(255,255,255,0.8);line-height:1.55;margin-top:4px;">인증 1일 1회 +10N · OT·공유회 참석 각 +50N · 댓글 1개 +1N(하루 5개) · 후기 +20N · 만족도 조사 +10N (루틴 1번에 최대 355N)<br>📦 루틴에서 받는 포인트(인증·댓글·OT·공유회·댓글왕)는 적립 예정으로 쌓였다가, 루틴이 끝나고 만족도 조사를 내면 한 번에 들어와요 (7일 안에 안 내면 사라져요)<br>🎁 300N = 문화상품권 2만 원 · 포인트는 적립 후 3개월 동안 남아 있어요</div>
       </div>
       <div id="shopExpiryBanner" style="display:none;background:#FFF3CD;border-radius:12px;padding:10px 14px;font-size:12px;color:#856404;line-height:1.5;"></div>
       <div style="margin-top:10px;padding:10px 14px;background:#F4F5FF;border-radius:12px;font-size:12px;color:#3D3DC8;line-height:1.5;">📦 상품권은 <b>매달 15일쯤, 말일쯤</b> 두 번 모아서 보내 드려요.<br><span style="color:#666;">오늘 신청하면 <b id="shopShipDay"></b> 받을 수 있어요.</span></div>
@@ -3287,6 +3288,7 @@ async function loadMySurveys() {
   if (error || !currentUser || currentUser.id !== uid) return;   // 실패하면 지금 아는 것 유지
   state.mySurveys = new Set((data || []).map(x => x.routine_id));
   _renderHomeFinish();
+  loadPendingPoints().catch(() => {});
 }
 async function loadLetters() {
   loadMySurveys().catch(() => {});
@@ -3686,7 +3688,7 @@ function switchTab(tab) {
   }
   else if(tab==='cert') { _hideGuestPrompt('cert'); renderCertTab(); }
   else if(tab==='comm') { renderComm('all'); markCommSeen(); }
-  else if(tab==='my') { _hideGuestPrompt('my'); renderMy(); refreshExpiryBanner(); renderMyImpact().catch(()=>{}); refreshVerifyStatus().then(()=>renderVerifyCard()); loadBadges().then(renderBadges); }
+  else if(tab==='my') { _hideGuestPrompt('my'); renderMy(); refreshExpiryBanner(); renderMyImpact().catch(()=>{}); loadPendingPoints().catch(()=>{}); refreshVerifyStatus().then(()=>renderVerifyCard()); loadBadges().then(renderBadges); }
   _navPushTab(tab, false);
 }
 // MY탭에 올 때마다 인증 상태를 서버에서 다시 확인 — 로그인 이후 관리자가 승인/반려했으면 재로그인 없이도 최신화
@@ -3820,6 +3822,40 @@ function _completedRoutineCardHtml(r) {
 // 프로필 테두리(completion_counts)와 같은 기준. 자유루틴은 개인 기간이 끝났으면 그대로 인정
 // 나다움 새 지급 기준(2027-01-01 이후 시작하는 기간제 루틴): 인증 즉시 지급 + OT·공유회 참석 50N (마이그레이션 2026-12-23c)
 function _newPointRule(r) { return !!(r && !r.isFree && r.startDate && r.startDate >= '2027-01-01'); }
+// 적립 예정(2026-12-24g): 새 기준 루틴에서 청소년이 받는 루틴 포인트는 쌓아 뒀다가 만족도 조사를 내면 한 번에 지급
+function _heldRule(r) { return _newPointRule(r) && r.nadaeumEnabled !== false && state.currentRole === 'youth' && state.loginType !== 'both' && !_isObserver(); }
+async function loadPendingPoints() {
+  if (!currentUser || state.currentRole !== 'youth') { state.pendingPts = {}; return; }
+  const uid = currentUser.id;
+  const { data, error } = await sb.from('nadaeum_pending').select('routine_id,amount').eq('user_id', uid).eq('status', 'pending');
+  if (error || !currentUser || currentUser.id !== uid) return;
+  const m = {}; (data || []).forEach(x => { m[x.routine_id] = (m[x.routine_id] || 0) + x.amount; });
+  state.pendingPts = m;
+  renderMyPending(); _renderHomeFinish();
+}
+const _pendOf = id => (state.pendingPts || {})[id] || 0;
+// MY: 루틴별 적립 예정
+function renderMyPending() {
+  const el = document.getElementById('myPendingCard'); if (!el) return;
+  const ids = Object.keys(state.pendingPts || {}).map(Number).filter(id => _pendOf(id) > 0);
+  if (!ids.length || state.currentRole !== 'youth') { el.style.display = 'none'; return; }
+  const tot = ids.reduce((a, id) => a + _pendOf(id), 0);
+  el.style.display = '';
+  el.innerHTML = `<div style="background:#fff;border:1.5px solid #E3E5FA;border-radius:14px;padding:12px 14px;margin-top:8px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:13px;font-weight:800;color:#2E33BC;">🎁 적립 예정 나다움</span><span style="font-size:16px;font-weight:800;color:#2E33BC;">${tot}N</span></div>
+    <div style="font-size:11.5px;color:#888;margin:3px 0 8px;">루틴이 끝나고 만족도 조사를 내면 +10N과 함께 한 번에 들어와요</div>
+    ${ids.map(id => { const r = (state.routines || []).find(x => x.id === id); const sv = _surveyState(r);
+      const me = r && (r.participants || []).find(p => p.userId === currentUser.id);
+      const end = me ? _personalPeriod(r, me).endDate : null;
+      const right = sv === 'open'
+        ? `<button onclick="openSurvey(${id})" style="border:none;background:#2E33BC;color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:6px 10px;cursor:pointer;font-family:inherit;">만족도 내고 받기</button>`
+        : `<span style="font-size:11.5px;color:#999;">${end ? _kstMD(end + 'T00:00:00+09:00') + ' 끝나면' : '진행 중'}</span>`;
+      return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f0f0f4;">
+        <div style="flex:1;min-width:0;"><div style="font-size:12.5px;font-weight:600;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r ? _escHtml((r.emoji || '') + ' ' + r.title) : '루틴'}</div>
+        <div style="font-size:11px;color:${sv === 'open' ? '#E05A00' : '#aaa'};">${sv === 'open' ? _kstMD(_addDays(end, 6) + 'T00:00:00+09:00') + '까지 안 내면 사라져요' : '모으는 중'}</div></div>
+        <b style="font-size:13px;color:#2E33BC;">${_pendOf(id)}N</b>${right}</div>`; }).join('')}
+  </div>`;
+}
 function _myAchievedRoutines() {
   return _myCompletedRoutines().filter(r => {
     if (r.isFree) return true;
@@ -5672,7 +5708,7 @@ function openRoutineDetail(id) {
   ${(r.certGuide||r.exampleImageUrl)?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
   ${r.certGuide?`<div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:${r.exampleImageUrl?'10':'16'}px;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;">${r.certGuide}</div>`:''}
   ${r.exampleImageUrl?`<img src="${r.exampleImageUrl}" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;">`:''}`:''}
-  ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':(_newPointRule(r)?` · 인증할 때마다 나다움 <b>+${r.certPointAmount}N</b>(하루 1번) · OT·공유회 참석 각 <b>+50N</b>`:` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`)}</div>`:''}`;
+  ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':(_newPointRule(r)?` · 인증할 때마다 나다움 <b>+${r.certPointAmount}N</b>(하루 1번) · OT·공유회 참석 각 <b>+50N</b> 적립 예정 → 루틴이 끝나고 만족도 조사를 내면 한 번에 지급`:` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`)}</div>`:''}`;
   const isPending = (state.youth.pendingRoutines||[]).includes(r.id);
   const rejectReason = (state.youth.rejectedRoutines||{})[r.id];
   const isRejectedApp = !isPending && rejectReason !== undefined;
@@ -6446,7 +6482,14 @@ async function _submitCertInner() {
     renderNadaeum();
     const amountEl = document.getElementById('certNadaeumAmount');
     const noteEl = document.getElementById('certNadaeumNote');
-    if (_newPointRule(certR)) {
+    if (_heldRule(certR)) {
+      const before = _pendOf(certR.id);
+      await loadPendingPoints().catch(() => {});
+      const add = _pendOf(certR.id) - before;
+      amountEl.textContent = add > 0 ? `+${add} 나다움 적립 예정` : '오늘 포인트는 이미 쌓였어요';
+      noteEl.textContent = add > 0 ? `지금까지 ${_pendOf(certR.id)}N · 만족도 조사를 내면 한 번에 받아요` : '인증 포인트는 하루 1번이에요';
+    }
+    else if (_newPointRule(certR)) {
       amountEl.textContent = gained > 0 ? `+${gained} 나다움` : '오늘 포인트는 이미 받았어요';
       noteEl.textContent = gained > 0 ? '바로 들어왔어요' : '인증 포인트는 하루 1번이에요';
     }
@@ -8185,7 +8228,7 @@ function openKRoutineDetail(routineId) {
     ${(r.certGuide||r.exampleImageUrl)?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
     ${r.certGuide?`<div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:${r.exampleImageUrl?'10':'16'}px;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;">${r.certGuide}</div>`:''}
     ${r.exampleImageUrl?`<img src="${r.exampleImageUrl}" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;">`:''}`:''}
-    ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':(_newPointRule(r)?` · 인증할 때마다 나다움 <b>+${r.certPointAmount}N</b>(하루 1번) · OT·공유회 참석 각 <b>+50N</b>`:` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`)}</div>`:''}
+    ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':(_newPointRule(r)?` · 인증할 때마다 나다움 <b>+${r.certPointAmount}N</b>(하루 1번) · OT·공유회 참석 각 <b>+50N</b> 적립 예정 → 루틴이 끝나고 만족도 조사를 내면 한 번에 지급`:` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`)}</div>`:''}
     <div style="font-size:13px;font-weight:600;color:#111;margin-bottom:8px;">
       ${canSeePeople?`신청자 목록 <span style="font-size:12px;color:#888;font-weight:400;">(${applicants.length}명 / 최대 ${r.maxPeople}명)</span>`:`참여 인원 <span style="font-size:12px;color:#888;font-weight:400;">(${approved.length}명 / 최대 ${r.maxPeople}명)</span>`}
     </div>
@@ -9253,10 +9296,12 @@ function _surveyCardsHtml(where) {
     const on = 'flex:1;text-align:center;background:#fff;color:#2E33BC;border:none;font-size:13px;font-weight:700;padding:9px 6px;border-radius:10px;cursor:pointer;font-family:inherit;';
     const off = 'flex:1;text-align:center;background:rgba(255,255,255,.25);color:rgba(255,255,255,.85);border:none;font-size:13px;font-weight:700;padding:9px 6px;border-radius:10px;cursor:default;font-family:inherit;';
     const revBtn = hasReview ? `<button disabled style="${off}">✓ 후기 완료</button>` : `<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="${on}">✍️ 후기 +20N</button>`;
-    const svBtn = sv === 'open' ? `<button onclick="openSurvey(${r.id})" style="${on}">📋 만족도 +10N</button>` : sv === 'done' ? `<button disabled style="${off}">✓ 만족도 완료</button>` : '';
+    const pend = _pendOf(r.id);
+    const svBtn = sv === 'open' ? `<button onclick="openSurvey(${r.id})" style="${on}">📋 만족도 ${pend ? (pend + 10) + 'N 받기' : '+10N'}</button>` : sv === 'done' ? `<button disabled style="${off}">✓ 만족도 완료</button>` : '';
     return `<div class="sv-card" style="position:relative;margin:${where === 'home' ? '12px 0 0' : '12px 16px 4px'};padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#2E33BC,#4B50D4);color:#fff;">
       <button onclick="hideFinishCard(${r.id})" aria-label="닫기" style="position:absolute;top:2px;right:2px;width:34px;height:34px;border:none;background:none;color:rgba(255,255,255,.7);font-size:13px;line-height:1;padding:0;cursor:pointer;">✕</button>
       <div style="font-size:14px;font-weight:700;padding-right:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🏅 ${_escHtml(r.title)}</div>
+      ${pend && sv === 'open' ? `<div style="font-size:12px;opacity:.9;margin-top:3px;">🎁 이 루틴에서 모은 <b>${pend}N</b>이 기다리고 있어요</div>` : ''}
       <div style="display:flex;gap:8px;margin-top:10px;">${revBtn}${svBtn}</div>
     </div>`;
   }).join('');
@@ -9366,12 +9411,15 @@ async function submitSurvey() {
     return;
   }
   const rid = _svRoutineId;
+  const _pend = _pendOf(rid);
   (state.mySurveys = state.mySurveys || new Set()).add(rid);
+  if (state.pendingPts) delete state.pendingPts[rid];
+  renderMyPending();
   closeOverlay('surveyOverlay');
   const { data: fp } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
-  state.youth.nadaeum = fp?.nadaeum ?? prev + 10;
+  state.youth.nadaeum = fp?.nadaeum ?? prev + 10 + _pend;
   renderNadaeum();
-  alert('설문을 보내 줘서 고마워요! 나다움 +10N이 들어왔고, 끗짱에게 한마디도 전달했어요 💌');
+  alert(_pend ? `설문을 보내 줘서 고마워요! 🎁 이 루틴에서 모은 ${_pend}N + 설문 10N, 모두 ${_pend + 10}N이 들어왔어요.\n끗짱에게 한마디도 전달했어요 💌` : '설문을 보내 줘서 고마워요! 나다움 +10N이 들어왔고, 끗짱에게 한마디도 전달했어요 💌');
   loadLetters().catch(() => {});
   _renderHomeFinish();
   if (document.getElementById('page-cert')?.classList.contains('active')) renderCertTab();

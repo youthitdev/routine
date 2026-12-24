@@ -7384,3 +7384,260 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+-- ════════ 2026-12-24g: 루틴 포인트 「적립 예정」 → 만족도 조사를 내면 한 번에 지급
+-- · 대상: 청소년이 2027-01-01 이후 시작한 기간제 루틴(자유 루틴 X, 포인트 꺼진 루틴 X)에서 받는 포인트
+--   = 인증, 그 루틴 인증글 댓글, OT·공유회 참석, 댓글왕
+-- · 만족도 조사를 내면: 적립 예정 전부 + 만족도 +10N 지급
+-- · 설문 기간(마지막 날부터 7일)이 지나도록 안 내면 적립 예정은 전부 소멸. 마지막 날 20시에 알림
+-- · 끗짱·관리자·참관·자유 루틴·예전 루틴은 지금처럼 바로 지급
+CREATE TABLE IF NOT EXISTS nadaeum_pending (
+  id          bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  user_id     uuid   NOT NULL REFERENCES auth.users ON DELETE CASCADE,
+  routine_id  bigint NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+  amount      int    NOT NULL,
+  reason      text   NOT NULL,
+  status      text   NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'released', 'expired')),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  settled_at  timestamptz
+);
+CREATE INDEX IF NOT EXISTS nadaeum_pending_user_routine ON nadaeum_pending (user_id, routine_id);
+ALTER TABLE nadaeum_pending ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS np_select ON nadaeum_pending;
+CREATE POLICY np_select ON nadaeum_pending FOR SELECT USING (auth.uid() = user_id OR is_admin());
+
+-- 루틴 포인트 주기: 적립 예정으로 둘지, 바로 줄지 여기서 정함
+CREATE OR REPLACE FUNCTION _routine_points(p_user uuid, p_routine bigint, p_amount int, p_reason text) RETURNS text AS $$
+DECLARE r record; e date; today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  IF coalesce(p_amount, 0) = 0 THEN RETURN 'none'; END IF;
+  SELECT start_date, is_free INTO r FROM routines WHERE id = p_routine;
+  IF r.start_date IS NOT NULL AND r.start_date >= DATE '2027-01-01' AND NOT coalesce(r.is_free, false)
+     AND EXISTS (SELECT 1 FROM profiles WHERE id = p_user AND role = 'youth')
+     AND EXISTS (SELECT 1 FROM routine_participants WHERE routine_id = p_routine AND user_id = p_user AND status = 'approved')
+     AND NOT EXISTS (SELECT 1 FROM routine_surveys WHERE routine_id = p_routine AND user_id = p_user) THEN
+    e := survey_end_date(p_routine, p_user);
+    IF e IS NOT NULL AND today > e + 6 THEN
+      INSERT INTO nadaeum_pending(user_id, routine_id, amount, reason, status, settled_at) VALUES (p_user, p_routine, p_amount, p_reason, 'expired', now());
+      RETURN 'expired';
+    END IF;
+    INSERT INTO nadaeum_pending(user_id, routine_id, amount, reason) VALUES (p_user, p_routine, p_amount, p_reason);
+    RETURN 'pending';
+  END IF;
+  PERFORM _mark_nadaeum_trusted();
+  UPDATE profiles SET nadaeum = nadaeum + p_amount WHERE id = p_user;
+  INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (p_user, p_amount, p_reason);
+  RETURN 'paid';
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION _routine_points(uuid, bigint, int, text) FROM PUBLIC, anon, authenticated;
+
+-- ① 인증
+CREATE OR REPLACE FUNCTION on_cert_nadaeum_payout()
+RETURNS TRIGGER AS $$
+DECLARE
+  cnt int; r_start date; r_end date; r_title text; r_is_free boolean; r_enabled boolean;
+  r_ratio int; r_point int; day_count int; cert_goal int; paid boolean;
+BEGIN
+  SELECT count(*) INTO cnt FROM certifications WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+  SELECT start_date, end_date, title, is_free, completion_ratio_pct, cert_point_amount, nadaeum_enabled
+    INTO r_start, r_end, r_title, r_is_free, r_ratio, r_point, r_enabled FROM routines WHERE id = NEW.routine_id;
+  IF r_is_free OR NOT coalesce(r_enabled, true) THEN RETURN NEW; END IF;
+  -- 새 기준(2027-01-01 이후 시작): 인증할 때마다, 하루 1번만 → 청소년은 적립 예정
+  IF r_start IS NOT NULL AND r_start >= DATE '2027-01-01' THEN
+    IF EXISTS (SELECT 1 FROM certifications c
+                WHERE c.routine_id = NEW.routine_id AND c.user_id = NEW.user_id AND c.id <> NEW.id
+                  AND (c.created_at AT TIME ZONE 'Asia/Seoul')::date = (NEW.created_at AT TIME ZONE 'Asia/Seoul')::date) THEN
+      RETURN NEW;
+    END IF;
+    PERFORM _routine_points(NEW.user_id, NEW.routine_id, coalesce(r_point, 10), '루틴 인증 · ' || coalesce(r_title, ''));
+    RETURN NEW;
+  END IF;
+  -- 예전 기준(그대로): 완주 기준 달성 시 일괄 지급, 이후 인증마다
+  day_count := GREATEST(1, COALESCE((r_end - r_start), 20) + 1);
+  cert_goal := GREATEST(1, FLOOR(day_count * r_ratio / 100.0)::int);
+  SELECT nadaeum_paid INTO paid FROM routine_participants WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+  IF paid THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + r_point WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, r_point, '루틴 인증 (완주 후 추가 인증)');
+  ELSIF cnt >= cert_goal THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + (cnt * r_point) WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, cnt * r_point, '루틴 완주 기준 달성 (인증 ' || cnt || '회 적립분 일괄 지급)');
+    UPDATE routine_participants SET nadaeum_paid = true WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+    PERFORM notify_push(NEW.user_id, '🎉 완주 기준 달성!',
+      '"' || coalesce(r_title, '루틴') || '"에서 나다움 ' || (cnt * r_point) || 'N이 지급됐어요. 상점에서 리워드로 교환해보세요!');
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ② 댓글(+1N, 하루 5개 — 바로 받은 것 + 적립 예정 합쳐서 셈)
+CREATE OR REPLACE FUNCTION award_comment_nadaeum() RETURNS TRIGGER AS $$
+DECLARE today_count int; r_enabled boolean; rid bigint;
+BEGIN
+  IF EXISTS (SELECT 1 FROM profiles WHERE id = NEW.user_id AND role = 'observer') THEN RETURN NEW; END IF;
+  IF TG_TABLE_NAME = 'cert_comments' THEN
+    SELECT r.nadaeum_enabled, r.id INTO r_enabled, rid
+      FROM certifications c JOIN routines r ON r.id = c.routine_id WHERE c.id = NEW.cert_id;
+    IF NOT coalesce(r_enabled, true) THEN RETURN NEW; END IF;
+  END IF;
+  SELECT (SELECT count(*) FROM nadaeum_log WHERE user_id = NEW.user_id AND reason = '댓글 작성' AND created_at >= date_trunc('day', now()))
+       + (SELECT count(*) FROM nadaeum_pending WHERE user_id = NEW.user_id AND reason = '댓글 작성' AND created_at >= date_trunc('day', now()))
+    INTO today_count;
+  IF today_count < 5 THEN
+    IF rid IS NOT NULL THEN
+      PERFORM _routine_points(NEW.user_id, rid, 1, '댓글 작성');
+    ELSE
+      PERFORM _mark_nadaeum_trusted();
+      UPDATE profiles SET nadaeum = nadaeum + 1 WHERE id = NEW.user_id;
+      INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, 1, '댓글 작성');
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ③ OT·공유회 참석(+50N). 취소하면 적립 예정이었으면 그걸 지우고, 이미 받았으면 차감
+CREATE OR REPLACE FUNCTION on_meeting_attendance_points() RETURNS trigger AS $$
+DECLARE r record; lbl text; pid bigint;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT title, start_date, is_free, nadaeum_enabled INTO r FROM routines WHERE id = NEW.routine_id;
+    IF r.start_date IS NOT NULL AND r.start_date >= DATE '2027-01-01'
+       AND NOT coalesce(r.is_free, false) AND coalesce(r.nadaeum_enabled, true) THEN
+      NEW.points := 50;
+      lbl := CASE NEW.meeting WHEN 'kickoff' THEN 'OT 참석' ELSE '공유회 참석' END;
+      PERFORM _routine_points(NEW.user_id, NEW.routine_id, 50, lbl || ' · ' || coalesce(r.title, ''));
+    ELSE
+      NEW.points := 0;
+    END IF;
+    RETURN NEW;
+  ELSE
+    IF coalesce(OLD.points, 0) > 0 THEN
+      SELECT title INTO r FROM routines WHERE id = OLD.routine_id;
+      lbl := CASE OLD.meeting WHEN 'kickoff' THEN 'OT 참석' ELSE '공유회 참석' END;
+      SELECT id INTO pid FROM nadaeum_pending
+       WHERE user_id = OLD.user_id AND routine_id = OLD.routine_id AND reason = lbl || ' · ' || coalesce(r.title, '') AND status = 'pending'
+       ORDER BY id DESC LIMIT 1;
+      IF pid IS NOT NULL THEN
+        DELETE FROM nadaeum_pending WHERE id = pid;
+      ELSE
+        PERFORM _mark_nadaeum_trusted();
+        UPDATE profiles SET nadaeum = greatest(0, nadaeum - OLD.points) WHERE id = OLD.user_id;
+        INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (OLD.user_id, -OLD.points, lbl || ' 취소 · ' || coalesce(r.title, ''));
+      END IF;
+    END IF;
+    RETURN OLD;
+  END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- ④ 댓글왕(루틴 끝난 다음 날)
+CREATE OR REPLACE FUNCTION award_comment_kings()
+RETURNS void AS $$
+DECLARE
+  r record; k record; top int; st text;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  FOR r IN
+    SELECT id, title, led_by, comment_king_points AS pts FROM routines
+    WHERE comment_king_enabled AND comment_king_awarded_at IS NULL
+      AND coalesce(is_free, false) = false
+      AND status IS DISTINCT FROM 'cancelled'
+      AND end_date IS NOT NULL AND end_date < today
+    FOR UPDATE SKIP LOCKED
+  LOOP
+    CREATE TEMP TABLE IF NOT EXISTS _ck(user_id uuid, n int) ON COMMIT DROP;
+    TRUNCATE _ck;
+    INSERT INTO _ck
+      SELECT cc.user_id, count(*)::int FROM cert_comments cc
+        JOIN certifications c ON c.id = cc.cert_id
+       WHERE c.routine_id = r.id
+         AND EXISTS (SELECT 1 FROM routine_participants rp WHERE rp.routine_id = r.id AND rp.user_id = cc.user_id AND rp.status = 'approved')
+         AND cc.user_id IS DISTINCT FROM r.led_by
+         AND cc.user_id NOT IN (SELECT admin_user_ids())
+       GROUP BY cc.user_id;
+    SELECT max(n) INTO top FROM _ck;
+    IF coalesce(top, 0) > 0 AND r.pts > 0 THEN
+      FOR k IN SELECT user_id FROM _ck WHERE n = top LOOP
+        INSERT INTO comment_kings(routine_id, user_id, comment_count, points)
+          VALUES (r.id, k.user_id, top, r.pts) ON CONFLICT (routine_id, user_id) DO NOTHING;
+        IF NOT FOUND THEN CONTINUE; END IF;
+        st := _routine_points(k.user_id, r.id, r.pts, '댓글왕 · ' || r.title);
+        BEGIN
+          PERFORM notify_push(k.user_id, '👑 댓글왕이 됐어요!',
+            '"' || r.title || '" 루틴에서 댓글 ' || top || '개로 댓글왕! 나다움 ' || r.pts || 'N' ||
+            CASE WHEN st = 'pending' THEN '이 적립 예정에 쌓였어요. 만족도 조사를 내면 한 번에 받아요.' ELSE '을 드렸어요.' END,
+            '/routine/?routine=' || r.id);
+        EXCEPTION WHEN OTHERS THEN
+          RAISE WARNING '댓글왕 알림 실패(무시): %', SQLERRM;
+        END;
+      END LOOP;
+    END IF;
+    UPDATE routines SET comment_king_awarded_at = now() WHERE id = r.id;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION award_comment_kings() FROM PUBLIC, anon, authenticated;
+
+-- ⑤ 만족도 조사 → 적립 예정 전부 + 10N 지급
+CREATE OR REPLACE FUNCTION on_routine_survey() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint; tot int; ttl text;
+BEGIN
+  INSERT INTO letters(from_user_id, routine_id, content) VALUES (NEW.user_id, NEW.routine_id, btrim(NEW.letter));
+  IF NEW.impact IS NOT NULL THEN
+    INSERT INTO impact_checks(user_id, routine_id, kind, answers) VALUES (NEW.user_id, NEW.routine_id, 'post', NEW.impact)
+    ON CONFLICT DO NOTHING;
+  END IF;
+  -- 적립 예정 지급
+  SELECT coalesce(sum(amount), 0) INTO tot FROM nadaeum_pending
+   WHERE user_id = NEW.user_id AND routine_id = NEW.routine_id AND status = 'pending';
+  IF tot > 0 THEN
+    SELECT title INTO ttl FROM routines WHERE id = NEW.routine_id;
+    UPDATE nadaeum_pending SET status = 'released', settled_at = now()
+     WHERE user_id = NEW.user_id AND routine_id = NEW.routine_id AND status = 'pending';
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + tot WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason, routine_id) VALUES (NEW.user_id, tot, '루틴 적립 지급 · ' || coalesce(ttl, ''), NEW.routine_id);
+  END IF;
+  -- +10N (루틴 하나에 한 번)
+  INSERT INTO nadaeum_log(user_id, amount, reason, routine_id)
+  VALUES (NEW.user_id, 10, '만족도 조사', NEW.routine_id)
+  ON CONFLICT DO NOTHING
+  RETURNING id INTO inserted_id;
+  IF inserted_id IS NOT NULL THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + 10 WHERE id = NEW.user_id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ⑥ 매일 20시(한국): 오늘이 설문 마지막 날이면 알림, 기간이 지난 적립 예정은 소멸
+CREATE OR REPLACE FUNCTION settle_routine_pending() RETURNS void AS $$
+DECLARE m record; today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  FOR m IN
+    SELECT p.user_id, p.routine_id, sum(p.amount)::int AS tot, survey_end_date(p.routine_id, p.user_id) AS e
+      FROM nadaeum_pending p WHERE p.status = 'pending'
+     GROUP BY p.user_id, p.routine_id
+  LOOP
+    IF m.e IS NULL THEN CONTINUE; END IF;
+    IF today > m.e + 6 THEN
+      UPDATE nadaeum_pending SET status = 'expired', settled_at = now()
+       WHERE user_id = m.user_id AND routine_id = m.routine_id AND status = 'pending';
+    ELSIF today = m.e + 6 THEN
+      BEGIN
+        PERFORM notify_push(m.user_id, '⏰ 오늘이 마지막이에요!',
+          '만족도 조사를 오늘 안에 내면 적립 예정 ' || m.tot || 'N + 10N을 받아요. 내일이면 사라져요.',
+          '/routine/?survey=' || m.routine_id);
+      EXCEPTION WHEN OTHERS THEN RAISE WARNING '적립 예정 알림 실패(무시): %', SQLERRM;
+      END;
+    END IF;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION settle_routine_pending() FROM PUBLIC, anon, authenticated;
+SELECT cron.unschedule('hankkut-pending-settle') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-pending-settle');
+SELECT cron.schedule('hankkut-pending-settle', '5 11 * * *', 'SELECT settle_routine_pending()');
