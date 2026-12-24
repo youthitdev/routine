@@ -931,6 +931,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <!-- 홍보 배너 (관리자 등록, 없으면 숨김) -->
           <div id="homeNoticeArea" style="display:none;"></div>
           <div id="homeBannerArea" style="display:none;"></div>
+          <div id="homeFinishArea"></div>
           <div id="installBannerArea"></div>
           <div id="pushNudgeArea" style="margin-top:10px;"></div>
         </div>
@@ -3222,6 +3223,7 @@ async function loadMySurveys() {
   const { data, error } = await sb.from('routine_surveys').select('routine_id').eq('user_id', uid);
   if (error || !currentUser || currentUser.id !== uid) return;   // 실패하면 지금 아는 것 유지
   state.mySurveys = new Set((data || []).map(x => x.routine_id));
+  _renderHomeFinish();
 }
 async function loadLetters() {
   loadMySurveys().catch(() => {});
@@ -3901,6 +3903,7 @@ let searchOpen=false, currentFilterType='all';
 
 function renderRoutine() {
   renderRoutineBanners();
+  _renderHomeFinish();
   searchOpen=false; currentFilterType='all';
   document.querySelectorAll('#routineFilterBar .chip').forEach(c=>c.classList.remove('active'));
   document.querySelector('#routineFilterBar .chip').classList.add('active');
@@ -6797,6 +6800,7 @@ async function submitPost() {
   if(btn){btn.disabled=false;}
   document.getElementById('postContent').value='';
   renderComm(commFilter);
+  _renderHomeFinish();
   if (document.getElementById('page-cert')?.classList.contains('active')) renderCertTab();
   // 후기 작성 직후 열려있던 루틴 상세/피드 화면이 있으면 버튼을 바로 회색으로 갱신
   if (typeof reviewedRoutineId==='number') {
@@ -9046,26 +9050,55 @@ function _finishPhase(r) {
   if (today > end && today <= _addDays(end, 6)) return 'after';
   return null;
 }
-function _surveyCardsHtml() {
-  const list = (state.routines || []).filter(r => _finishPhase(r));
+// 2026-12-24: 짧게(루틴명 + 후기 +20N · 만족도 +10N), 오른쪽 위 ✕로 닫기(확인 후, 이 기기에서 그 루틴 카드 숨김)
+// 홈(배너 밑)과 인증 탭에 같은 카드
+const FIN_HIDE_KEY = 'hk_finish_hidden';
+function _finHidden() { try { return JSON.parse(localStorage.getItem(FIN_HIDE_KEY) || '[]'); } catch (e) { return []; } }
+function _surveyCardsHtml(where) {
+  if (!currentUser) return '';
+  const hidden = _finHidden();
+  const list = (state.routines || []).filter(r => _finishPhase(r) && !hidden.includes(currentUser.id + ':' + r.id));
   return list.map(r => {
-    const phase = _finishPhase(r);
     const sv = _surveyState(r);
     const hasReview = (state.posts || []).some(p => p.routineId === r.id && p.authorId === currentUser.id && p.type === 'review');
     if (hasReview && sv !== 'open') return '';
-    const left = _surveyDaysLeft(r);
-    const on = 'flex:1;text-align:center;background:#fff;color:#2E33BC;border:none;font-size:13px;font-weight:700;padding:10px 6px;border-radius:10px;cursor:pointer;font-family:inherit;';
-    const off = 'flex:1;text-align:center;background:rgba(255,255,255,.25);color:rgba(255,255,255,.85);border:none;font-size:13px;font-weight:700;padding:10px 6px;border-radius:10px;cursor:default;font-family:inherit;';
-    const head = phase === 'lastday'
-      ? `<div style="font-size:26px;flex-shrink:0;">🎉</div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;">마지막 인증 완료! 수고했어요</div><div style="font-size:11.5px;opacity:.85;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji||''} ${_escHtml(r.title)} · 후기와 만족도를 남겨 주세요</div></div>`
-      : `<div style="font-size:26px;flex-shrink:0;">🏅</div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_escHtml(r.title)}, 끝까지 함께했어요</div><div style="font-size:11.5px;opacity:.85;margin-top:2px;">${sv === 'open' ? '만족도는 1분이면 끝나요 · ' + (left > 0 ? left + '일 남았어요' : '오늘까지예요') : '후기를 남겨 주세요'}</div></div>`;
-    const revBtn = hasReview ? `<button disabled style="${off}">✍️ 후기 작성완료</button>` : `<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="${on}">✍️ 후기 쓰기</button>`;
-    const svBtn = sv === 'open' ? `<button onclick="openSurvey(${r.id})" style="${on}">📋 만족도 +10N</button>` : sv === 'done' ? `<button disabled style="${off}">📋 만족도 완료</button>` : '';
-    return `<div class="sv-card" style="margin:12px 16px 4px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#2E33BC,#4B50D4);color:#fff;">
-      <div style="display:flex;align-items:center;gap:12px;">${head}</div>
-      <div style="display:flex;gap:8px;margin-top:12px;">${revBtn}${svBtn}</div>
+    const on = 'flex:1;text-align:center;background:#fff;color:#2E33BC;border:none;font-size:13px;font-weight:700;padding:9px 6px;border-radius:10px;cursor:pointer;font-family:inherit;';
+    const off = 'flex:1;text-align:center;background:rgba(255,255,255,.25);color:rgba(255,255,255,.85);border:none;font-size:13px;font-weight:700;padding:9px 6px;border-radius:10px;cursor:default;font-family:inherit;';
+    const revBtn = hasReview ? `<button disabled style="${off}">✓ 후기 완료</button>` : `<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="${on}">✍️ 후기 +20N</button>`;
+    const svBtn = sv === 'open' ? `<button onclick="openSurvey(${r.id})" style="${on}">📋 만족도 +10N</button>` : sv === 'done' ? `<button disabled style="${off}">✓ 만족도 완료</button>` : '';
+    return `<div class="sv-card" style="position:relative;margin:${where === 'home' ? '12px 0 0' : '12px 16px 4px'};padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#2E33BC,#4B50D4);color:#fff;">
+      <button onclick="hideFinishCard(${r.id})" aria-label="닫기" style="position:absolute;top:2px;right:2px;width:34px;height:34px;border:none;background:none;color:rgba(255,255,255,.7);font-size:13px;line-height:1;padding:0;cursor:pointer;">✕</button>
+      <div style="font-size:14px;font-weight:700;padding-right:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🏅 ${_escHtml(r.title)}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;">${revBtn}${svBtn}</div>
     </div>`;
   }).join('');
+}
+function _renderHomeFinish() {
+  const el = document.getElementById('homeFinishArea');
+  if (el) el.innerHTML = _surveyCardsHtml('home');
+}
+function hideFinishCard(id) {
+  if (!currentUser) return;
+  const pop = document.createElement('div');
+  pop.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;';
+  pop.innerHTML = `<div style="background:#fff;width:290px;border-radius:18px;padding:22px 20px 16px;text-align:center;">
+    <div style="font-size:16px;font-weight:800;color:#222;">이 카드를 닫을까요?</div>
+    <div style="font-size:13px;color:#777;margin-top:8px;line-height:1.5;">닫으면 다시 안 보여요.<br>후기·만족도는 루틴 상세에서 낼 수 있어요.</div>
+    <div style="display:flex;gap:8px;margin-top:18px;">
+      <button data-a="no" style="flex:1;padding:12px;border-radius:12px;border:none;background:#f0f0f3;color:#555;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;">취소</button>
+      <button data-a="yes" style="flex:1;padding:12px;border-radius:12px;border:none;background:#2E33BC;color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;">닫기</button>
+    </div></div>`;
+  pop.onclick = e => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (e.target !== pop && !a) return;
+    pop.remove();
+    if (a !== 'yes') return;
+    const h = _finHidden(); const k = currentUser.id + ':' + id;
+    if (!h.includes(k)) { h.push(k); localStorage.setItem(FIN_HIDE_KEY, JSON.stringify(h.slice(-50))); }
+    _renderHomeFinish();
+    if (document.getElementById('page-cert')?.classList.contains('active')) renderCertTab();
+  };
+  document.body.appendChild(pop);
 }
 let _svRoutineId = null, _svAns = {}, _svBusy = false;
 function openSurvey(routineId) {
@@ -9127,6 +9160,7 @@ async function submitSurvey() {
   renderNadaeum();
   alert('설문을 보내 줘서 고마워요! 나다움 +10N이 들어왔고, 끗짱에게 한마디도 전달했어요 💌');
   loadLetters().catch(() => {});
+  _renderHomeFinish();
   if (document.getElementById('page-cert')?.classList.contains('active')) renderCertTab();
   if (_isOverlayOpen('routineDetailOverlay')) openRoutineDetail(rid);
   if (_isOverlayOpen('routineFeedOverlay') && currentFeedRoutineId === rid) openRoutineFeed(rid);
