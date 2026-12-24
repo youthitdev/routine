@@ -1632,7 +1632,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div class="sheet-handle"></div>
       <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:14px;">무엇을 남길까요?</div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-        <button onclick="closeSheet('commPickSheetBg');openCommWriteWithRoutine(null,'review')" style="text-align:left;padding:14px;background:#f5f5f7;border:none;border-radius:14px;cursor:pointer;font-family:inherit;"><div style="font-size:14px;font-weight:700;color:#111;">✍️ 후기 쓰기 <span style="color:#2E33BC;">+20N</span></div><div style="font-size:12px;color:#888;margin-top:2px;">끝난 지 7일 안 된 루틴의 이야기</div></button>
+        <button onclick="closeSheet('commPickSheetBg');openCommWriteWithRoutine(null,'review')" style="text-align:left;padding:14px;background:#f5f5f7;border:none;border-radius:14px;cursor:pointer;font-family:inherit;"><div style="font-size:14px;font-weight:700;color:#111;">✍️ 후기 쓰기 <span style="color:#2E33BC;">+20N</span></div><div id="commPickReviewSub" style="font-size:12px;color:#888;margin-top:2px;">끝난 지 7일 안 된 루틴의 이야기</div></button>
         <button onclick="closeSheet('commPickSheetBg');openWorryWrite()" style="text-align:left;padding:14px;background:#f5f5f7;border:none;border-radius:14px;cursor:pointer;font-family:inherit;"><div style="font-size:14px;font-weight:700;color:#111;">💭 고민 남기기</div><div style="font-size:12px;color:#888;margin-top:2px;">익명으로도 올릴 수 있어요. 댓글로 함께 생각해요</div></button>
       </div>
     </div>
@@ -9121,6 +9121,10 @@ function _kReviewBtnHtml(r) {
 function openCommWritePicker() {
   if (!currentUser) { alert('로그인이 필요해요.'); return; }
   if (_isObserver()) { alert('참관 계정은 글을 쓸 수 없어요. 댓글과 좋아요로 응원해 주세요.'); return; }
+  const left = _myCompletedRoutines().filter(r => !_reviewClosed(r) && !(state.posts||[]).some(p => p.routineId===r.id && p.authorId===currentUser.id && p.type==='review')).length;
+  const sub = document.getElementById('commPickReviewSub');
+  sub.textContent = left ? `아직 후기를 안 쓴 루틴이 ${left}개 남아 있어요` : '지금은 후기를 쓸 루틴이 없어요';
+  sub.style.color = left ? '#FF006C' : '#888';
   openSheet('commPickSheetBg');
 }
 function openKCommPlus() {
