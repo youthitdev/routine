@@ -7353,3 +7353,9 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 DROP TRIGGER IF EXISTS trg_guard_apply_needs_impact ON routine_participants;
 CREATE TRIGGER trg_guard_apply_needs_impact BEFORE INSERT OR UPDATE OF status ON routine_participants
   FOR EACH ROW EXECUTE FUNCTION guard_apply_needs_impact();
+
+-- ════════ 2026-12-24e: 마음 체크 사전 — 기존 참여자(베이크 포함)는 회고형으로
+-- · is_retro: 「한끗루틴을 처음 시작하기 전의 나」를 떠올리며 답한 사전(회고적 사전 검사)
+-- · prior_count: 이전 참여 횟수(베이크 포함, 본인 응답) '1' | '2-3' | '4+'
+ALTER TABLE impact_checks ADD COLUMN IF NOT EXISTS is_retro boolean NOT NULL DEFAULT false;
+ALTER TABLE impact_checks ADD COLUMN IF NOT EXISTS prior_count text CHECK (prior_count IN ('1', '2-3', '4+'));

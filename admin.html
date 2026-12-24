@@ -4580,13 +4580,17 @@ const IC_QTEXT = ['나는 요즘 일정한 시간에 자고 일어나는 편이�
 const _icDom = (a, d) => (a[d * 2] + a[d * 2 + 1]) / 2;
 const _icAll = a => a.reduce((x, y) => x + y, 0) / a.length;
 const _icLow = a => a[8] === 1 && a[9] === 1;
+let icGroup = 'all';   // all | new(처음) | retro(기존 참여자·회고형 사전)
+const IC_PRIOR_N = { '1': 1, '2-3': 2, '4+': 4 };
 function _icHtml(d) {
   if (!d.ic) return `<div class="chart-card" style="margin-bottom:16px;"><h3>🌱 마음 체크 (사전·사후)</h3><div style="color:#999;font-size:12.5px;">아직 마음 체크 표가 없어요 — 마이그레이션 2026-12-24d를 실행했는지 확인해 주세요.</div></div>`;
-  const pre = {}; d.ic.filter(x => x.kind === 'pre').forEach(x => { pre[x.user_id] = x; });
+  const preAll = {}; d.ic.filter(x => x.kind === 'pre').forEach(x => { preAll[x.user_id] = x; });
+  const inGroup = u => icGroup === 'all' || (preAll[u] && (icGroup === 'retro') === !!preAll[u].is_retro);
+  const pre = {}; Object.values(preAll).filter(x => inGroup(x.user_id)).forEach(x => { pre[x.user_id] = x; });
   const posts = d.ic.filter(x => x.kind === 'post');
-  // 사람마다 몇 번째 사후인지(참여 횟수)
-  const seen = {}; posts.forEach(x => { seen[x.user_id] = (seen[x.user_id] || 0) + 1; x._nth = seen[x.user_id]; });
-  const inScope = svRoutine === 'all' ? posts : posts.filter(x => x.routine_id === svRoutine);
+  // 사람마다 몇 번째 참여인지 = 이 앱에서 낸 사후 순서 + 이전 참여 횟수(베이크 포함, 회고형 사전에서 답한 값)
+  const seen = {}; posts.forEach(x => { seen[x.user_id] = (seen[x.user_id] || 0) + 1; const pr = preAll[x.user_id]; x._nth = seen[x.user_id] + (pr && pr.prior_count ? IC_PRIOR_N[pr.prior_count] || 0 : 0); });
+  const inScope = (svRoutine === 'all' ? posts : posts.filter(x => x.routine_id === svRoutine)).filter(x => inGroup(x.user_id));
   // 영역 표: 전체 보기에선 사람마다 가장 최근 사후 1개만(한 사람이 여러 번 세지지 않게)
   let unit = inScope;
   if (svRoutine === 'all') { const last = {}; inScope.forEach(x => { last[x.user_id] = x; }); unit = Object.values(last); }
@@ -4613,10 +4617,14 @@ function _icHtml(d) {
     : '<div style="font-size:12px;color:#aaa;margin-top:6px;">없어요</div>';
   const th = 'style="text-align:center;color:#888;font-weight:600;"';
   return `<div class="chart-card" style="margin-bottom:16px;">
-    <h3>🌱 마음 체크 (사전·사후)</h3>
-    <div style="font-size:12px;color:#888;line-height:1.6;margin-bottom:12px;">사전은 첫 참여 때 한 번, 사후는 루틴이 끝날 때마다 같은 10문항(1~5점)을 받아요. 영역 점수 = 두 문항 평균. 사전·사후를 모두 낸 사람만 비교해요${svRoutine === 'all' ? ' (전체 보기는 사람마다 가장 최근 사후로 계산)' : ''}. 청소년에게는 결과가 보이지 않아요.</div>
+    <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">🌱 마음 체크 (사전·사후)
+      <select onchange="icGroup=this.value;renderSurveyView()" style="padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:12.5px;font-weight:400;">
+        <option value="all"${icGroup === 'all' ? ' selected' : ''}>전체 참여자</option>
+        <option value="new"${icGroup === 'new' ? ' selected' : ''}>처음 참여자 (사전 = 그때의 지금)</option>
+        <option value="retro"${icGroup === 'retro' ? ' selected' : ''}>기존 참여자 (사전 = 회고형, 베이크 포함)</option></select></h3>
+    <div style="font-size:12px;color:#888;line-height:1.6;margin-bottom:12px;">사전은 첫 참여 때 한 번, 사후는 루틴이 끝날 때마다 같은 10문항(1~5점)을 받아요. 영역 점수 = 두 문항 평균. 사전·사후를 모두 낸 사람만 비교해요. 기존 참여자(베이크 포함)는 「처음 시작하기 전의 나」를 떠올려 답한 회고형 사전이에요${svRoutine === 'all' ? ' (전체 보기는 사람마다 가장 최근 사후로 계산)' : ''}. 청소년에게는 결과가 보이지 않아요.</div>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;font-size:12.5px;">
-      <div class="chart-card" style="flex:1;min-width:120px;text-align:center;margin:0;"><div style="color:#888;">사전 응답</div><div style="font-size:20px;font-weight:700;">${Object.keys(pre).length}명</div></div>
+      <div class="chart-card" style="flex:1;min-width:120px;text-align:center;margin:0;"><div style="color:#888;">사전 응답</div><div style="font-size:20px;font-weight:700;">${Object.keys(pre).length}명</div><div style="font-size:11px;color:#999;">처음 ${Object.values(pre).filter(x => !x.is_retro).length} · 회고 ${Object.values(pre).filter(x => x.is_retro).length}</div></div>
       <div class="chart-card" style="flex:1;min-width:120px;text-align:center;margin:0;"><div style="color:#888;">사후 응답</div><div style="font-size:20px;font-weight:700;">${inScope.length}건</div></div>
       <div class="chart-card" style="flex:1;min-width:120px;text-align:center;margin:0;"><div style="color:#888;">비교 가능</div><div style="font-size:20px;font-weight:700;">${paired.length}명</div></div>
       <div class="chart-card" style="flex:1;min-width:120px;text-align:center;margin:0;"><div style="color:#888;">점수가 오른 사람</div><div style="font-size:20px;font-weight:700;color:#2E33BC;">${upPct == null ? '-' : upPct + '%'}</div></div>
@@ -4625,7 +4633,7 @@ function _icHtml(d) {
       <div><table style="width:100%;border-collapse:collapse;font-size:12.5px;" class="ic-table">
         <thead><tr><th style="text-align:left;color:#888;font-weight:600;">영역</th><th ${th}>사전</th><th ${th}>사후</th><th ${th}>변화</th></tr></thead>
         <tbody>${domRows}<tr style="background:#F3F4FD;"><td><b>전체 평균</b></td><td style="text-align:center;">${f(ta)}</td><td style="text-align:center;">${f(tb)}</td><td style="text-align:center;">${ta == null ? '-' : dl(tb - ta)}</td></tr></tbody></table></div>
-      <div><div style="font-weight:600;font-size:12.5px;margin-bottom:4px;">참여 횟수별 변화 <span style="font-weight:400;color:#888;font-size:11.5px;">(전체 평균, 첫 사전 대비)</span></div>
+      <div><div style="font-weight:600;font-size:12.5px;margin-bottom:4px;">참여 횟수별 변화 <span style="font-weight:400;color:#888;font-size:11.5px;">(전체 평균, 사전 대비 · 베이크 참여 포함)</span></div>
         <table style="width:100%;border-collapse:collapse;font-size:12.5px;" class="ic-table"><tbody>${bk}</tbody></table>
         <div style="font-weight:600;font-size:12.5px;margin-top:14px;">⚠️ 확인이 필요한 응답 <span style="font-weight:400;color:#888;font-size:11.5px;">정서적 안정 두 문항 모두 1점</span></div>${lowHtml}</div>
     </div>
@@ -4636,9 +4644,9 @@ function exportImpactCSV() {
   if (!svData || !svData.ic) return;
   const d = svData, list = svRoutine === 'all' ? d.ic : d.ic.filter(x => x.kind === 'pre' || x.routine_id === svRoutine);
   _downloadCSV(svRoutine === 'all' ? '마음체크_전체' : '마음체크_' + (d.routines[svRoutine]?.title || svRoutine),
-    ['제출일', '구분', '루틴', '닉네임', '실명', ...IC_QTEXT.map((q, i) => `Q${i + 1} ${q}`), ...IC_DOMAINS.map(x => x[0]), '전체 평균'],
+    ['제출일', '구분', '사전 방식', '이전 참여(베이크 포함)', '루틴', '닉네임', '실명', ...IC_QTEXT.map((q, i) => `Q${i + 1} ${q}`), ...IC_DOMAINS.map(x => x[0]), '전체 평균'],
     list.map(x => { const p = d.people[x.user_id] || {}, r = d.routines[x.routine_id] || {};
-      return [(x.created_at || '').slice(0, 10), x.kind === 'pre' ? '사전' : '사후', x.kind === 'pre' ? '' : (r.title || ''), p.name || '', p.real_name || '', ...x.answers,
+      return [(x.created_at || '').slice(0, 10), x.kind === 'pre' ? '사전' : '사후', x.kind === 'pre' ? (x.is_retro ? '회고형' : '시작 전') : '', x.prior_count || '', x.kind === 'pre' ? '' : (r.title || ''), p.name || '', p.real_name || '', ...x.answers,
         ...IC_DOMAINS.map((_, i) => _icDom(x.answers, i)), _icAll(x.answers).toFixed(2)]; }));
 }
 function _svEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }

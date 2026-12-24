@@ -121,6 +121,9 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .sv-part { font-size: 15px; font-weight: 800; color: #111; margin: 4px 0 2px; display: flex; align-items: center; gap: 8px; }
 .sv-badge { background: #2E33BC; color: #fff; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 7px; }
 .sv-sub { font-size: 11.5px; color: #888; margin-bottom: 10px; }
+.ic-opts { display: flex; gap: 8px; }
+.ic-opts button { flex: 1; padding: 12px 6px; border: 1.5px solid #e5e5e5; background: #fff; border-radius: 12px; font-size: 13.5px; font-weight: 700; color: #555; cursor: pointer; }
+.ic-opts button.on { border-color: #2E33BC; background: #f0f1fb; color: #2E33BC; }
 .sv-grp { font-size: 12.5px; font-weight: 800; color: #2E33BC; margin: 14px 0 8px; }
 .sv-t { font-size: 14px; font-weight: 600; color: #111; margin-bottom: 8px; line-height: 1.5; }
 .sv-q textarea { width: 100%; border: 1px solid #e5e5e5; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-family: inherit; resize: vertical; }
@@ -1034,6 +1037,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
             </div>
             <button onclick="openShop()" style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 20px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;"><span style="font-size:28px;line-height:1;">🎁</span>상점</button>
           </div>
+          <div id="myImpactCard" style="display:none;"></div>
           <div id="myExpiryBanner" style="display:none;background:#FFF3CD;border-radius:12px;padding:10px 14px;font-size:12px;color:#856404;line-height:1.5;"></div>
           </div>
           <div class="my-main">
@@ -1465,10 +1469,14 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     </div>
     <div class="overlay-body" style="padding:16px 16px 32px;">
       <div id="icNotice" style="display:none;background:#FFF4E5;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#9A5B00;line-height:1.5;margin-bottom:10px;"></div>
-      <div style="background:#f0f1fb;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#444;line-height:1.6;margin-bottom:14px;">
-        루틴을 시작하기 전, 지금의 나를 체크해 봐요.<br>루틴이 끝날 때 같은 질문을 한 번 더 물어볼게요.<br>
-        <span style="color:#888;">정답은 없어요 · 1분이면 끝나요 · 답은 운영진만 봐요</span>
+      <div style="border:1.5px solid #e6e7f2;border-radius:14px;padding:14px;margin-bottom:14px;">
+        <div class="sv-t" style="margin-bottom:4px;">한끗루틴에 참여해 본 적 있나요? <span class="required">*</span></div>
+        <div style="font-size:11.5px;color:#888;margin-bottom:10px;">베이크에서 참여한 것도 포함해요</div>
+        <div class="ic-opts" id="icPrevOpts"><button type="button" data-v="0">🌱 처음이에요</button><button type="button" data-v="1">🔁 참여해 봤어요</button></div>
+        <div id="icCountBox" style="display:none;"><div class="sv-t" style="margin:14px 0 8px;font-size:13px;">몇 번쯤 참여했나요? <span class="required">*</span></div>
+          <div class="ic-opts" id="icCountOpts"><button type="button" data-v="1">1번</button><button type="button" data-v="2-3">2~3번</button><button type="button" data-v="4+">4번 이상</button></div></div>
       </div>
+      <div id="icInfo" style="background:#f0f1fb;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#444;line-height:1.6;margin-bottom:14px;"></div>
       <div class="sv-sub">1 = 전혀 아니에요, 5 = 매우 그래요</div>
       <div id="icPreQ"></div>
       <div id="icErr" style="display:none;font-size:12.5px;color:#c00;margin:4px 0 10px;"></div>
@@ -3678,7 +3686,7 @@ function switchTab(tab) {
   }
   else if(tab==='cert') { _hideGuestPrompt('cert'); renderCertTab(); }
   else if(tab==='comm') { renderComm('all'); markCommSeen(); }
-  else if(tab==='my') { _hideGuestPrompt('my'); renderMy(); refreshExpiryBanner(); refreshVerifyStatus().then(()=>renderVerifyCard()); loadBadges().then(renderBadges); }
+  else if(tab==='my') { _hideGuestPrompt('my'); renderMy(); refreshExpiryBanner(); renderMyImpact().catch(()=>{}); refreshVerifyStatus().then(()=>renderVerifyCard()); loadBadges().then(renderBadges); }
   _navPushTab(tab, false);
 }
 // MY탭에 올 때마다 인증 상태를 서버에서 다시 확인 — 로그인 이후 관리자가 승인/반려했으면 재로그인 없이도 최신화
@@ -9377,20 +9385,43 @@ async function submitSurvey() {
 // · 기존 회원: 앱을 열 때 알림창으로 띄움. 「다음에 할게요」는 그날 하루만 숨김
 // · 루틴 신청을 누르면: 아직 안 했으면 이 창을 먼저 띄우고, 끝나면 신청 화면으로 이어짐
 const IC_SKIP_KEY = 'hk_impact_skip';
-let _icAns = [], _icBusy = false, _icHasPre = {}, _icAfterApply = null;
+let _icAns = [], _icBusy = false, _icHasPre = {}, _icAfterApply = null, _icPrev = null, _icCount = null, _icPreRow = {};
 const _icToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const _icIsYouth = () => !!currentUser && state.currentRole === 'youth' && state.loginType !== 'both' && !(typeof _isObserver === 'function' && _isObserver());
 async function _icHasPreCheck() {
   const uid = currentUser.id;
   if (_icHasPre[uid] !== undefined) return _icHasPre[uid];
-  const { data, error } = await sb.from('impact_checks').select('id').eq('user_id', uid).eq('kind', 'pre').limit(1);
+  const { data, error } = await sb.from('impact_checks').select('id,created_at').eq('user_id', uid).eq('kind', 'pre').limit(1);
   if (error) return null;   // 표가 없거나 오류 → 모름(막지 않음)
+  _icPreRow[uid] = (data || [])[0] || null;
   return (_icHasPre[uid] = (data || []).length > 0);
+}
+// 이 앱에서 승인돼 참여한 루틴이 하나라도 있으면 → 「참여해 봤어요」로 자동 선택
+function _icInAppBefore() {
+  const uid = currentUser && currentUser.id;
+  return !!uid && (state.routines || []).some(r => (r.participants || []).some(p => p.userId === uid));
+}
+const _icReady = () => _impactDone(_icAns) && _icPrev !== null && (!_icPrev || _icCount);
+function _icRenderMode() {
+  document.querySelectorAll('#icPrevOpts button').forEach(b => b.classList.toggle('on', _icPrev !== null && b.dataset.v === (_icPrev ? '1' : '0')));
+  document.querySelectorAll('#icCountOpts button').forEach(b => b.classList.toggle('on', b.dataset.v === _icCount));
+  document.getElementById('icCountBox').style.display = _icPrev ? '' : 'none';
+  const info = document.getElementById('icInfo'), retro = _icPrev === true;
+  info.style.background = retro ? '#FFF7E6' : '#f0f1fb';
+  info.innerHTML = retro
+    ? '📅 <b>한끗루틴을 처음 시작하기 전의 나</b>를 떠올리며 답해 주세요.<br>루틴이 끝날 때는 <b>지금의 나</b>로 같은 질문을 물어볼게요.<br><span style="color:#888;">정답은 없어요 · 1분이면 끝나요 · 답은 운영진만 봐요</span>'
+    : '루틴을 시작하기 전, 지금의 나를 체크해 봐요.<br>루틴이 끝날 때 같은 질문을 한 번 더 물어볼게요.<br><span style="color:#888;">정답은 없어요 · 1분이면 끝나요 · 답은 운영진만 봐요</span>';
+  document.getElementById('icRetroLbl').style.display = retro ? '' : 'none';
+  document.getElementById('icSubmit').disabled = !_icReady();
 }
 function openImpactPre(mode, notice) {
   _icAns = new Array(10).fill(0);
-  _impactQHtml(document.getElementById('icPreQ'), _icAns, () => { document.getElementById('icSubmit').disabled = !_impactDone(_icAns); });
-  document.getElementById('icSubmit').disabled = true;
+  _icPrev = _icInAppBefore() ? true : null; _icCount = null;
+  _impactQHtml(document.getElementById('icPreQ'), _icAns, () => { document.getElementById('icSubmit').disabled = !_icReady(); });
+  document.getElementById('icPreQ').insertAdjacentHTML('afterbegin', '<div id="icRetroLbl" style="display:none;font-size:12.5px;font-weight:800;color:#9A5B00;margin-bottom:-4px;">그때의 나는…</div>');
+  document.querySelectorAll('#icPrevOpts button').forEach(b => b.onclick = () => { _icPrev = b.dataset.v === '1'; if (!_icPrev) _icCount = null; _icRenderMode(); });
+  document.querySelectorAll('#icCountOpts button').forEach(b => b.onclick = () => { _icCount = b.dataset.v; _icRenderMode(); });
+  _icRenderMode();
   document.getElementById('icErr').style.display = 'none';
   const req = mode === 'required';
   document.getElementById('icBack').style.visibility = req ? 'hidden' : '';
@@ -9416,18 +9447,32 @@ function skipImpactPre() {
   _icAfterApply = null;
   closeOverlay('impactOverlay');
 }
+// MY: 시작 전 마음 체크 했는지 표시(안 했으면 바로 하기 버튼)
+async function renderMyImpact() {
+  const el = document.getElementById('myImpactCard'); if (!el) return;
+  if (!_icIsYouth()) { el.style.display = 'none'; return; }
+  const has = await _icHasPreCheck();
+  if (has === null) { el.style.display = 'none'; return; }
+  const row = _icPreRow[currentUser.id];
+  el.style.display = '';
+  el.innerHTML = has
+    ? `<div style="display:flex;align-items:center;gap:8px;background:#EEF7E6;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#3B6D11;margin-top:8px;">🌱 <b>시작 전 마음 체크</b> 완료 ✓<span style="margin-left:auto;color:#7a9a5a;font-size:11.5px;">${row && row.created_at ? _kstMD(row.created_at) : ''}</span></div>`
+    : `<div onclick="openImpactPre('popup','루틴을 신청하려면 마음 체크를 한 번 해야 해요.')" style="display:flex;align-items:center;gap:8px;background:#FFF4E5;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#9A5B00;margin-top:8px;cursor:pointer;">🌱 <b>시작 전 마음 체크</b>를 아직 안 했어요<span style="margin-left:auto;font-weight:800;">하기 +5N ›</span></div>`;
+}
 async function submitImpactPre() {
-  if (_icBusy || !_impactDone(_icAns)) return;
+  if (_icBusy || !_icReady()) return;
   const btn = document.getElementById('icSubmit'), err = document.getElementById('icErr');
   _icBusy = true; btn.disabled = true; btn.textContent = '보내는 중...';
   const prev = state.youth.nadaeum || 0;
-  const { error } = await sb.from('impact_checks').insert({ user_id: currentUser.id, kind: 'pre', answers: _icAns });
+  const { error } = await sb.from('impact_checks').insert({ user_id: currentUser.id, kind: 'pre', answers: _icAns, is_retro: !!_icPrev, prior_count: _icPrev ? _icCount : null });
   _icBusy = false; btn.textContent = '체크하고 +5N 받기';
   if (error && !/duplicate|unique/i.test(error.message)) {
     btn.disabled = false; err.textContent = '보내지 못했어요: ' + error.message; err.style.display = 'block'; return;
   }
   _icHasPre[currentUser.id] = true;
+  _icPreRow[currentUser.id] = { created_at: new Date().toISOString() };
   sessionStorage.removeItem('hk_impact_required');
+  renderMyImpact();
   closeOverlay('impactOverlay');
   const next = _icAfterApply; _icAfterApply = null;
   if (!error) {
