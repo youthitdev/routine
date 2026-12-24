@@ -320,8 +320,8 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
       <div id="rtRecruitFieldWrap" style="margin-bottom:8px;">
         <div style="font-size:11px;color:#888;margin-bottom:4px;">모집 기간 <span style="color:#c00;">*</span> — 이 기간에만 참여 신청을 받아요 (마감일을 진행 시작일과 같게 하면 1일차 당일에도 신청받아요)</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input type="date" id="rtRecruitStart" style="flex:1;min-width:150px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-          <input type="date" id="rtRecruitEnd" style="flex:1;min-width:150px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+          <div style="flex:1;min-width:220px;display:flex;gap:6px;"><input type="date" id="rtRecruitStart" style="flex:1;min-width:130px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;"><select id="rtRecruitStartHour" style="flex:0 0 auto;padding:9px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;background:#fff;"><option value="0">00시</option><option value="1">01시</option><option value="2">02시</option><option value="3">03시</option><option value="4">04시</option><option value="5">05시</option><option value="6">06시</option><option value="7">07시</option><option value="8">08시</option><option value="9">09시</option><option value="10">10시</option><option value="11">11시</option><option value="12">12시</option><option value="13">13시</option><option value="14">14시</option><option value="15">15시</option><option value="16">16시</option><option value="17">17시</option><option value="18">18시</option><option value="19">19시</option><option value="20">20시</option><option value="21">21시</option><option value="22">22시</option><option value="23">23시</option></select></div>
+          <div style="flex:1;min-width:220px;display:flex;gap:6px;"><input type="date" id="rtRecruitEnd" style="flex:1;min-width:130px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;"><select id="rtRecruitEndHour" style="flex:0 0 auto;padding:9px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;background:#fff;"><option value="1">01시까지</option><option value="2">02시까지</option><option value="3">03시까지</option><option value="4">04시까지</option><option value="5">05시까지</option><option value="6">06시까지</option><option value="7">07시까지</option><option value="8">08시까지</option><option value="9">09시까지</option><option value="10">10시까지</option><option value="11">11시까지</option><option value="12">12시까지</option><option value="13">13시까지</option><option value="14">14시까지</option><option value="15">15시까지</option><option value="16">16시까지</option><option value="17">17시까지</option><option value="18">18시까지</option><option value="19">19시까지</option><option value="20">20시까지</option><option value="21">21시까지</option><option value="22">22시까지</option><option value="23">23시까지</option><option value="24" selected>그날 끝까지(23:59)</option></select></div>
         </div>
       </div>
       <div id="rtDurationFieldWrap" style="margin-bottom:8px;">
@@ -1282,6 +1282,7 @@ async function loadData() {
     applicationQuestions: Array.isArray(r.application_questions) ? r.application_questions.filter(q => q && q.q) : [],
     partnerOrg: r.partner_org || null, sponsorOrg: r.sponsor_org || null, sponsorLogoUrl: r.sponsor_logo_url || null, sponsorLogoColor: r.sponsor_logo_color || null, eligibility: r.eligibility || 'all',
     recruitStartDate: r.recruit_start_date || '', recruitEndDate: r.recruit_end_date || '',
+    recruitStartHour: r.recruit_start_hour ?? 0, recruitEndHour: r.recruit_end_hour ?? 24,
     kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || '', kickoffLink: r.kickoff_link || '', closingLink: r.closing_link || '',
     isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, commentKingEnabled: !!r.comment_king_enabled, commentKingPoints: r.comment_king_points || 20, commentKingAwardedAt: r.comment_king_awarded_at || null, nadaeumEnabled: r.nadaeum_enabled !== false,
     pinned: !!r.pinned, cameraOnly: !!r.camera_only, showOnYouthit: r.show_on_youthit !== false,
@@ -1807,6 +1808,7 @@ function resetRoutineForm() {
   editRoutineAdminId = null;
   rtQuestions = []; renderRtQuestions();
   rtEmoji = ''; rtCoverUrl = null; rtExampleUrl = null; rtExampleCleared = false; rtLogoUrl = null; rtLogoColor = null;
+  document.getElementById('rtRecruitStartHour').value = '0'; document.getElementById('rtRecruitEndHour').value = '24';
   ['rtName','rtSponsor','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtKickoffLink','rtClosingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('rtKickoffTime').value = '20:00'; document.getElementById('rtClosingTime').value = '20:00';
   ['rtKickoff','rtClosing'].forEach(id => { document.getElementById(id + 'None').checked = false; rtMeetNoneToggle(id); });
@@ -1935,6 +1937,8 @@ function editRoutineAdmin(id) {
   rtRenderLogo();
   document.getElementById('rtRecruitStart').value = r.recruitStartDate || '';
   document.getElementById('rtRecruitEnd').value = r.recruitEndDate || r.startDate || '';
+  document.getElementById('rtRecruitStartHour').value = String(r.recruitStartHour ?? 0);
+  document.getElementById('rtRecruitEndHour').value = String(r.recruitEndHour ?? 24);
   document.getElementById('rtStart').value = r.startDate || '';
   document.getElementById('rtEnd').value = r.endDate || '';
   document.getElementById('rtMaxPeople').value = r.maxPeople || 10;
@@ -2025,6 +2029,7 @@ async function submitRoutineAdmin() {
   if (!isFree) {
     if (!recruitStart || !recruitEnd) { alert('모집 기간을 입력해주세요.'); return; }
     if (recruitEnd < recruitStart) { alert('모집 마감일은 모집 시작일보다 빠를 수 없어요.'); return; }
+    if (recruitEnd === recruitStart && +document.getElementById('rtRecruitEndHour').value <= +document.getElementById('rtRecruitStartHour').value) { alert('모집 마감 시간이 시작 시간보다 빨라요.'); return; }
   }
   if (!isFree && (!start || !end || end < start)) { alert('진행 기간을 올바르게 설정해주세요.'); return; }
   if (!isFree && recruitEnd > start) { alert('모집 마감일은 진행 시작일보다 늦을 수 없어요.'); return; }
@@ -2048,6 +2053,7 @@ async function submitRoutineAdmin() {
     meeting_link: kickoffLink || closingLink || null, kickoff_link: kickoffLink || null, closing_link: closingLink || null,
     is_free: isFree, completion_ratio_pct: 67, cert_point_amount: isFree ? 10 : (nadaeumEnabled ? parseInt(pointAmount) : (parseInt(pointAmount) || 10)), nadaeum_enabled: nadaeumEnabled,
     recruit_start_date: isFree ? null : recruitStart, recruit_end_date: isFree ? null : recruitEnd,
+    recruit_start_hour: isFree ? 0 : +document.getElementById('rtRecruitStartHour').value, recruit_end_hour: isFree ? 24 : +document.getElementById('rtRecruitEndHour').value,
     start_date: isFree ? null : start, end_date: isFree ? null : end,
     max_people: parseInt(maxPeople), min_people: minPeople ? parseInt(minPeople) : null,
     cover_image_url: rtCoverUrl, pinned, camera_only: cameraOnly,

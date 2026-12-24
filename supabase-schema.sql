@@ -7641,3 +7641,163 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 REVOKE EXECUTE ON FUNCTION settle_routine_pending() FROM PUBLIC, anon, authenticated;
 SELECT cron.unschedule('hankkut-pending-settle') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-pending-settle');
 SELECT cron.schedule('hankkut-pending-settle', '5 11 * * *', 'SELECT settle_routine_pending()');
+
+-- ════════ 2026-12-24h: 모집 기간에 시간(정시 단위) ════════
+-- · recruit_start_hour(0~23, 기본 0) = 그 날짜 몇 시에 열지, recruit_end_hour(1~24, 기본 24) = 마감 날짜 몇 시까지 받을지(24 = 그날 끝까지)
+-- · 신청 검사·오픈 알림 신청(관심)·오픈 알림을 한국 시간 기준 「날짜 + 시간」으로. 이미 있는 루틴은 0시~그날 끝 그대로
+-- · 오픈 알림은 매시 정각에 확인: 「🔔 알림 신청자」는 열리는 시각에, 「🌱 전체 청소년」은 열리는 시각(9시 전이면 9시)에
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS recruit_start_hour smallint NOT NULL DEFAULT 0 CHECK (recruit_start_hour BETWEEN 0 AND 23);
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS recruit_end_hour   smallint NOT NULL DEFAULT 24 CHECK (recruit_end_hour BETWEEN 1 AND 24);
+
+CREATE OR REPLACE FUNCTION recruit_open_at(d date, h smallint) RETURNS timestamptz AS $$
+  SELECT CASE WHEN d IS NULL THEN NULL ELSE ((d + make_interval(hours => coalesce(h, 0)))::timestamp AT TIME ZONE 'Asia/Seoul') END;
+$$ LANGUAGE sql IMMUTABLE;
+CREATE OR REPLACE FUNCTION recruit_close_at(d date, h smallint) RETURNS timestamptz AS $$
+  SELECT CASE WHEN d IS NULL THEN NULL ELSE ((d + make_interval(hours => coalesce(h, 24)))::timestamp AT TIME ZONE 'Asia/Seoul') END;
+$$ LANGUAGE sql IMMUTABLE;
+
+CREATE OR REPLACE FUNCTION guard_participant_apply() RETURNS TRIGGER AS $$
+DECLARE
+  u_role text; u_verify text; u_required boolean; u_school text; r_elig text; r_start date; r_end date;
+  r_is_free boolean; r_status text; r_sh smallint; r_eh smallint;
+BEGIN
+  SELECT role, verify_status, verify_required, school_status INTO u_role, u_verify, u_required, u_school FROM profiles WHERE id = NEW.user_id;
+  IF u_role IN ('kkutjjang', 'observer') AND NOT is_admin() THEN
+    RAISE EXCEPTION '끗짱·참관 계정은 루틴에 참여 신청할 수 없어요';
+  END IF;
+  IF u_role = 'youth' AND COALESCE(u_required, false) AND COALESCE(u_verify, 'none') <> 'approved' AND NOT is_admin() THEN
+    RAISE EXCEPTION '청소년 인증서류가 승인된 뒤에 신청할 수 있어요';
+  END IF;
+  SELECT eligibility, recruit_start_date, recruit_end_date, is_free, status, recruit_start_hour, recruit_end_hour
+    INTO r_elig, r_start, r_end, r_is_free, r_status, r_sh, r_eh FROM routines WHERE id = NEW.routine_id;
+  IF r_elig = 'out_of_school' AND COALESCE(u_verify,'none') <> 'approved' THEN
+    RAISE EXCEPTION '학교밖청소년 확인서 승인 후 신청할 수 있어요';
+  END IF;
+  IF r_elig = 'out_of_school' AND COALESCE(u_school,'') NOT IN ('out_of_school','alternative') AND NOT is_admin() THEN
+    RAISE EXCEPTION '학교밖청소년 전용 루틴이에요. 재학 중인 청소년은 신청할 수 없어요';
+  END IF;
+  IF r_is_free THEN
+    IF r_status IN ('done','cancelled') THEN
+      RAISE EXCEPTION '이 루틴은 더 이상 신청할 수 없어요';
+    END IF;
+    IF NEW.duration_days IS NULL OR NEW.duration_days NOT IN (5,15,30,66,100) THEN
+      RAISE EXCEPTION '참여 기간을 선택해주세요';
+    END IF;
+  ELSE
+    IF r_start IS NOT NULL AND now() < recruit_open_at(r_start, r_sh) THEN
+      RAISE EXCEPTION '아직 모집 시작 전이에요';
+    END IF;
+    IF r_end IS NOT NULL AND now() >= recruit_close_at(r_end, r_eh) THEN
+      RAISE EXCEPTION '모집이 마감됐어요';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP POLICY IF EXISTS "ri_insert" ON routine_interests;
+CREATE POLICY "ri_insert" ON routine_interests FOR INSERT WITH CHECK (
+  user_id = auth.uid()
+  AND EXISTS (SELECT 1 FROM routines r WHERE r.id = routine_interests.routine_id
+              AND r.status = 'recruit' AND recruit_open_at(r.recruit_start_date, r.recruit_start_hour) > now())
+);
+
+CREATE OR REPLACE FUNCTION send_interest_open_notices()
+RETURNS void AS $$
+DECLARE
+  r record; uid uuid;
+  ttl text := '🔔 기다리던 루틴 모집이 열렸어요!';
+  body text; url text;
+BEGIN
+  FOR r IN
+    SELECT id, title FROM routines
+    WHERE coalesce(archived, false) = false AND coalesce(is_free, false) = false AND status = 'recruit'
+      AND recruit_open_at(recruit_start_date, recruit_start_hour) <= now()
+      AND recruit_open_at(recruit_start_date, recruit_start_hour) > now() - interval '1 hour'
+  LOOP
+    body := '"' || r.title || '" 지금 신청할 수 있어요. 자리가 차기 전에 서둘러요!';
+    url := '/routine/?routine=' || r.id;
+    FOR uid IN
+      SELECT i.user_id FROM routine_interests i
+      WHERE i.routine_id = r.id
+        AND NOT EXISTS (SELECT 1 FROM routine_participants rp WHERE rp.routine_id = r.id AND rp.user_id = i.user_id)
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = i.user_id AND n.title = ttl AND n.link = url)
+    LOOP
+      BEGIN
+        IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = uid) THEN
+          PERFORM notify_push(uid, ttl, body, url);
+        ELSE
+          INSERT INTO notifications(user_id, title, body, link) VALUES (uid, ttl, body, url);
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING '오픈 알림(신청자) 실패(무시): %', SQLERRM;
+      END;
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION send_interest_open_notices() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION send_recruit_open_notices()
+RETURNS void AS $$
+DECLARE
+  r record; uid uuid;
+  ttl text := '🌱 새 루틴 모집 시작!';
+  body text; url text;
+BEGIN
+  FOR r IN
+    SELECT id, title, eligibility FROM (
+      SELECT id, title, eligibility, archived, is_free, status,
+             CASE WHEN recruit_start_hour < 9 THEN recruit_open_at(recruit_start_date, 9::smallint)
+                  ELSE recruit_open_at(recruit_start_date, recruit_start_hour) END AS send_at
+        FROM routines) x
+    WHERE coalesce(archived, false) = false AND coalesce(is_free, false) = false AND status = 'recruit'
+      AND send_at <= now() AND send_at > now() - interval '1 hour'
+  LOOP
+    body := '"' || r.title || '" 루틴 모집이 열렸어요. 자리가 차기 전에 신청해 보세요!';
+    url := '/routine/?routine=' || r.id;
+    FOR uid IN
+      SELECT p.id FROM profiles p
+      WHERE p.role = 'youth'
+        AND (r.eligibility IS DISTINCT FROM 'out_of_school' OR p.school_status IN ('out_of_school', 'alternative'))
+        AND NOT EXISTS (SELECT 1 FROM routine_participants rp WHERE rp.routine_id = r.id AND rp.user_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM routine_interests ri WHERE ri.routine_id = r.id AND ri.user_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = p.id AND n.title = ttl AND n.link = url)
+    LOOP
+      BEGIN
+        IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = uid) THEN
+          PERFORM notify_push(uid, ttl, body, url);
+        ELSE
+          INSERT INTO notifications(user_id, title, body, link) VALUES (uid, ttl, body, url);
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING '모집 오픈 알림 실패(무시): %', SQLERRM;
+      END;
+    END LOOP;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION send_recruit_open_notices() FROM PUBLIC, anon, authenticated;
+
+SELECT cron.unschedule('hankkut-interest-open') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-interest-open');
+SELECT cron.schedule('hankkut-interest-open', '0 * * * *', 'SELECT send_interest_open_notices()');
+SELECT cron.unschedule('hankkut-recruit-open') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-recruit-open');
+SELECT cron.schedule('hankkut-recruit-open', '0 * * * *', 'SELECT send_recruit_open_notices()');
+
+CREATE OR REPLACE VIEW routines_public AS
+  SELECT r.id, r.title, r.emoji, r.description, r.tag, r.partner_org, r.sponsor_org,
+         r.cover_image_url, r.status, r.is_free,
+         r.recruit_start_date, r.recruit_end_date, r.start_date, r.end_date,
+         r.max_people, r.min_people, r.cert_point_amount, r.nadaeum_enabled,
+         r.kickoff_at, r.closing_at, r.pinned, r.created_at,
+         coalesce(pc.people, 0) AS people,
+         r.sponsor_logo_url, r.sponsor_logo_color, lp.name AS leader_name,
+         r.recruit_start_hour, r.recruit_end_hour
+    FROM routines r
+    LEFT JOIN routine_people_count pc ON pc.routine_id = r.id
+    LEFT JOIN profiles lp ON lp.id = r.led_by
+   WHERE r.show_on_youthit
+     AND r.eligibility = 'out_of_school'
+     AND NOT coalesce(r.archived, false);
+GRANT SELECT ON routines_public TO anon, authenticated;
+GRANT SELECT (recruit_start_hour, recruit_end_hour) ON routines TO anon;

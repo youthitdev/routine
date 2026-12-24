@@ -1410,7 +1410,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div id="rLeaderField" style="display:none;"><div class="field-label">담당 끗짱 <span class="required">* 필수</span></div><select id="rLeader"><option value="">담당 끗짱 선택</option></select></div>
       <div><div class="field-label">참여 대상 <span class="required">* 필수</span></div><div class="role-row"><button type="button" class="role-btn active" id="rEligAll" onclick="selectEligibility('all')">청소년 누구나</button><button type="button" class="role-btn" id="rEligOos" onclick="selectEligibility('out_of_school')">학교 밖 청소년</button></div></div>
       <div><div class="field-label">루틴 타입 <span class="required">* 필수</span></div><div class="role-row"><button type="button" class="role-btn active" id="rTypeFixed" onclick="selectRoutineType('fixed')">기획루틴</button><button type="button" class="role-btn" id="rTypeFree" onclick="selectRoutineType('free')">자유루틴 (상시모집)</button></div><div class="char-end" style="color:#bbb;" id="rTypeHint">모집 기간이 정해진 일반 루틴이에요</div></div>
-      <div id="rRecruitFieldWrap"><div class="field-label">모집 기간 <span class="required">* 필수</span></div><div class="date-row"><div class="date-item"><label>시작일</label><input type="date" id="rRecruitStart" onchange="updateCreatePreview()"></div><div class="date-item"><label>마감일</label><input type="date" id="rRecruitEnd" onchange="updateCreatePreview()"></div></div><div class="char-end" style="color:#bbb;">이 기간에만 참여 신청을 받아요 (마감일을 진행 시작일과 같게 하면 1일차 당일에도 신청받아요)</div></div>
+      <div id="rRecruitFieldWrap"><div class="field-label">모집 기간 <span class="required">* 필수</span></div><div class="date-row"><div class="date-item"><label>시작일</label><input type="date" id="rRecruitStart" onchange="updateCreatePreview()"><select id="rRecruitStartHour" style="flex:0 0 auto;width:auto;margin-top:6px;padding:8px;border:1px solid #ddd;border-radius:10px;font-size:13px;background:#fff;font-family:inherit;"><option value="0">00시</option><option value="1">01시</option><option value="2">02시</option><option value="3">03시</option><option value="4">04시</option><option value="5">05시</option><option value="6">06시</option><option value="7">07시</option><option value="8">08시</option><option value="9">09시</option><option value="10">10시</option><option value="11">11시</option><option value="12">12시</option><option value="13">13시</option><option value="14">14시</option><option value="15">15시</option><option value="16">16시</option><option value="17">17시</option><option value="18">18시</option><option value="19">19시</option><option value="20">20시</option><option value="21">21시</option><option value="22">22시</option><option value="23">23시</option></select></div><div class="date-item"><label>마감일</label><input type="date" id="rRecruitEnd" onchange="updateCreatePreview()"><select id="rRecruitEndHour" style="flex:0 0 auto;width:auto;margin-top:6px;padding:8px;border:1px solid #ddd;border-radius:10px;font-size:13px;background:#fff;font-family:inherit;"><option value="1">01시까지</option><option value="2">02시까지</option><option value="3">03시까지</option><option value="4">04시까지</option><option value="5">05시까지</option><option value="6">06시까지</option><option value="7">07시까지</option><option value="8">08시까지</option><option value="9">09시까지</option><option value="10">10시까지</option><option value="11">11시까지</option><option value="12">12시까지</option><option value="13">13시까지</option><option value="14">14시까지</option><option value="15">15시까지</option><option value="16">16시까지</option><option value="17">17시까지</option><option value="18">18시까지</option><option value="19">19시까지</option><option value="20">20시까지</option><option value="21">21시까지</option><option value="22">22시까지</option><option value="23">23시까지</option><option value="24" selected>그날 끝까지(23:59)</option></select></div></div><div class="char-end" style="color:#bbb;">이 기간에만 참여 신청을 받아요 (마감일을 진행 시작일과 같게 하면 1일차 당일에도 신청받아요)</div></div>
       <div id="rDurationFieldWrap"><div class="field-label">진행 기간 <span class="required">* 필수</span></div><div class="date-row"><div class="date-item"><label>시작일</label><input type="date" id="rStart" onchange="updateDuration();updateCreatePreview()"></div><div class="date-item"><label>종료일</label><input type="date" id="rEnd" onchange="updateDuration();updateCreatePreview()"></div></div><div id="durationBadge" style="display:none;margin-top:6px;font-size:12px;color:#185FA5;background:#E6F1FB;padding:5px 10px;border-radius:12px;display:inline-flex;align-items:center;gap:5px;"><i class="ti ti-calendar" style="font-size:12px;"></i><span id="durationText"></span></div></div>
       <div><div class="field-label">온라인 모임 (줌) <span class="required">* 필수</span></div>
         <div style="font-size:11px;color:#888;margin-bottom:8px;">OT와 공유회 각각 일시·줌 링크를 입력하거나 「없음」을 체크해주세요. 시간은 기본 오후 8시예요(바꿀 수 있어요).</div>
@@ -2962,7 +2962,7 @@ async function _fetchAll(build, pageSize = 1000, maxRows = 50000) {
 
 // 로그인 안 한 사람은 루틴 소개 칸까지만 읽을 수 있음(마이그레이션 2026-12-10e: 줌 링크 3칸은 anon에 권한 없음).
 // 그래서 비로그인일 때는 select('*') 대신 이 목록만 요청해야 함. 새 칸을 비로그인에도 보여주려면 여기와 GRANT 둘 다 추가
-const ROUTINE_PUBLIC_COLS = 'id,title,emoji,description,tag,start_date,end_date,max_people,status,created_by,created_at,partner_org,eligibility,kickoff_at,closing_at,led_by,archived,cover_image_url,min_people,recruit_end_date,recruit_start_date,is_free,completion_ratio_pct,cert_point_amount,pinned,cert_guide,camera_only,nadaeum_enabled,application_questions,example_image_url,partner_logo_url,partner_logo_color,sponsor_org,sponsor_logo_url,sponsor_logo_color,show_on_youthit';
+const ROUTINE_PUBLIC_COLS = 'id,title,emoji,description,tag,start_date,end_date,max_people,status,created_by,created_at,partner_org,eligibility,kickoff_at,closing_at,led_by,archived,cover_image_url,min_people,recruit_end_date,recruit_start_date,recruit_start_hour,recruit_end_hour,is_free,completion_ratio_pct,cert_point_amount,pinned,cert_guide,camera_only,nadaeum_enabled,application_questions,example_image_url,partner_logo_url,partner_logo_color,sponsor_org,sponsor_logo_url,sponsor_logo_color,show_on_youthit';
 async function loadRoutines() {
   const [rRes, pRes, cRes, profRes, peopleCountRes, youthRes] = await Promise.all([
     sb.from('routines').select(currentUser ? '*' : ROUTINE_PUBLIC_COLS).order('created_at', { ascending: false }),
@@ -3040,6 +3040,7 @@ async function loadRoutines() {
       coverImageUrl: r.cover_image_url || null, exampleImageUrl: r.example_image_url || null,
       period: _fmtPeriod(r.start_date, r.end_date), startDate: r.start_date, endDate: r.end_date,
       recruitStartDate: r.recruit_start_date || null, recruitEndDate: r.recruit_end_date || null,
+      recruitStartHour: r.recruit_start_hour ?? 0, recruitEndHour: r.recruit_end_hour ?? 24,
       isFree: !!r.is_free, completionRatioPct: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false, pinned: !!r.pinned && effectiveStatus !== 'done', cameraOnly: !!r.camera_only,
       people: currentUser ? approved.filter(p => isYouthId(p.user_id) && p.user_id !== r.led_by).length : (peopleCountById[r.id] || 0), maxPeople: r.max_people || 10, minPeople: r.min_people || null,
       desc: r.description || '', certGuide: r.cert_guide || '', partnerOrg: r.partner_org || null, sponsorOrg: r.sponsor_org || null, sponsorLogoUrl: r.sponsor_logo_url || null, sponsorLogoColor: r.sponsor_logo_color || null,
@@ -4170,7 +4171,7 @@ function renderRoutineGrid(type, q) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
         : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
         : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
-        : preRS ? { t:`🗓 ${_rsDateLabel(r.recruitStartDate)} 00시 오픈<span class="rs-cd" data-rs="${r.recruitStartDate}" hidden></span>`, bg:'#FFF1E6', c:'#E05A00' }
+        : preRS ? { t:`🗓 ${_rsDateLabel(r.recruitStartDate)} ${_rsHourLabel(r)} 오픈<span class="rs-cd" data-rs="${_rsOpenMs(r)}" hidden></span>`, bg:'#FFF1E6', c:'#E05A00' }
         : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
       const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
       const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : preRS ? '#FFF1E6' : '#FBEAF0';
@@ -4299,14 +4300,20 @@ function _todayStr(d) {
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
 // ── 모집 시작 전 루틴: 카드·상세에서 「모집 시작까지 N일 HH:MM:SS」 시계처럼 줄어듦(2026-12-22) ──
+// 모집 시작·마감 시각(2026-12-24h): 날짜 + 정시(한국 시간). 마감 24시 = 그날 끝까지
+const _p2 = (n) => String(n).padStart(2, '0');
+function _rsOpenMs(r) { return r && r.recruitStartDate ? new Date(r.recruitStartDate + 'T00:00:00+09:00').getTime() + (r.recruitStartHour || 0) * 3600e3 : null; }
+function _reCloseMs(r) { return r && r.recruitEndDate ? new Date(r.recruitEndDate + 'T00:00:00+09:00').getTime() + (r.recruitEndHour ?? 24) * 3600e3 : null; }
+function _rsHourLabel(r) { return `${_p2(r.recruitStartHour || 0)}시`; }
+function _reHourLabel(r) { const h = r.recruitEndHour ?? 24; return h >= 24 ? '' : ` ${_p2(h)}시`; }
 function _isPreRecruit(r) {
-  return !!(r && r.status === 'recruit' && !r.isFree && r.recruitStartDate && _todayStr() < r.recruitStartDate);
+  return !!(r && r.status === 'recruit' && !r.isFree && r.recruitStartDate && Date.now() < _rsOpenMs(r));
 }
 function _rsDateLabel(d) {
   const t = new Date(d + 'T00:00:00');
   return `${t.getMonth()+1}/${t.getDate()}(${'일월화수목금토'[t.getDay()]})`;
 }
-function _rsLeftMs(d) { return new Date(d + 'T00:00:00').getTime() - Date.now(); }
+function _rsLeftMs(ms) { return Number(ms) - Date.now(); }
 function _rsCdText(d) {
   let s = Math.max(0, Math.floor(_rsLeftMs(d) / 1000));
   const day = Math.floor(s / 86400); s %= 86400;
@@ -4407,8 +4414,8 @@ function _dday(dateStr) {
 // 아직 신청 가능한 상태로 취급. (DB guard_participant_apply도 마감일 당일까지 허용)
 function _isLateRecruit(r) {
   if (!r || r.isFree || r.status !== 'active' || !r.recruitEndDate) return false;
-  const t = _todayStr();
-  return t <= r.recruitEndDate && (!r.recruitStartDate || t >= r.recruitStartDate);
+  const now = Date.now();
+  return now < _reCloseMs(r) && (!r.recruitStartDate || now >= _rsOpenMs(r));
 }
 // 자유루틴은 첫 승인으로 status가 active가 돼도 종료일 전까지는 계속 "모집중"으로 취급
 function _isFreeOpen(r) {
@@ -5714,7 +5721,7 @@ function openRoutineDetail(id) {
     <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#2E33BC;font-weight:600;background:#f0f1fb;padding:3px 10px 3px 4px;border-radius:14px;">${_hostLogoHtml(r,22)}${_hostName(r)}</div>
     ${r.partnerOrg&&r.partnerOrg!==_hostName(r)?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">💗 ${_escHtml(r.partnerOrg)}</div>`:''}
     ${r.leaderName?`<div style="font-size:12px;color:#3B6D11;font-weight:600;background:#EAF3DE;padding:4px 9px;border-radius:12px;">끗짱 · ${_escHtml(r.leaderName)}</div>`:''}
-    ${isOpenFree?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 상시 모집</div>`:(r.status==='recruit'||_isLateRecruit(r))?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 모집마감 ${(r.recruitEndDate||r.startDate||'').slice(2).replace(/-/g,'.')}</div>`:''}
+    ${isOpenFree?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 상시 모집</div>`:(r.status==='recruit'||_isLateRecruit(r))?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 모집마감 ${(r.recruitEndDate||r.startDate||'').slice(2).replace(/-/g,'.')}${r.recruitEndDate?_reHourLabel(r):''}</div>`:''}
     <div style="font-size:12px;color:#666;background:#f5f5f7;padding:4px 9px;border-radius:12px;">${(r.status==='recruit'||isOpenFree||_isLateRecruit(r))?'진행 '+r.period:r.period}</div>
     <div style="font-size:12px;color:#666;background:#f5f5f7;padding:4px 9px;border-radius:12px;">👤 ${r.people}/${r.maxPeople}</div>
     ${(r.status==='recruit'||r.status==='active')?`<div onclick="shareRoutineLink(${r.id},'${(r.title||'').replace(/'/g,"\\'")}')" style="font-size:13px;color:#2E33BC;background:#E6F1FB;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">🔗</div>`:''}
@@ -5735,8 +5742,8 @@ function openRoutineDetail(id) {
   const isApprovedMine = currentUser && (r.participants||[]).some(p=>p.userId===currentUser.id);
   const needsDoc = _verifyNeeded(r);
   const _today = _todayStr();
-  const beforeRecruitStart = r.recruitStartDate && _today < r.recruitStartDate;
-  const afterRecruitEnd = r.recruitEndDate && _today > r.recruitEndDate;
+  const beforeRecruitStart = r.recruitStartDate && Date.now() < _rsOpenMs(r);
+  const afterRecruitEnd = r.recruitEndDate && Date.now() >= _reCloseMs(r);
   const meetHtml = (r.kickoffAt||r.closingAt) ? `
     <div style="background:#f0f1fb;border-radius:12px;padding:12px 14px;margin-bottom:10px;">
       <div style="font-size:12px;font-weight:700;color:#2E33BC;margin-bottom:6px;">💻 온라인 모임 (줌 필수 참여)</div>
@@ -5767,7 +5774,7 @@ function openRoutineDetail(id) {
         </div>
         <button class="primary-btn" onclick="openApplyOverlay(${r.id})">다시 신청하기</button>`
       : beforeRecruitStart
-      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span></div></div>`
+      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} ${_rsHourLabel(r)}에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${_rsOpenMs(r)}">${_rsCdText(_rsOpenMs(r))}</span></div></div>`
       : afterRecruitEnd
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 모집이 마감됐어요</div>`
       : (currentUser && r.eligibility==='out_of_school' && state.youth.verifyStatus==='approved' && !ADMINS.includes(currentUser.email) && !['out_of_school','alternative'].includes(state.youth.schoolStatus))
@@ -5880,8 +5887,8 @@ async function submitApplyRoutine(){
     answers.push({ q:_autos[i].q, a });
   }
   const _today = _todayStr();
-  if(r && !r.isFree && r.recruitStartDate && _today < r.recruitStartDate){ alert('아직 모집 시작 전이에요.'); return; }
-  if(r && !r.isFree && r.recruitEndDate && _today > r.recruitEndDate){ alert('모집이 마감됐어요.'); return; }
+  if(r && !r.isFree && r.recruitStartDate && Date.now() < _rsOpenMs(r)){ alert('아직 모집 시작 전이에요.'); return; }
+  if(r && !r.isFree && r.recruitEndDate && Date.now() >= _reCloseMs(r)){ alert('모집이 마감됐어요.'); return; }
   if((state.youth.pendingRoutines||[]).includes(id)) return;
   const btn=document.querySelector('#applyRoutineOverlay .primary-btn');
   if(btn){btn.disabled=true;btn.textContent='신청 중...';}
@@ -8186,7 +8193,7 @@ function openKRoutineDetail(routineId) {
   document.getElementById('rdSub').textContent = isOpenFree
     ? `상시 모집 · 진행 ${r.period}`
     : (r.status==='recruit'||_isLateRecruit(r))
-    ? `모집마감 ${(r.recruitEndDate||r.startDate||'').slice(2).replace(/-/g,'.')} · 진행 ${r.period}`
+    ? `모집마감 ${(r.recruitEndDate||r.startDate||'').slice(2).replace(/-/g,'.')}${r.recruitEndDate?_reHourLabel(r):''} · 진행 ${r.period}`
     : r.period;
   document.getElementById('rdTitle').textContent=r.emoji+' '+r.title;
   const applicants = r.applicants||[];
@@ -8383,6 +8390,7 @@ function addRQuestion() {
 function removeRQuestion(i) { createQuestions.splice(i,1); renderRQuestions(); }
 function resetCreateForm() {
   createQuestions=[]; renderRQuestions();
+  document.getElementById('rRecruitStartHour').value = '0'; document.getElementById('rRecruitEndHour').value = '24';
   ['rName','rSponsor','rPartner','rDesc','rCertGuide','rRecruitStart','rRecruitEnd','rStart','rEnd','rKickoff','rClosing','rKickoffLink','rClosingLink','rLeader','rMinPeople'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('rKickoffTime').value='20:00'; document.getElementById('rClosingTime').value='20:00';
   ['rKickoff','rClosing'].forEach(id=>{ document.getElementById(id+'None').checked=false; _meetNoneToggle(id); });
@@ -8437,6 +8445,8 @@ async function openEditRoutine(routineId) {
   createLogoUrl = editExistingLogoUrl = r.sponsorLogoUrl || null; createLogoColor = editExistingLogoColor = r.sponsorLogoColor || null;
   document.getElementById('rRecruitStart').value = r.recruitStartDate || '';
   document.getElementById('rRecruitEnd').value = r.recruitEndDate || r.startDate || '';
+  document.getElementById('rRecruitStartHour').value = String(r.recruitStartHour ?? 0);
+  document.getElementById('rRecruitEndHour').value = String(r.recruitEndHour ?? 24);
   document.getElementById('rStart').value = r.startDate || '';
   document.getElementById('rEnd').value = r.endDate || '';
   document.getElementById('rPeople').value = r.maxPeople || 10;
@@ -8747,7 +8757,7 @@ async function submitCreateRoutine(){
     closing_at:f.closing?new Date(f.closing).toISOString():null,
     meeting_link:f.kickoffLink||f.closingLink||null, kickoff_link:f.kickoffLink||null, closing_link:f.closingLink||null,
     is_free:f.isFree, completion_ratio_pct:67, cert_point_amount:f.isFree?10:(f.nadaeumEnabled?parseInt(f.pointAmount):(parseInt(f.pointAmount)||10)), nadaeum_enabled:f.nadaeumEnabled,
-    recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
+    recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, recruit_start_hour:f.isFree?0:+document.getElementById('rRecruitStartHour').value, recruit_end_hour:f.isFree?24:+document.getElementById('rRecruitEndHour').value, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
     status:'recruit', created_by:currentUser.id, led_by:f.leader||currentUser.id, cover_image_url:coverUrl, example_image_url:exampleUrl,
     ...(f.sponsor?{sponsor_org:f.sponsor}:{}), ...(f.sponsor&&createLogoUrl?{sponsor_logo_url:createLogoUrl}:{}), ...(f.sponsor&&createLogoColor?{sponsor_logo_color:createLogoColor}:{}),
     ...(f.questions.length ? { application_questions:f.questions } : {}),
@@ -8784,7 +8794,7 @@ async function submitEditRoutine(){
     closing_at:f.closing?new Date(f.closing).toISOString():null,
     meeting_link:f.kickoffLink||f.closingLink||null, kickoff_link:f.kickoffLink||null, closing_link:f.closingLink||null,
     is_free:f.isFree, completion_ratio_pct:67, cert_point_amount:f.isFree?10:(f.nadaeumEnabled?parseInt(f.pointAmount):(parseInt(f.pointAmount)||10)), nadaeum_enabled:f.nadaeumEnabled,
-    recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
+    recruit_start_date:f.isFree?null:f.rs, recruit_end_date:f.isFree?null:f.re, recruit_start_hour:f.isFree?0:+document.getElementById('rRecruitStartHour').value, recruit_end_hour:f.isFree?24:+document.getElementById('rRecruitEndHour').value, start_date:f.isFree?null:f.s, end_date:f.isFree?null:f.e, max_people:parseInt(f.p), min_people:f.mp?parseInt(f.mp):null, pinned:f.pinned, camera_only:f.cameraOnly,
     cover_image_url:coverUrl,
   };
   // 예시 사진 칸이 없던(마이그레이션 2026-12-02 전) 루틴은 새로 올릴 때만 컬럼을 건드림
