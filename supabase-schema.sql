@@ -7106,3 +7106,20 @@ BEGIN
   END LOOP;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ════════ 2026-12-24: 후기도 만족도와 같은 기간(루틴 마지막 날 ~ +6일)에만 새로 쓸 수 있게
+-- · 이미 쓴 후기 수정은 그대로 가능(INSERT만 막음). 관리자는 예외. 루틴 참여자가 아니면(기간 계산 불가) 기존대로 둠
+CREATE OR REPLACE FUNCTION guard_review_window() RETURNS TRIGGER AS $$
+DECLARE e date; today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  IF NEW.type <> 'review' OR NEW.routine_id IS NULL OR is_admin() THEN RETURN NEW; END IF;
+  e := survey_end_date(NEW.routine_id, NEW.author_id);
+  IF e IS NOT NULL AND today > e + 6 THEN
+    RAISE EXCEPTION '후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_guard_review_window ON posts;
+CREATE TRIGGER trg_guard_review_window BEFORE INSERT ON posts
+  FOR EACH ROW EXECUTE FUNCTION guard_review_window();

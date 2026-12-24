@@ -4773,7 +4773,7 @@ async function openRoutineFeed(routineId) {
       <div style="font-size:28px;margin-bottom:6px;">🏅</div>
       <div style="font-size:13px;color:#888;margin-bottom:14px;">함께한 ${r.people}명, 수고했어요!</div>
       ${(daysSinceEnd<=7 && isMyDoneRoutine) ? `<div style="display:flex;gap:8px;">
-        ${hasReview?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:11px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
+        ${hasReview?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:_reviewClosed(r)?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:11px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
         ${_surveyBtnHtml(r, 11)}
         <button onclick="openReportCard(${r.id})" style="flex:1;padding:11px 8px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 공유</button>
       </div>` : ''}
@@ -5678,7 +5678,7 @@ function openRoutineDetail(id) {
     </div>
     <button onclick="_switchOverlayInstant('routineDetailOverlay', () => openRoutineFeed(${r.id}))" style="width:100%;padding:13px 8px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:${(withinGrace && isMyDone)?'8':'0'}px;">📸 인증 사진 보기</button>
     ${(withinGrace && isMyDone)?`<div style="display:flex;gap:8px;">
-      ${hasReview?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:13px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
+      ${hasReview?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:_reviewClosed(r)?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:13px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
       ${_surveyBtnHtml(r, 13)}
       <button onclick="openReportCard(${r.id})" style="flex:1;padding:13px 8px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 공유</button>
     </div>`:''}`;
@@ -6718,6 +6718,7 @@ function openCommWriteWithRoutine(routineId, type) {
   if(routineId) {
     const r = state.routines.find(x=>x.id===routineId);
     if(type==='review') {
+      if (_reviewClosed(r)) { alert('후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요.'); return; }
       editingPostId = null;
       currentReviewRoutineId = routineId;
       document.getElementById('reviewWriteRoutineName').textContent = r.emoji+' '+r.title;
@@ -6743,7 +6744,7 @@ function openCommWriteWithRoutine(routineId, type) {
       <div style="font-size:14px;font-weight:600;color:#111;margin-bottom:10px;">${r.emoji} ${r.title}</div>
       <div style="font-size:11px;color:#888;margin-bottom:10px;">${r.period}</div>
       <div style="display:flex;gap:8px;">
-        <button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:10px;background:#2E33BC;color:white;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 남기기</button>
+        ${_reviewClosed(r) ? `<button disabled style="flex:1;padding:10px;background:#f0f0f0;color:#bbb;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>` : `<button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:10px;background:#2E33BC;color:white;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 남기기</button>`}
         <button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'letter')" style="flex:1;padding:10px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">💌 편지 쓰기</button>
       </div>
     </div>`).join('');
@@ -9025,6 +9026,14 @@ function _surveyState(r) {
   if (!end) return 'none';
   const today = _todayStr();
   return (today >= end && today <= _addDays(end, 6)) ? 'open' : 'none';
+}
+// 후기도 만족도와 같은 기간(마지막 날~+6일)만 — 지나면 마감(2026-12-24, 서버 guard_review_window와 같은 기준)
+function _reviewClosed(r) {
+  if (!currentUser || !r) return false;
+  const me = (r.participants || []).find(p => p.userId === currentUser.id);
+  if (!me) return false;
+  const end = _personalPeriod(r, me).endDate;
+  return !!end && _todayStr() > _addDays(end, 6);
 }
 function _surveyDaysLeft(r) {
   const me = (r.participants || []).find(p => p.userId === currentUser.id);
