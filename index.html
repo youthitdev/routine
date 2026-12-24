@@ -4025,7 +4025,7 @@ function renderRoutineGrid(type, q) {
          </div>`
       : isRecruit
       ? `<div style="margin-top:9px;">
-           <div style="font-size:${_openMany?11:12}px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_isPreRecruit(r)?`🔔 <span style="color:#2E33BC;">${(state.interestCnt||{})[r.id]||0}명</span>이 기다리는 중 · ${r.maxPeople}자리`:`👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?(_openMany?'정원 마감':'정원이 모두 찼어요'):(_openMany?`${recLeft}자리 남음`:`${recLeft}자리 남았어요`)}</span>`}</div>
+           <div style="font-size:${_openMany?11:12}px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_isPreRecruit(r)?`👥 ${r.maxPeople}자리 모집 예정`:`👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?(_openMany?'정원 마감':'정원이 모두 찼어요'):(_openMany?`${recLeft}자리 남음`:`${recLeft}자리 남았어요`)}</span>`}</div>
            <div style="height:4px;border-radius:2px;background:#f0f0f0;overflow:hidden;"><div style="height:100%;width:${capPct}%;background:${recLeft>0&&recLeft<=3?'#FF006C':'#83CA00'};border-radius:2px;"></div></div>
          </div>`
       : `<div style="margin-top:9px;font-size:11px;font-weight:700;color:#B07200;">🏅 ${r.people}명이 함께 완주했어요</div>`;
@@ -4042,7 +4042,7 @@ function renderRoutineGrid(type, q) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
         : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
         : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
-        : preRS ? (_interested(r.id) ? { t:'✓ 알림 신청됨', bg:'#EEF0FF', c:'#2E33BC', bd:'#C9CCF5', click:true } : { t:'🔔 오픈 알림 받기', bg:'#fff', c:'#2E33BC', bd:'#2E33BC', click:true })
+        : preRS ? { t:'🗓 모집 예정', bg:'#f5f5f7', c:'#888' }
         : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
       const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
       const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : preRS ? '#FFF1E6' : '#FBEAF0';
@@ -5641,7 +5641,7 @@ function openRoutineDetail(id) {
         </div>
         <button class="primary-btn" onclick="openApplyOverlay(${r.id})">다시 신청하기</button>`
       : beforeRecruitStart
-      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span></div></div><div id="rdInterest" data-id="${r.id}">${_rdInterestHtml(r)}</div>`
+      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 ${_rsDateLabel(r.recruitStartDate)} 00시에 모집이 시작돼요<div style="margin-top:6px;font-size:15px;font-weight:800;color:#E05A00;">⏰ <span class="rs-cd" data-rs="${r.recruitStartDate}">${_rsCdText(r.recruitStartDate)}</span></div></div>`
       : afterRecruitEnd
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;">🗓 모집이 마감됐어요</div>`
       : (currentUser && r.eligibility==='out_of_school' && state.youth.verifyStatus==='approved' && !ADMINS.includes(currentUser.email) && !['out_of_school','alternative'].includes(state.youth.schoolStatus))
