@@ -1607,7 +1607,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="sheet-handle"></div>
       <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:4px;">어떤 루틴에 대해 쓸까요?</div>
-      <div style="font-size:13px;color:#888;margin-bottom:16px;">완료한 루틴을 선택해주세요</div>
+      <div style="font-size:13px;color:#888;margin-bottom:16px;">끝난 지 7일 안 된 루틴만 보여요</div>
       <div id="doneRoutineList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;"></div>
     </div>
   </div>
@@ -6741,20 +6741,25 @@ function openCommWriteWithRoutine(routineId, type) {
   }
   // 완료 루틴 목록 보여주기 (참여 이력 없이도 org 전체 완료 루틴이 다 뜨던 버그 —
   // 내가 실제 참여자인 루틴만 보이도록 필터)
-  const done = _myCompletedRoutines();
+  // 2026-12-24: 7일 지난 루틴은 빼고, 후기·만족도 둘 다 낸 루틴도 뺌. 버튼은 홈 마무리 카드와 같은 글자
+  const _hasRv = r => (state.posts||[]).some(p => p.routineId===r.id && p.authorId===currentUser.id && p.type==='review');
+  const done = _myCompletedRoutines().filter(r => !_reviewClosed(r) && !(_hasRv(r) && _surveyState(r)!=='open'));
   if(done.length===0) {
-    alert('아직 완료한 루틴이 없어요. 루틴을 완주한 후 후기를 남길 수 있어요!');
+    alert(_myCompletedRoutines().length ? '지금 후기를 쓸 수 있는 루틴이 없어요. 후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요.' : '아직 완료한 루틴이 없어요. 루틴을 완주한 후 후기를 남길 수 있어요!');
     return;
   }
-  document.getElementById('doneRoutineList').innerHTML = done.map(r=>`
+  const _on = 'flex:1;padding:10px;background:#2E33BC;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;';
+  const _off = 'flex:1;padding:10px;background:#e9e9ee;color:#aaa;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:default;font-family:inherit;';
+  document.getElementById('doneRoutineList').innerHTML = done.map(r=>{
+    const sv = _surveyState(r);
+    return `
     <div style="background:#f5f5f7;border-radius:14px;padding:14px;">
-      <div style="font-size:14px;font-weight:600;color:#111;margin-bottom:10px;">${r.emoji} ${r.title}</div>
-      <div style="font-size:11px;color:#888;margin-bottom:10px;">${r.period}</div>
-      <div style="display:flex;gap:8px;">
-        ${_reviewClosed(r) ? `<button disabled style="flex:1;padding:10px;background:#f0f0f0;color:#bbb;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>` : `<button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:10px;background:#2E33BC;color:white;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 남기기</button>`}
-        ${_surveyState(r)==='open' ? `<button onclick="closeSheet('writeSheetBg');openSurvey(${r.id})" style="flex:1;padding:10px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">📋 만족도 +10N</button>` : ''}
+      <div style="font-size:14px;font-weight:700;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🏅 ${_escHtml(r.title)}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        ${_hasRv(r) ? `<button disabled style="${_off}">✓ 후기 완료</button>` : `<button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'review')" style="${_on}">✍️ 후기 +20N</button>`}
+        ${sv==='open' ? `<button onclick="closeSheet('writeSheetBg');openSurvey(${r.id})" style="${_on}">📋 만족도 +10N</button>` : sv==='done' ? `<button disabled style="${_off}">✓ 만족도 완료</button>` : ''}
       </div>
-    </div>`).join('');
+    </div>`;}).join('');
   openSheet('writeSheetBg');
 }
 
