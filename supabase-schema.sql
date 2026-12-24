@@ -7200,3 +7200,42 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ════════ 2026-12-24c: 청소년 닉네임은 나다움 100N으로만 변경(관리자·끗짱·첫 가입 정보 입력은 그대로)
+CREATE OR REPLACE FUNCTION change_nickname(p_name text) RETURNS int AS $$
+DECLARE uid uuid := auth.uid(); nm text := btrim(coalesce(p_name, '')); bal int; cur text; rl text;
+BEGIN
+  IF uid IS NULL THEN RAISE EXCEPTION '로그인이 필요해요'; END IF;
+  IF length(nm) < 1 OR length(nm) > 10 THEN RAISE EXCEPTION '닉네임은 1~10자로 적어 주세요'; END IF;
+  SELECT nadaeum, name, role INTO bal, cur, rl FROM profiles WHERE id = uid FOR UPDATE;
+  IF nm = cur THEN RETURN bal; END IF;
+  IF rl IS DISTINCT FROM 'youth' THEN
+    UPDATE profiles SET name = nm WHERE id = uid;
+    RETURN bal;
+  END IF;
+  IF coalesce(bal, 0) < 100 THEN RAISE EXCEPTION '나다움이 부족해요 (닉네임 변경 100N)'; END IF;
+  PERFORM _mark_nadaeum_trusted();
+  PERFORM set_config('app.nick_paid', 'true', true);
+  UPDATE profiles SET name = nm, nadaeum = nadaeum - 100 WHERE id = uid;
+  PERFORM set_config('app.nick_paid', 'false', true);
+  INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (uid, -100, '닉네임 변경');
+  RETURN bal - 100;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION change_nickname(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION change_nickname(text) TO authenticated;
+
+-- 청소년이 profiles.name을 직접 바꾸는 것은 막음(첫 가입 정보 입력 단계는 허용)
+CREATE OR REPLACE FUNCTION guard_nickname_change() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.name IS NOT DISTINCT FROM OLD.name THEN RETURN NEW; END IF;
+  IF auth.uid() IS NULL OR is_admin() THEN RETURN NEW; END IF;
+  IF OLD.role IS DISTINCT FROM 'youth' THEN RETURN NEW; END IF;
+  IF OLD.name IS NULL OR OLD.real_name IS NULL THEN RETURN NEW; END IF;
+  IF current_setting('app.nick_paid', true) = 'true' THEN RETURN NEW; END IF;
+  RAISE EXCEPTION '닉네임은 나다움 100N으로 바꿀 수 있어요';
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_guard_nickname_change ON profiles;
+CREATE TRIGGER trg_guard_nickname_change BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION guard_nickname_change();

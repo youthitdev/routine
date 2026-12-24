@@ -1695,7 +1695,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="sheet-handle"></div>
       <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:16px;">프로필 편집</div>
-      <div style="margin-bottom:14px;"><div class="field-label">닉네임</div><input type="text" id="editNickname" placeholder="닉네임" maxlength="10" oninput="document.getElementById('editNicknameCount').textContent=this.value.length"><div class="char-end"><span id="editNicknameCount">0</span>/10</div></div>
+      <div style="margin-bottom:14px;"><div class="field-label">닉네임</div><input type="text" id="editNickname" placeholder="닉네임" maxlength="10" oninput="document.getElementById('editNicknameCount').textContent=this.value.length"><div class="char-end"><span id="editNicknameHint" style="float:left;color:#E05A00;"></span><span id="editNicknameCount">0</span>/10</div></div>
       <div style="margin-bottom:14px;"><div class="field-label">이름(실명)</div><input type="text" id="editRealName" placeholder="이름(실명)" readonly style="background:#f5f5f7;color:#888;"><div class="char-end" style="color:#bbb;">실명은 변경할 수 없어요</div></div>
       <div style="margin-bottom:14px;"><div class="field-label">생년월일</div><input type="date" id="editBirth"></div>
       <div style="margin-bottom:14px;"><div class="field-label">휴대폰번호</div><input type="tel" id="editPhone" placeholder="'-' 없이 입력"></div>
@@ -7297,6 +7297,7 @@ function openEditProfile() {
   const isYouth = state.currentRole==='youth';
   document.getElementById('editNickname').value = p.name || '';
   document.getElementById('editNicknameCount').textContent = (p.name || '').length;
+  document.getElementById('editNicknameHint').textContent = state.currentRole==='youth' ? '바꾸려면 나다움 100N이 필요해요' : '';
   document.getElementById('editRealName').value = p.realName || '';
   document.getElementById('editBirth').value = p.birthDate || '';
   document.getElementById('editPhone').value = p.phone || '';
@@ -7407,6 +7408,7 @@ async function saveReminderHour() {
   const { error } = await sb.from('profiles').update({ reminder_hour: v === '' ? null : Number(v) }).eq('id', currentUser.id);
   if (error) alert('리마인드 설정 저장 실패: ' + error.message);
 }
+const NICK_COST = 100;
 async function saveProfile() {
   const nickname=document.getElementById('editNickname').value.trim();
   const birth=document.getElementById('editBirth').value;
@@ -7426,10 +7428,21 @@ async function saveProfile() {
     affiliation: affiliation||null,
   };
   if(isYouth) payload.school_status = schoolStatus||null;
+  // 닉네임은 청소년만 나다움 100N으로 바꿈(2026-12-24, 서버 change_nickname이 차감·기록)
+  const p = _profileState();
+  if (isYouth && nickname !== (p.name || '')) {
+    const bal = state.youth.nadaeum || 0;
+    if (bal < NICK_COST) { if(btn){btn.disabled=false;btn.textContent='저장하기';} alert(`닉네임을 바꾸려면 나다움 ${NICK_COST}N이 필요해요. (지금 ${bal}N)`); return; }
+    if (!confirm(`닉네임을 「${nickname}」(으)로 바꿀까요?\n나다움 ${NICK_COST}N이 차감돼요. (지금 ${bal}N → ${bal - NICK_COST}N)`)) { if(btn){btn.disabled=false;btn.textContent='저장하기';} return; }
+    const { data: left, error: nErr } = await sb.rpc('change_nickname', { p_name: nickname });
+    if (nErr) { if(btn){btn.disabled=false;btn.textContent='저장하기';} alert('닉네임을 바꾸지 못했어요: ' + nErr.message); return; }
+    state.youth.nadaeum = typeof left === 'number' ? left : bal - NICK_COST;
+    try { renderNadaeum(); } catch (e) {}
+  }
+  if (isYouth) delete payload.name;
   const { error } = await sb.from('profiles').update(payload).eq('id', currentUser.id);
   if(btn){btn.disabled=false;btn.textContent='저장하기';}
   if(error){alert('저장 실패: '+error.message);return;}
-  const p = _profileState();
   p.name=nickname; p.birthDate=birth||null; p.phone=phone||''; p.regionSido=sido||''; p.regionSigugun=sigugun||''; p.affiliation=affiliation||'';
   if(isYouth) p.schoolStatus=schoolStatus||null;
   save();
