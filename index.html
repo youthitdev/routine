@@ -5730,7 +5730,6 @@ function openRoutineDetail(id) {
     ${r.leaderName?`<div style="font-size:12px;color:#3B6D11;font-weight:600;background:#EAF3DE;padding:4px 9px;border-radius:12px;">끗짱 · ${_escHtml(r.leaderName)}</div>`:(!r.ledBy&&!r.isFree)?`<div style="font-size:12px;color:#E05A00;font-weight:600;background:#FFF1E6;padding:4px 9px;border-radius:12px;">🙋 끗짱 모집 중</div>`:''}
     ${isOpenFree?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 상시 모집</div>`:(r.status==='recruit'||_isLateRecruit(r))?`<div style="font-size:12px;color:#993556;font-weight:600;background:#FBEAF0;padding:4px 9px;border-radius:12px;">🗓 모집마감 ${(r.recruitEndDate||r.startDate||'').slice(2).replace(/-/g,'.')}${r.recruitEndDate?_reHourLabel(r):''}</div>`:''}
     <div style="font-size:12px;color:#666;background:#f5f5f7;padding:4px 9px;border-radius:12px;">${(r.status==='recruit'||isOpenFree||_isLateRecruit(r))?'진행 '+r.period:r.period}</div>
-    <div style="font-size:12px;color:#666;background:#f5f5f7;padding:4px 9px;border-radius:12px;">👤 ${r.people}/${r.maxPeople}</div>
     ${(r.status==='recruit'||r.status==='active')?`<div onclick="shareRoutineLink(${r.id},'${(r.title||'').replace(/'/g,"\\'")}')" style="font-size:13px;color:#2E33BC;background:#E6F1FB;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">🔗</div>`:''}
   </div>
   ${_pointGuideHtml(r,14)}
