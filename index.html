@@ -1460,10 +1460,11 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   <!-- 시작 전 마음 체크(2026-12-24d) — 사람당 한 번 -->
   <div class="overlay" id="impactOverlay">
     <div class="overlay-hd" style="background:#2E33BC;">
-      <button class="back-btn" onclick="skipImpactPre()"><i class="ti ti-arrow-left" style="font-size:20px;"></i></button>
+      <button class="back-btn" id="icBack" onclick="skipImpactPre()"><i class="ti ti-arrow-left" style="font-size:20px;"></i></button>
       <div><div style="font-size:11px;opacity:0.75;">처음 한 번만 받아요</div><div style="font-size:16px;font-weight:600;">🌱 시작 전 마음 체크</div></div>
     </div>
     <div class="overlay-body" style="padding:16px 16px 32px;">
+      <div id="icNotice" style="display:none;background:#FFF4E5;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#9A5B00;line-height:1.5;margin-bottom:10px;"></div>
       <div style="background:#f0f1fb;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#444;line-height:1.6;margin-bottom:14px;">
         루틴을 시작하기 전, 지금의 나를 체크해 봐요.<br>루틴이 끝날 때 같은 질문을 한 번 더 물어볼게요.<br>
         <span style="color:#888;">정답은 없어요 · 1분이면 끝나요 · 답은 운영진만 봐요</span>
@@ -1472,7 +1473,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div id="icPreQ"></div>
       <div id="icErr" style="display:none;font-size:12.5px;color:#c00;margin:4px 0 10px;"></div>
       <button class="primary-btn" id="icSubmit" disabled onclick="submitImpactPre()">체크하고 +5N 받기</button>
-      <div style="text-align:center;margin-top:12px;"><span onclick="skipImpactPre()" style="font-size:12.5px;color:#999;text-decoration:underline;cursor:pointer;">다음에 할게요</span></div>
+      <div style="text-align:center;margin-top:12px;" id="icSkipWrap"><span onclick="skipImpactPre()" style="font-size:12.5px;color:#999;text-decoration:underline;cursor:pointer;">다음에 할게요</span></div>
     </div>
   </div>
 
@@ -2622,7 +2623,7 @@ async function doSignup() {
     } }
   });
   if (error) showAuthMsg('⚠️ ' + error.message);
-  else { sessionStorage.setItem('hankkut_just_signed_up', '1'); showAuthMsg('✅ 가입 완료! 자동 로그인 중...'); }
+  else { sessionStorage.setItem('hankkut_just_signed_up', '1'); sessionStorage.setItem('hk_impact_required', '1'); showAuthMsg('✅ 가입 완료! 자동 로그인 중...'); }
 }
 
 // 신규 가입 이벤트 기간(한국 시간 2027-01-31까지) — 서버 트리거(on_profile_signup_event_nadaeum)와 같은 날짜
@@ -2769,6 +2770,7 @@ async function submitCompleteProfile() {
   const { error } = await sb.from('profiles').update(payload).eq('id', currentUser.id);
   if (error) return msg('⚠️ 저장 실패: ' + error.message);
   sessionStorage.setItem('hankkut_just_signed_up', '1');
+  sessionStorage.setItem('hk_impact_required', '1');   // 가입 직후 시작 전 마음 체크 필수
   document.getElementById('completeProfileScreen').style.display = 'none';
   await loadProfileAndEnter();
 }
@@ -5766,6 +5768,13 @@ function openApplyOverlay(id){
   if(_isObserver()){alert('참관 계정은 루틴에 참여 신청할 수 없어요.');return;}
   const _rv=state.routines.find(x=>x.id===id);
   if(_rv && _verifyNeeded(_rv)){ openVerifyGuide(id); return; }
+  if(_icIsYouth() && _icHasPre[currentUser.id] !== true){
+    _icHasPreCheck().then(has => {
+      if(has === false){ _icAfterApply = id; openImpactPre('apply', '📝 루틴을 신청하려면 먼저 <b>시작 전 마음 체크</b>를 해 주세요. 1분이면 끝나요!'); }
+      else { _icHasPre[currentUser.id] = true; openApplyOverlay(id); }
+    });
+    return;
+  }
   applyRoutineId=id;
   document.getElementById('applyNote').value='';
   const r=state.routines.find(x=>x.id===id);
@@ -9363,31 +9372,48 @@ async function submitSurvey() {
   if (_isOverlayOpen('routineFeedOverlay') && currentFeedRoutineId === rid) openRoutineFeed(rid);
 }
 
-// 시작 전 마음 체크(사전) — 청소년이 아직 안 했고, 끝나지 않은 루틴에 승인돼 있으면 한 번 띄움.
-// 「다음에 할게요」는 그날 하루만 숨김(다음 날 다시 물어봄)
+// 시작 전 마음 체크(사전) — 청소년이면 한 번은 꼭 해야 함(안 하면 루틴 신청 불가, 서버도 막음)
+// · 가입 직후: 건너뛸 수 없게 띄움(hk_impact_required)
+// · 기존 회원: 앱을 열 때 알림창으로 띄움. 「다음에 할게요」는 그날 하루만 숨김
+// · 루틴 신청을 누르면: 아직 안 했으면 이 창을 먼저 띄우고, 끝나면 신청 화면으로 이어짐
 const IC_SKIP_KEY = 'hk_impact_skip';
-let _icAns = [], _icBusy = false, _icChecked = null;
-async function maybeAskImpactPre() {
-  if (!currentUser || state.currentRole !== 'youth' || state.loginType === 'both') return;
+let _icAns = [], _icBusy = false, _icHasPre = {}, _icAfterApply = null;
+const _icToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const _icIsYouth = () => !!currentUser && state.currentRole === 'youth' && state.loginType !== 'both' && !(typeof _isObserver === 'function' && _isObserver());
+async function _icHasPreCheck() {
   const uid = currentUser.id;
-  if (_icChecked === uid) return;
-  const mine = (state.routines || []).filter(r => r.status !== 'done' && (r.participants || []).some(p => p.userId === uid));
-  if (!mine.length) return;
-  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  if (localStorage.getItem(IC_SKIP_KEY) === uid + ':' + today) return;
+  if (_icHasPre[uid] !== undefined) return _icHasPre[uid];
   const { data, error } = await sb.from('impact_checks').select('id').eq('user_id', uid).eq('kind', 'pre').limit(1);
-  if (error || !currentUser || currentUser.id !== uid) return;
-  _icChecked = uid;
-  if ((data || []).length) return;
-  if (document.querySelector('.overlay.open')) return;   // 다른 창이 열려 있으면 이번엔 건너뜀
+  if (error) return null;   // 표가 없거나 오류 → 모름(막지 않음)
+  return (_icHasPre[uid] = (data || []).length > 0);
+}
+function openImpactPre(mode, notice) {
   _icAns = new Array(10).fill(0);
   _impactQHtml(document.getElementById('icPreQ'), _icAns, () => { document.getElementById('icSubmit').disabled = !_impactDone(_icAns); });
   document.getElementById('icSubmit').disabled = true;
   document.getElementById('icErr').style.display = 'none';
+  const req = mode === 'required';
+  document.getElementById('icBack').style.visibility = req ? 'hidden' : '';
+  document.getElementById('icSkipWrap').style.display = req ? 'none' : '';
+  const nt = document.getElementById('icNotice');
+  nt.style.display = notice ? '' : 'none'; nt.innerHTML = notice || '';
   openOverlay('impactOverlay');
 }
+async function maybeAskImpactPre() {
+  if (!_icIsYouth()) return;
+  const uid = currentUser.id, required = sessionStorage.getItem('hk_impact_required') === '1';
+  if (!required && localStorage.getItem(IC_SKIP_KEY) === uid + ':' + _icToday()) return;
+  const has = await _icHasPreCheck();
+  if (has !== false || !currentUser || currentUser.id !== uid) { if (has) sessionStorage.removeItem('hk_impact_required'); return; }
+  if (_isOverlayOpen('impactOverlay')) return;
+  if (!required && document.querySelector('.overlay.open')) return;   // 다른 창이 열려 있으면 이번엔 건너뜀
+  openImpactPre(required ? 'required' : 'popup',
+    required ? '🎉 가입을 환영해요! 루틴을 시작하기 전에 마음 체크부터 해 주세요.' : '루틴을 신청하려면 마음 체크를 한 번 해야 해요.');
+}
 function skipImpactPre() {
-  if (currentUser) localStorage.setItem(IC_SKIP_KEY, currentUser.id + ':' + new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10));
+  if (sessionStorage.getItem('hk_impact_required') === '1') return;
+  if (currentUser) localStorage.setItem(IC_SKIP_KEY, currentUser.id + ':' + _icToday());
+  _icAfterApply = null;
   closeOverlay('impactOverlay');
 }
 async function submitImpactPre() {
@@ -9400,12 +9426,17 @@ async function submitImpactPre() {
   if (error && !/duplicate|unique/i.test(error.message)) {
     btn.disabled = false; err.textContent = '보내지 못했어요: ' + error.message; err.style.display = 'block'; return;
   }
+  _icHasPre[currentUser.id] = true;
+  sessionStorage.removeItem('hk_impact_required');
   closeOverlay('impactOverlay');
-  if (error) return;
-  const { data: fp } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
-  state.youth.nadaeum = fp?.nadaeum ?? prev + 5;
-  renderNadaeum();
-  alert('고마워요! 나다움 +5N이 들어왔어요 🌱\n루틴이 끝나면 같은 질문을 한 번 더 물어볼게요.');
+  const next = _icAfterApply; _icAfterApply = null;
+  if (!error) {
+    const { data: fp } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
+    state.youth.nadaeum = fp?.nadaeum ?? prev + 5;
+    renderNadaeum();
+    alert('고마워요! 나다움 +5N이 들어왔어요 🌱\n' + (next ? '이제 루틴을 신청할 수 있어요.' : '루틴이 끝나면 같은 질문을 한 번 더 물어볼게요.'));
+  }
+  if (next) openApplyOverlay(next);
 }
 
 // ════════════════════════════════════════════════════════

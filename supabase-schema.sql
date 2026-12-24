@@ -7336,3 +7336,20 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 2026-12-24d(계속): 시작 전 마음 체크를 해야 루틴 신청 가능 — 청소년 본인이 신청(pending)할 때만 검사
+-- (관리자·끗짱이 대신 넣거나 승인·거절으로 상태를 바꾸는 건 막지 않음)
+CREATE OR REPLACE FUNCTION guard_apply_needs_impact() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.status = 'pending' AND NEW.user_id = auth.uid() AND NOT is_admin()
+     AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'pending')
+     AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.user_id AND role = 'youth')
+     AND NOT EXISTS (SELECT 1 FROM impact_checks WHERE user_id = NEW.user_id AND kind = 'pre') THEN
+    RAISE EXCEPTION '루틴을 신청하려면 먼저 시작 전 마음 체크를 해 주세요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_guard_apply_needs_impact ON routine_participants;
+CREATE TRIGGER trg_guard_apply_needs_impact BEFORE INSERT OR UPDATE OF status ON routine_participants
+  FOR EACH ROW EXECUTE FUNCTION guard_apply_needs_impact();
