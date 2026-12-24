@@ -2646,7 +2646,7 @@ function buildResultReportHtml(r, members, certs, interactions, reviews, surveys
   const period = `${_rrDate(r.startDate, true)} ~ ${_rrDate(r.endDate, false)}`;
   const meetLine = (label, iso) => iso ? `<div class="sub">- ${monthTxt}한끗루틴 ${label}: ${_rrDT(iso)}</div>` : '';
   const hasKick = !!r.kickoffAt, hasClose = !!r.closingAt;
-  const photoBox = (label) => `<div class="pbox"><div class="pt">${label}</div><div class="pimgs"></div><div class="noprint"><label class="addbtn">+ 사진 추가<input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(this)"></label></div></div>`;
+  const photoBox = (label) => `<div class="pbox">${label ? `<div class="pt">${label}</div>` : ''}<div class="pimgs"></div><div class="noprint"><label class="addbtn">+ 사진 추가<input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(this)"></label></div></div>`;
   const tr = rows.length ? rows.map((m, i) => `<tr>${i === 0 ? `<td rowspan="${rows.length}" class="c">${_rrEsc(r.title)}</td>` : ''}<td class="c">${_rrEsc(m.realName || '-')}</td><td class="c">${_rrEsc(m.name || '-')}</td><td class="c">${m.n}</td><td class="c fill"> </td></tr>`).join('') : `<tr><td colspan="5" class="c">참여자가 없어요</td></tr>`;
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${_rrEsc(r.title)} 결과보고서</title>
 <style>
@@ -2665,7 +2665,7 @@ th,td { border:1px solid #444; padding:6px 8px; } th { background:#e3e3e3; } .c 
 .tiles { display:flex; gap:0; background:#BBD6F7; border-radius:22px; padding:22px 10px; margin:10px 0 6px; }
 .tile { flex:1; text-align:center; } .tile b { display:block; font-size:30px; line-height:1.3; } .tile span { color:#6b86a8; font-size:15px; font-weight:700; }
 .note { font-size:11.5px; color:#555; margin-left:6px; }
-.pbox { border:1px dashed #aaa; border-radius:8px; padding:10px; margin:8px 0; min-height:70px; }
+.pbox { border:1px dashed #aaa; border-radius:8px; padding:10px; margin:8px 0; } .pimgs:not(:empty) { margin-bottom:8px; }
 .pt { font-weight:700; margin-bottom:6px; } .pimgs { display:grid; grid-template-columns:1fr 1fr; gap:6px; } .pimgs img { width:100%; height:auto; display:block; }
 .addbtn { display:inline-block; padding:4px 10px; border:1px solid #2E33BC; color:#2E33BC; border-radius:8px; font-size:12px; cursor:pointer; }
 .opin { border:1px solid #444; margin-top:10px; } .opin .h { background:#e3e3e3; padding:6px 10px; font-weight:700; border-bottom:1px solid #444; } .opin .b { padding:8px 12px; min-height:90px; }
@@ -2688,7 +2688,7 @@ ${meetLine('오리엔테이션', r.kickoffAt)}${meetLine('공유회', r.closingA
 <div class="note">*참여자들이 ${days}일간 경험한 끗짱 및 또래 참여자와의 총 소통(좋아요·댓글) 횟수 기준</div>
 <h2>3. 사진</h2>
 <div>활동 사진</div>
-${hasKick ? photoBox(`${monthTxt}오리엔테이션 단체 사진`) : ''}${hasClose ? photoBox(`${monthTxt}공유회 단체 사진`) : ''}${photoBox('기타 활동 사진')}
+${photoBox('')}
 <h2>4. 만족도 및 효과성 측정</h2>
 <div class="li">① 만족도 조사 참여 인원: ${svF(svN ? svN : null, 4)}명${svN ? ` (참여자 ${members.length}명 중 ${Math.round(svN / Math.max(1, members.length) * 100)}%)` : ''}</div>
 <div class="sub">- ${svF(svSat && svSat.pct, 4)}%가 ‘한끗루틴’ 참여에 만족한다고 응답: 평균 ${svF(svSat && svSat.avg, 3)}점</div>
