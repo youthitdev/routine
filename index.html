@@ -1375,7 +1375,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     <div class="overlay-body">
       <div><div class="field-label">루틴 썸네일 <span class="required" id="createPhotoRequiredMark">* 필수</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지예요.</div><div class="photo-upload" id="createPhotoUpload" onclick="document.getElementById('createPhotoInput').click()"><i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">썸네일 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div></div><input type="file" id="createPhotoInput" accept="image/*" style="display:none;" onchange="handleCreatePhoto(event)"></div>
       <div><div class="field-label">루틴 이모지 <span class="required">* 필수</span></div><div class="emoji-grid" id="emojiGrid"></div></div>
-      <div><div class="field-label">루틴 이름 <span class="required">* 필수</span></div><input type="text" id="rName" placeholder="예) 아침 루틴 21일" maxlength="20" oninput="updateCreatePreview();document.getElementById('nameCount').textContent=this.value.length"><div class="char-end"><span id="nameCount">0</span>/20</div></div>
+      <div><div class="field-label">루틴 이름 <span class="required">* 필수</span></div><input type="text" id="rName" placeholder="예) 아침 루틴 21일" maxlength="12" oninput="updateCreatePreview();document.getElementById('nameCount').textContent=this.value.length"><div class="char-end"><span id="nameCount">0</span>/12 · 카드에 한 줄로 보이게</div></div>
       <div><div class="field-label">후원 기관명 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><input type="text" id="rSponsor" placeholder="예) 한국서부발전" maxlength="30" oninput="updateCreatePreview()"><div class="char-end" style="color:#bbb;" id="rSponsorHint">후원 기관이 있다면 적어주세요. 비워두면 카드에 유스보이스 로고가 나와요</div></div>
       <div id="rLogoField" style="display:none;"><div class="field-label">후원 로고 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div>
         <div style="display:flex;align-items:center;gap:12px;">
@@ -4027,9 +4027,10 @@ function renderRoutineGrid(type, q) {
            <div style="flex:1;height:4px;border-radius:2px;background:#f0f0f0;overflow:hidden;"><div style="height:100%;width:${r.progress||0}%;background:#2E33BC;border-radius:2px;"></div></div>
            <span style="font-size:10px;flex-shrink:0;${r.todayCert?'color:#3B6D11;font-weight:700;':'color:#bbb;'}">${r.todayCert?'오늘 ✓':'오늘 전'}</span>
          </div>`
+      : _isPreRecruit(r) ? ''
       : isRecruit
       ? `<div style="margin-top:9px;">
-           <div style="font-size:${_openMany?11:12}px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_isPreRecruit(r)?`👥 ${r.maxPeople}자리 모집 예정`:`👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?(_openMany?'정원 마감':'정원이 모두 찼어요'):(_openMany?`${recLeft}자리 남음`:`${recLeft}자리 남았어요`)}</span>`}</div>
+           <div style="font-size:${_openMany?11:12}px;font-weight:700;color:#333;margin-bottom:5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👥 ${r.people}명 참여 중 · <span style="color:${recLeftColor};">${recLeft===0?(_openMany?'정원 마감':'정원이 모두 찼어요'):(_openMany?`${recLeft}자리 남음`:`${recLeft}자리 남았어요`)}</span></div>
            <div style="height:4px;border-radius:2px;background:#f0f0f0;overflow:hidden;"><div style="height:100%;width:${capPct}%;background:${recLeft>0&&recLeft<=3?'#FF006C':'#83CA00'};border-radius:2px;"></div></div>
          </div>`
       : `<div style="margin-top:9px;font-size:11px;font-weight:700;color:#B07200;">🏅 ${r.people}명이 함께 완주했어요</div>`;
@@ -4054,13 +4055,16 @@ function renderRoutineGrid(type, q) {
       const _m = _openMany; // 작은 카드(한 줄에 2개)
       return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="${_m?'':'grid-column:1/-1;'}border:${bw} solid ${cardBorder};">
       <div class="rc-cover" style="aspect-ratio:${_m?'4/3':'3/2'};">
-        ${preRS ? `<div style="position:absolute;inset:0;filter:grayscale(1) brightness(.85);">${coverInner}</div>` : coverInner}
+        ${coverInner}
         <div class="rc-scrim"></div>
-        ${preRS ? `<div style="position:absolute;inset:0;z-index:2;background:rgba(20,22,40,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:${_m?'26px':'0'};color:#fff;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.35);">
-          <div style="font-size:${_m?11:13}px;font-weight:700;opacity:.95;">⏰ 모집 시작까지</div>
-          <div class="rs-cd" data-rs="${r.recruitStartDate}" style="font-size:${_m?17:30}px;font-weight:800;letter-spacing:.5px;margin:4px 0 6px;font-variant-numeric:tabular-nums;">${_rsCdText(r.recruitStartDate)}</div>
-          <div style="font-size:${_m?10:12}px;font-weight:700;background:rgba(255,255,255,.2);padding:${_m?'3px 8px':'4px 10px'};border-radius:999px;">${_rsDateLabel(r.recruitStartDate).replace(/\(.\)$/,'')} 00시 오픈</div>
-        </div>` : ''}
+        ${preRS ? `<div style="position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.45) 100%);display:flex;align-items:center;justify-content:center;padding-bottom:${_m?'22px':'0'};color:#fff;text-align:center;">
+          <div style="background:rgba(20,22,40,.72);border-radius:14px;padding:${_m?'7px 10px':'10px 18px'};display:flex;flex-direction:column;align-items:center;">
+            <div style="font-size:${_m?10:12}px;font-weight:700;opacity:.9;">⏰ 모집 시작까지</div>
+            <div class="rs-cd" data-rs="${r.recruitStartDate}" style="font-size:${_m?17:28}px;font-weight:800;letter-spacing:.5px;margin-top:2px;font-variant-numeric:tabular-nums;">${_rsCdText(r.recruitStartDate)}</div>
+            <div style="font-size:${_m?10:12}px;font-weight:700;opacity:.9;margin-top:2px;">${_rsDateLabel(r.recruitStartDate).replace(/\(.\)$/,'')} 00시 오픈</div>
+          </div>
+        </div>
+        <span style="position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(255,255,255,.94);color:#333;font-size:${_m?10.5:12}px;font-weight:800;padding:3px 8px;border-radius:999px;">👥 ${r.maxPeople}</span>` : ''}
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};${r.pinned?'right:38px;':''}">${bigBadge}</span>`:''}
         ${_eligBadgeHtml(r,_m?10:11)}
@@ -4070,7 +4074,7 @@ function renderRoutineGrid(type, q) {
           ${_hostLogoHtml(r,_m?24:44)}
           <div style="min-width:0;flex:1;">
             <div style="font-size:${_m?10.5:12}px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</div>
-            <div style="font-size:${_m?13.5:16}px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;">${hl(r.title)}</div>
+            <div style="font-size:${_m?13.5:16}px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(r.title)}</div>
           </div>
         </div>
         ${_partnerLineHtml(r,(_m?'font-size:11px;':'font-size:12px;')+'color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',hl)}
@@ -8428,7 +8432,7 @@ function _pinBadgeHtml(r){ return r.pinned ? `<span title="상단 고정" aria-l
 // 카드 사진 오른쪽 아래 참여 대상 배지 — 학교 밖 청소년(주황) / 청소년 누구나(남색)
 function _eligBadgeHtml(r, fs){
   const oos=r.eligibility==='out_of_school';
-  return `<span style="position:absolute;bottom:8px;right:8px;font-size:${fs}px;font-weight:700;padding:3px 8px;border-radius:8px;background:${oos?'rgba(255,107,0,0.92)':'rgba(46,51,188,0.92)'};color:#fff;">${oos?'학교 밖 청소년':'청소년 누구나'}</span>`;
+  return `<span style="position:absolute;bottom:8px;right:8px;z-index:3;font-size:${fs}px;font-weight:800;padding:3px 8px;border-radius:8px;background:${oos?'#FF6B00':'#2E33BC'};color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);">${oos?'학교 밖 청소년':'청소년 누구나'}</span>`;
 }
 function _hostName(r){ return r.sponsorOrg || '유스보이스'; }
 // 파트너 기관은 로고 없이 글자만 — 끗짱 줄 아래 「💗 기관명」(2026-12-07). 위쪽 후원(유스보이스) 이름과 같으면 중복이라 생략
