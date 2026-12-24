@@ -3856,7 +3856,7 @@ function _pointGuideHtml(r, mb){
   const g=_completionGoal(r), row=(ic,t)=>`<div style="display:flex;gap:6px;"><span style="flex:none;">${ic}</span><span>${t}</span></div>`;
   let rows=row('✨',`${g.totalDays}일 중 <b>${g.certGoal}일</b> 이상 인증하면 완주 인정`);
   if(r.nadaeumEnabled!==false){
-    if(_newPointRule(r)) rows+=row('📸',`인증할 때마다 <b>+${r.certPointAmount}N</b> (하루 1번)`)+row('💻',`OT·공유회 참석 각 <b>+50N</b>`)+row('🎁',`루틴이 끝나고 <b>만족도 조사</b>를 내면 한 번에 지급`);
+    if(_newPointRule(r)) rows+=row('📸',`인증 시 <b>+${r.certPointAmount}N</b> (하루 1번)`)+row('💻',`OT·공유회 참석 각 <b>+50N</b> (비디오 ON 필수)`)+row('🎁',`루틴이 끝나고 <b>만족도 조사</b> 완료 시 한 번에 지급`);
     else rows+=row('🏁',`완주하면 <b>+${g.certGoal*r.certPointAmount}점</b> 한 번에 지급`)+row('📸',`그 뒤 인증할 때마다 <b>+${r.certPointAmount}점</b>`);
   }
   return `<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:10px 12px;margin-bottom:${mb}px;font-size:12.5px;color:#7A5C00;line-height:1.55;word-break:keep-all;display:flex;flex-direction:column;gap:3px;">${rows}</div>`;
