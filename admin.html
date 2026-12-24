@@ -2628,7 +2628,7 @@ function buildResultReportHtml(r, members, certs, interactions, reviews, surveys
     pct: Math.round(surveys.filter(x => Number(x[k]) >= 4).length / Math.max(1, surveys.filter(x => x[k] != null).length) * 100),
     avg: (surveys.reduce((a, x) => a + Number(x[k] || 0), 0) / Math.max(1, surveys.filter(x => x[k] != null).length)).toFixed(1),
   } : null;
-  const svSat = svStat('satisfaction'), svInt = svStat('interest'), svRej = svStat('rejoin');
+  const svSat = svStat('satisfaction'), svInt = surveys.some(x => x.interest != null) ? svStat('interest') : null, svRej = svStat('rejoin');
   const svF = (v, w) => v === null || v === undefined ? `<span class="fld">${'&nbsp;'.repeat(w)}</span>` : `<b>${v}</b>`;
   const days = _routineDayCount(r.startDate, r.endDate);
   const goal = Math.max(1, Math.floor(days * (r.completionRatio || 67) / 100));
@@ -2672,7 +2672,7 @@ th,td { border:1px solid #444; padding:6px 8px; } th { background:#e3e3e3; } .c 
 .hint { background:#FFF8E1; } .fill, .fld { background:#FFF8E1; }
 @media print { body { background:#fff; } .bar,.noprint { display:none !important; } #doc { margin:0; padding:0; width:auto; } .fill,.fld,.hint { background:none !important; } .pbox { border:0; padding:0; } .pbox:not(:has(img)) { display:none; } tr, .pbox { page-break-inside:avoid; } }
 </style></head><body>
-<div class="bar noprint"><button onclick="window.print()">🖨 인쇄 / PDF로 저장</button><button onclick="saveWord()">📄 Word로 저장</button><span>노란 칸(리워드 지급)과 사진은 직접 입력하세요. 다 채운 뒤 Word로 저장하면 고친 내용·사진까지 담겨요. 만족도는 앱 만족도 조사 응답으로 자동 집계했고, 후기·소감은 참가자 후기 글과 만족도 조사 「느낀 점」에서 가져왔어요(작성자 이름은 싣지 않아요). 문서 어디든 눌러서 고칠 수 있어요. 입력한 내용은 저장되지 않으니 입력한 뒤 바로 인쇄·저장해 주세요.</span></div>
+<div class="bar noprint"><button onclick="window.print()">🖨 인쇄 / PDF로 저장</button><button onclick="saveWord()">📄 Word로 저장</button><span>노란 칸(리워드 지급)과 사진은 직접 입력하세요. 다 채운 뒤 Word로 저장하면 고친 내용·사진까지 담겨요. 만족도는 앱 만족도 조사 응답으로 자동 집계했고, 후기·소감은 참가자 후기 글과 만족도 조사 「끗짱에게 한마디」에서 가져왔어요(작성자 이름은 싣지 않아요). 문서 어디든 눌러서 고칠 수 있어요. 입력한 내용은 저장되지 않으니 입력한 뒤 바로 인쇄·저장해 주세요.</span></div>
 <div id="doc" contenteditable="true">
 <h1>2026 유스보이스 한끗루틴${org}<br>${monthTxt}활동 결과보고</h1>
 <div class="date">${_rrEsc(ym)}</div>
@@ -2692,8 +2692,8 @@ ${hasKick ? photoBox(`${monthTxt}오리엔테이션 단체 사진`) : ''}${hasCl
 <h2>4. 만족도 및 효과성 측정</h2>
 <div class="li">① 만족도 조사 참여 인원: ${svF(svN ? svN : null, 4)}명${svN ? ` (참여자 ${members.length}명 중 ${Math.round(svN / Math.max(1, members.length) * 100)}%)` : ''}</div>
 <div class="sub">- ${svF(svSat && svSat.pct, 4)}%가 ‘한끗루틴’ 참여에 만족한다고 응답: 평균 ${svF(svSat && svSat.avg, 3)}점</div>
-<div class="sub">- ${svF(svInt && svInt.pct, 4)}%가 루틴 내용이 재미있고 흥미로웠다고 응답: 평균 ${svF(svInt && svInt.avg, 3)}점</div>
-<div class="sub">- ${svF(svRej && svRej.pct, 4)}%가 ‘한끗루틴’ 재참여를 희망한다고 응답: 평균 ${svF(svRej && svRej.avg, 3)}점</div>
+${svInt && svInt.avg != null ? `<div class="sub">- ${svF(svInt.pct, 4)}%가 루틴 내용이 재미있고 흥미로웠다고 응답: 평균 ${svF(svInt.avg, 3)}점</div>
+` : ''}<div class="sub">- ${svF(svRej && svRej.pct, 4)}%가 ‘한끗루틴’ 재참여를 희망한다고 응답: 평균 ${svF(svRej && svRej.avg, 3)}점</div>
 ${svN ? '<div class="note">*5점 만점, 4점 이상을 긍정 응답으로 집계</div>' : ''}
 <div class="opin"><div class="h">참가자 후기·소감</div><div class="b${reviews.length ? '' : ' hint'}">${reviews.length ? reviews.map((t, i) => `<div style="margin:0 0 10px;">${_rrNum(i)} ${_rrEsc(t).replace(/\r?\n/g, '<br>')}</div>`).join('') : '❶ <br>❷ <br>❸ '}</div></div>
 <p style="text-align:center;margin-top:28px;font-size:12px;">본 보고서는 유스보이스와 협업 센터가 함께 만든 변화를 바탕으로 제작·제공되었습니다.</p>
@@ -2874,9 +2874,10 @@ async function openResultReport(routineId) {
     const { data: posts } = await sb.from('posts').select('author_id,title,content,created_at').eq('type', 'review').eq('routine_id', r.id).order('created_at', { ascending: true });
     reviews = (posts || []).filter(p => memberIds.has(p.author_id)).map(p => (p.content || p.title || '').trim()).filter(Boolean);
     // 만족도 조사 응답 — 점수 집계 + 「느낀 점」은 후기 뒤에 소감으로 이어 붙임(이름은 싣지 않음)
-    const { data: svRows } = await sb.from('routine_surveys').select('user_id,satisfaction,interest,rejoin,feeling,created_at').eq('routine_id', r.id).order('created_at', { ascending: true });
+    const { data: svRows } = await sb.from('routine_surveys').select('user_id,satisfaction,interest,rejoin,feeling,letter,created_at').eq('routine_id', r.id).order('created_at', { ascending: true });
     const surveys = (svRows || []).filter(x => memberIds.has(x.user_id));
-    surveys.forEach(x => { const t = (x.feeling || '').trim(); if (t && !reviews.includes(t)) reviews.push(t); });
+    // 소감 = 예전 「느낀 점」 + 지금 「끗짱에게 한마디」(2026-12-24 설문 개편)
+    surveys.forEach(x => [x.feeling, x.letter].forEach(v => { const t = (v || '').trim(); if (t && !reviews.includes(t)) reviews.push(t); }));
     const html = buildResultReportHtml(r, members, list.filter(c => memberIds.has(c.user_id)), interactions, reviews, surveys);
     w.document.open(); w.document.write(html); w.document.close();
     // Word로 저장 — 지금 화면의 문서(고친 내용·넣은 사진 포함)를 .docx로 내려받음
