@@ -7123,3 +7123,80 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 DROP TRIGGER IF EXISTS trg_guard_review_window ON posts;
 CREATE TRIGGER trg_guard_review_window BEFORE INSERT ON posts
   FOR EACH ROW EXECUTE FUNCTION guard_review_window();
+
+-- ════════ 2026-12-24b: 커뮤니티 「고민」(worry, 익명 선택) · 끗짱 후기(담당 루틴, 포인트 없음)
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS is_anonymous boolean NOT NULL DEFAULT false;
+ALTER TABLE posts DROP CONSTRAINT IF EXISTS posts_type_check;
+ALTER TABLE posts ADD CONSTRAINT posts_type_check CHECK (type IN ('notice', 'review', 'kpost', 'worry'));
+
+-- 고민은 청소년만(관리자 예외), 익명은 고민 글에서만
+CREATE OR REPLACE FUNCTION guard_post_insert() RETURNS TRIGGER AS $$
+DECLARE a_role text;
+BEGIN
+  IF NEW.type <> 'worry' THEN NEW.is_anonymous := false; END IF;
+  IF auth.uid() IS NULL OR is_admin() THEN RETURN NEW; END IF;
+  SELECT role INTO a_role FROM profiles WHERE id = auth.uid();
+  IF NEW.type = 'notice' THEN
+    IF a_role = 'kkutjjang' AND NEW.routine_id IS NOT NULL
+       AND EXISTS (SELECT 1 FROM routines WHERE id = NEW.routine_id AND led_by = auth.uid()) THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION '공지는 관리자 또는 담당 끗짱(담당 루틴)만 올릴 수 있어요';
+  END IF;
+  IF NEW.type = 'worry' AND coalesce(a_role, '') <> 'youth' THEN
+    RAISE EXCEPTION '고민은 청소년 참가자만 올릴 수 있어요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 후기 7일: 담당 끗짱은 루틴 종료일 기준
+CREATE OR REPLACE FUNCTION guard_review_window() RETURNS TRIGGER AS $$
+DECLARE e date; today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  IF NEW.type <> 'review' OR NEW.routine_id IS NULL OR is_admin() THEN RETURN NEW; END IF;
+  e := survey_end_date(NEW.routine_id, NEW.author_id);
+  IF e IS NULL THEN
+    SELECT end_date INTO e FROM routines WHERE id = NEW.routine_id AND led_by = NEW.author_id;
+  END IF;
+  IF e IS NOT NULL AND today > e + 6 THEN
+    RAISE EXCEPTION '후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 후기 +20N: 담당 끗짱 후기는 포인트 없음
+CREATE OR REPLACE FUNCTION award_review_nadaeum() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint;
+BEGIN
+  IF NEW.type <> 'review' OR NEW.routine_id IS NULL THEN RETURN NEW; END IF;
+  IF EXISTS (SELECT 1 FROM routines WHERE id = NEW.routine_id AND led_by = NEW.author_id) THEN RETURN NEW; END IF;
+  INSERT INTO nadaeum_log(user_id, amount, reason, routine_id)
+  VALUES (NEW.author_id, 20, '후기 작성', NEW.routine_id)
+  ON CONFLICT (user_id, routine_id) WHERE reason = '후기 작성' DO NOTHING
+  RETURNING id INTO inserted_id;
+  IF inserted_id IS NOT NULL THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + 20 WHERE id = NEW.author_id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 관리자 새 글 알림에 「고민」 이름
+CREATE OR REPLACE FUNCTION on_post_notify_admins() RETURNS TRIGGER AS $$
+DECLARE who text; label text; r_title text;
+BEGIN
+  SELECT name INTO who FROM profiles WHERE id = NEW.author_id;
+  label := CASE NEW.type WHEN 'notice' THEN '공지' WHEN 'kpost' THEN '소식' WHEN 'worry' THEN '고민' ELSE '후기' END;
+  SELECT title INTO r_title FROM routines WHERE id = NEW.routine_id;
+  PERFORM notify_admins(
+    '📝 새 ' || label || ' 글',
+    coalesce(who, '누군가') || CASE WHEN NEW.is_anonymous THEN '(익명)' ELSE '' END || ': ' || left(coalesce(NEW.title, r_title, NEW.content, ''), 40),
+    '/youthit-routine/?post=' || NEW.id,
+    ARRAY[NEW.author_id]
+  );
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

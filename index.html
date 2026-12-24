@@ -975,27 +975,28 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <div class="comm-side">
           <div style="background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:16px;color:#fff;">
             <div style="font-size:15px;font-weight:700;margin-bottom:4px;">이야기 남기기</div>
-            <div style="font-size:12px;opacity:.8;line-height:1.5;margin-bottom:12px;">완주한 루틴의 후기를 나눠 주세요.<br>후기를 쓰면 +20N을 받아요.</div>
+            <div style="font-size:12px;opacity:.8;line-height:1.5;margin-bottom:12px;">루틴 후기도, 혼자 하던 고민도 나눠 주세요.<br>후기를 쓰면 +20N을 받아요.</div>
             <button onclick="openCommWriteWithRoutine(null,'review')" class="comm-write-btn" style="width:100%;padding:10px;background:#fff;color:#2E33BC;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">✏️ 후기 쓰기</button>
+            <button onclick="openWorryWrite()" class="comm-write-btn" style="width:100%;margin-top:8px;padding:10px;background:#fff;color:#2E33BC;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">💭 고민 남기기</button>
             <!-- 관리자만: 청소년 화면에서도 바로 공지 쓰기(2026-12-21, renderSwitchBtn이 보이게 함) -->
             <button id="commNoticeBtn" onclick="openKWriteSheet()" style="display:none;width:100%;margin-top:8px;padding:10px;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">📢 공지 쓰기</button>
           </div>
           <div style="background:#f7f7f9;border-radius:16px;padding:6px 16px;">
             <div style="display:flex;gap:10px;padding:10px 0;border-bottom:0.5px solid #e8e8e8;font-size:12.5px;color:#555;line-height:1.5;"><span>📢</span><span><b style="color:#111;">공지</b> 운영진·끗짱의 안내</span></div>
-            <div style="display:flex;gap:10px;padding:10px 0;border-bottom:0.5px solid #e8e8e8;font-size:12.5px;color:#555;line-height:1.5;"><span>📰</span><span><b style="color:#111;">소식</b> 끗짱이 전하는 이야기</span></div>
+            <div style="display:flex;gap:10px;padding:10px 0;border-bottom:0.5px solid #e8e8e8;font-size:12.5px;color:#555;line-height:1.5;"><span>💭</span><span><b style="color:#111;">고민</b> 혼자 하던 고민, 댓글로 함께 나눠요</span></div>
             <div style="display:flex;gap:10px;padding:10px 0;font-size:12.5px;color:#555;line-height:1.5;"><span>💬</span><span><b style="color:#111;">후기</b> 루틴을 마친 친구들의 이야기</span></div>
           </div>
         </div>
         <div style="display:flex;gap:8px;padding:12px 16px 8px;" id="commFilter">
           <div class="chip active" onclick="filterComm('all',this)">전체</div>
           <div class="chip" onclick="filterComm('notice',this)">공지</div>
-          <div class="chip" onclick="filterComm('kpost',this)">소식</div>
+          <div class="chip" onclick="filterComm('worry',this)">고민</div>
           <div class="chip" onclick="filterComm('review',this)">후기</div>
         </div>
         <div style="padding:0 16px 80px;display:flex;flex-direction:column;gap:10px;" id="postList"></div>
         <!-- 관리자만: 휴대폰 청소년 화면에서 공지 쓰기(2026-12-21) — 글쓰기 ＋ 버튼 바로 위. renderSwitchBtn이 보이게 함 -->
         <button id="commNoticeFab" onclick="openKWriteSheet()" aria-label="공지 쓰기" style="display:none;position:fixed;bottom:calc(138px + env(safe-area-inset-bottom));right:calc(50% - 195px + 20px);height:40px;padding:0 14px;border-radius:20px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;font-size:13px;font-weight:700;align-items:center;gap:4px;cursor:pointer;box-shadow:0 2px 8px rgba(46,51,188,0.2);z-index:101;">📢 공지</button>
-        <button onclick="openCommWriteWithRoutine(null,'review')" style="position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));right:calc(50% - 195px + 16px);width:48px;height:48px;border-radius:50%;background:#2E33BC;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(46,51,188,0.3);z-index:101;">
+        <button onclick="openCommWritePicker()" style="position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));right:calc(50% - 195px + 16px);width:48px;height:48px;border-radius:50%;background:#2E33BC;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(46,51,188,0.3);z-index:101;">
           <i class="ti ti-plus" style="font-size:22px;color:white;"></i>
         </button>
       </div>
@@ -1147,11 +1148,11 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <div style="padding:12px 16px 8px;display:flex;gap:8px;" id="kReviewFilterBar">
           <div class="chip active" onclick="kFilterReview('all',this)">전체</div>
           <div class="chip" onclick="kFilterReview('notice',this)">공지</div>
-          <div class="chip" onclick="kFilterReview('kpost',this)">소식</div>
+          <div class="chip" onclick="kFilterReview('worry',this)">고민</div>
           <div class="chip" onclick="kFilterReview('review',this)">후기</div>
         </div>
         <div style="padding:0 16px 80px;display:flex;flex-direction:column;gap:10px;" id="kReviewFeed"></div>
-        <button onclick="openKWriteSheet()" style="position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));right:calc(50% - 195px + 16px);width:48px;height:48px;border-radius:50%;background:#2E33BC;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(46,51,188,0.3);z-index:101;">
+        <button onclick="openKCommPlus()" style="position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));right:calc(50% - 195px + 16px);width:48px;height:48px;border-radius:50%;background:#2E33BC;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(46,51,188,0.3);z-index:101;">
           <i class="ti ti-plus" style="font-size:22px;color:white;"></i>
         </button>
       </div>
@@ -1622,6 +1623,32 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div style="margin-bottom:16px;"><div class="field-label">사진 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><div class="photo-upload" id="reviewPhotoUpload" style="height:120px;" onclick="document.getElementById('reviewPhotoInput').click()"><i class="ti ti-camera" style="font-size:24px;color:#aaa;"></i><div style="font-size:12px;color:#aaa;">사진 추가 (선택)</div></div><input type="file" id="reviewPhotoInput" accept="image/*" style="display:none;" onchange="handleReviewPhoto(event)"></div>
       <button class="primary-btn" onclick="submitPost()">후기 게시하기</button>
       <button onclick="cancelPostWrite('reviewWriteSheetBg')" style="width:100%;padding:12px;margin-top:6px;background:none;border:none;color:#888;font-size:14px;font-weight:500;cursor:pointer;">취소</button>
+    </div>
+  </div>
+
+  <!-- 바텀시트: 무엇을 쓸까요(후기·고민, 2026-12-24) -->
+  <div class="sheet-bg" id="commPickSheetBg" onclick="closeSheet('commPickSheetBg')">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:14px;">무엇을 남길까요?</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+        <button onclick="closeSheet('commPickSheetBg');openCommWriteWithRoutine(null,'review')" style="text-align:left;padding:14px;background:#f5f5f7;border:none;border-radius:14px;cursor:pointer;font-family:inherit;"><div style="font-size:14px;font-weight:700;color:#111;">✍️ 후기 쓰기 <span style="color:#2E33BC;">+20N</span></div><div style="font-size:12px;color:#888;margin-top:2px;">끝난 지 7일 안 된 루틴의 이야기</div></button>
+        <button onclick="closeSheet('commPickSheetBg');openWorryWrite()" style="text-align:left;padding:14px;background:#f5f5f7;border:none;border-radius:14px;cursor:pointer;font-family:inherit;"><div style="font-size:14px;font-weight:700;color:#111;">💭 고민 남기기</div><div style="font-size:12px;color:#888;margin-top:2px;">익명으로도 올릴 수 있어요. 댓글로 함께 생각해요</div></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 바텀시트: 고민 쓰기 -->
+  <div class="sheet-bg" id="worryWriteSheetBg" onclick="closeSheet('worryWriteSheetBg')">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:14px;">고민 남기기 💭</div>
+      <div style="margin-bottom:12px;"><div class="field-label">제목</div><input type="text" id="worryTitle" placeholder="어떤 고민인지 짧게 적어 주세요" maxlength="40"></div>
+      <div style="margin-bottom:12px;"><div class="field-label">내용</div><textarea id="worryContent" rows="5" placeholder="편하게 적어 주세요. 친구들과 끗짱이 댓글로 함께 생각해 줄 거예요."></textarea></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;margin-bottom:12px;cursor:pointer;"><input type="checkbox" id="worryAnon" style="flex-shrink:0;"><span>🙈 익명으로 올리기 <span style="font-size:11px;color:#aaa;">(운영진만 누가 썼는지 알 수 있어요)</span></span></label>
+      <div id="worryCrisis" style="margin-bottom:16px;"></div>
+      <button class="primary-btn" onclick="submitWorry()">고민 올리기</button>
+      <button onclick="closeSheet('worryWriteSheetBg')" style="width:100%;padding:12px;margin-top:6px;background:none;border:none;color:#888;font-size:14px;font-weight:500;cursor:pointer;">취소</button>
     </div>
   </div>
 
@@ -3056,22 +3083,26 @@ async function loadPosts() {
   const nameById = {};
   (profRes.data || []).forEach(p => nameById[p.id] = p.name);
   Object.assign(_mnNames, nameById);
-  state.posts = posts.map(p => ({
+  // 고민 익명(2026-12-24): 관리자 말고는 「익명」으로 — 글쓴이가 자기 글에 단 댓글도 「익명(글쓴이)」
+  const _admView = !!(currentUser && ADMINS.includes(currentUser.email));
+  state.posts = posts.map(p => { const anon = p.is_anonymous === true && !_admView; return ({
     id: p.id, type: p.type || 'review', pinned: p.pinned!==false, hidden: p.hidden===true, title: p.title, content: p.content,
     routineId: p.routine_id ?? null, photoUrl: p.photo_url || null, mentions: p.mentions || [], mentionAll: p.mention_all === true,
-    author: nameById[p.author_id] || '익명', authorId: p.author_id, date: _relDate(p.created_at), ts: new Date(p.created_at).getTime(),
+    author: anon ? (currentUser && p.author_id === currentUser.id ? '익명 (나)' : '익명') : (nameById[p.author_id] || '익명') + (p.is_anonymous === true ? ' (익명 글)' : ''),
+    anon, isAnonymous: p.is_anonymous === true, authorId: p.author_id, date: _relDate(p.created_at), ts: new Date(p.created_at).getTime(),
     likes: likes.filter(l => l.post_id === p.id).length,
     liked: currentUser ? likes.some(l => l.post_id === p.id && l.user_id === currentUser.id) : false,
     comments: comments.filter(cm => cm.post_id === p.id).map(cm => {
       const cmLikes = commentLikes.filter(l => l.comment_id === cm.id);
       return {
-        id: cm.id, userId: cm.user_id, author: nameById[cm.user_id] || '익명', text: cm.content, ts: new Date(cm.created_at).getTime(),
+        id: cm.id, userId: cm.user_id, anon: anon && cm.user_id === p.author_id,
+        author: (anon && cm.user_id === p.author_id) ? '익명(글쓴이)' : (nameById[cm.user_id] || '익명'), text: cm.content, ts: new Date(cm.created_at).getTime(),
         photoUrl: cm.photo_url || null, parentId: cm.parent_comment_id || null,
         mentions: cm.mentions || [], mentionAll: cm.mention_all === true,
         likes: cmLikes.length, liked: currentUser ? cmLikes.some(l => l.user_id === currentUser.id) : false,
       };
     }),
-  })).filter(_canSeeRoutineNotice);
+  }); }).filter(_canSeeRoutineNotice);
 }
 // 공지(notice)는 항상 맨 위, 그 아래로 나머지 글도 최신순 — 원래는 글쓰기 화면의
 // "목록 상단에 고정" 체크박스로 공지마다 따로 켜고 끌 수 있었는데, 체크박스 상태와
@@ -5000,7 +5031,7 @@ function _commentBubbleInnerHtml(cm, kind, entityId, isReply) {
 function _commentRowHtml(cm, replies, kind, entityId) {
   const idPrefix = kind==='cert' ? 'commentRow_' : 'postCommentRow_';
   return `<div style="display:flex;gap:8px;" id="${idPrefix}${cm.id}">
-      ${_avatarHtml(cm.userId, cm.author, 28, '#E6F1FB', '#2E33BC')}
+      ${_avatarHtml(cm.anon?null:cm.userId, cm.author, 28, '#E6F1FB', '#2E33BC')}
       <div style="flex:1;min-width:0;">
         <div id="commentBubble_${kind}_${cm.id}" data-is-reply="0" style="background:#f5f5f7;border-radius:12px;padding:8px 12px;">
           ${_commentBubbleInnerHtml(cm, kind, entityId, false)}
@@ -5020,7 +5051,7 @@ function _commentRowHtml(cm, replies, kind, entityId) {
 function _replyRowHtml(cm, kind, entityId) {
   const idPrefix = kind==='cert' ? 'commentRow_' : 'postCommentRow_';
   return `<div style="display:flex;gap:6px;margin-left:10px;" id="${idPrefix}${cm.id}">
-      ${_avatarHtml(cm.userId, cm.author, 22, '#E6F1FB', '#2E33BC')}
+      ${_avatarHtml(cm.anon?null:cm.userId, cm.author, 22, '#E6F1FB', '#2E33BC')}
       <div style="flex:1;min-width:0;background:#eef0f5;border-radius:10px;padding:6px 10px;">
         <div id="commentBubble_${kind}_${cm.id}" data-is-reply="1">
           ${_commentBubbleInnerHtml(cm, kind, entityId, true)}
@@ -5481,7 +5512,7 @@ function _renderPostDetail(id) {
   _setCertFloatingBtn(null); // 커뮤니티 글 상세라 "오늘 인증" 버튼과 무관 — 이전 화면 상태가 남지 않게 끔
   const comments = p.comments||[];
   document.getElementById('rdSub').textContent = p.date;
-  document.getElementById('rdTitle').textContent = p.type==='notice' ? '📢 공지' : p.type==='kpost' ? '💬 소식' : '✍️ 후기';
+  document.getElementById('rdTitle').textContent = p.type==='notice' ? '📢 공지' : p.type==='kpost' ? '💬 소식' : p.type==='worry' ? '💭 고민' : '✍️ 후기';
 
   const bar = document.getElementById('rdCommentBar');
   const avatar = document.getElementById('rdCommentAvatar');
@@ -5506,14 +5537,15 @@ function _renderPostDetail(id) {
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
       ${p.type==='notice'
         ?_noticeBadgeHtml(p)
-        :_avatarHtml(p.authorId, p.author, 30, _avColor(p.author), 'rgba(0,0,0,0.55)')}
+        :_avatarHtml(p.anon?null:p.authorId, p.author, 30, _avColor(p.author), 'rgba(0,0,0,0.55)')}
       ${p.hidden?`<span style="background:#eee;color:#666;font-size:10px;padding:3px 8px;border-radius:10px;font-weight:600;flex-shrink:0;">숨김</span>`:''}
-      <div style="flex:1;font-size:13px;font-weight:600;color:#111;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.author}</div>
+      <div style="flex:1;font-size:13px;font-weight:600;color:#111;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.author}${_kReviewTagHtml(p)}</div>
       <div style="font-size:11px;color:#bbb;flex-shrink:0;">${p.date}</div>
     </div>
     <div style="font-size:16px;font-weight:700;color:#111;margin-bottom:8px;">${_postDisplayTitle(p)}</div>
     ${p.photoUrl?`<img src="${p.photoUrl}" onclick="openPhotoLightbox(this.src)" style="width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;cursor:zoom-in;">`:''}
     <div style="font-size:14px;color:#333;line-height:1.7;margin-bottom:16px;white-space:pre-wrap;">${_mentionHtml(p.content, p.mentions, p.mentionAll)}</div>
+    ${p.type==='worry' ? `<div style="margin-bottom:16px;">${CRISIS_BOX_HTML}</div>` : ''}
     <div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-top:0.5px solid #f0f0f0;border-bottom:0.5px solid #f0f0f0;margin-bottom:12px;">
       <div onclick="${likeFn}(${p.id})" data-post-like="${p.id}" data-pl-style="detail" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
         <i class="ti ti-heart${p.liked?'-filled':''} plHeart" style="font-size:22px;color:${p.liked?'#FF006C':'#ccc'};"></i>
@@ -6542,7 +6574,20 @@ function _canSeeRoutineNotice(p) {
   if (_isObserver()) return true;
   return r.ledBy===currentUser.id || (r.participants||[]).some(x=>x.userId===currentUser.id);
 }
+// 끗짱이 자기 담당 루틴에 쓴 후기 표시
+function _kReviewTagHtml(p) {
+  if (p.type !== 'review') return '';
+  const r = (state.routines||[]).find(x => x.id === p.routineId);
+  return (r && r.ledBy && r.ledBy === p.authorId) ? `<span style="display:inline-block;margin-left:5px;font-size:10px;font-weight:700;color:#3B6D11;background:#EAF3DE;border-radius:6px;padding:0 6px;line-height:1.7;vertical-align:1px;">끗짱</span>` : '';
+}
+const CRISIS_BOX_HTML = `<div style="background:#EEF4FF;border-radius:12px;padding:12px 14px;font-size:12.5px;color:#334;line-height:1.7;">
+  <div style="font-weight:700;color:#2E33BC;margin-bottom:2px;">💙 혼자 힘들 땐 언제든 연락하세요</div>
+  청소년상담 <a href="tel:1388" style="color:#2E33BC;font-weight:800;">1388</a> (24시간, 문자·카카오톡 #1388)<br>
+  자살예방상담 <a href="tel:109" style="color:#2E33BC;font-weight:800;">109</a> (24시간)<br>
+  정신건강위기상담 <a href="tel:15770199" style="color:#2E33BC;font-weight:800;">1577-0199</a>
+</div>`;
 function _postDisplayTitle(p) {
+  if (p.type === 'worry') return '💭 ' + _escHtml(p.title || '고민');
   if (p.type !== 'review') return p.title;
   const r = state.routines.find(x => x.id === p.routineId);
   return r ? `${r.emoji} ${r.title} 후기` : '후기';
@@ -6556,9 +6601,9 @@ function _postCard(p, likeFn) {
     <div style="display:flex;align-items:center;gap:7px;margin-bottom:6px;">
       ${isNotice
         ?_noticeBadgeHtml(p)
-        :_avatarHtml(p.authorId, p.author, 22, _avColor(p.author), 'rgba(0,0,0,0.55)')}
+        :_avatarHtml(p.anon?null:p.authorId, p.author, 22, _avColor(p.author), 'rgba(0,0,0,0.55)')}
       ${p.hidden?`<span style="background:#eee;color:#666;font-size:10px;padding:3px 8px;border-radius:10px;font-weight:600;flex-shrink:0;">숨김</span>`:''}
-      <div style="flex:1;font-size:12px;font-weight:600;color:#555;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.author}</div>
+      <div style="flex:1;font-size:12px;font-weight:600;color:#555;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.author}${_kReviewTagHtml(p)}</div>
       <div style="font-size:11px;color:#bbb;flex-shrink:0;">${p.date}</div>
     </div>
     <div style="display:flex;gap:10px;align-items:flex-start;">
@@ -6631,6 +6676,15 @@ function editPost(id) {
   const p = state.posts.find(x=>x.id===id);
   if(!p) return;
   editingPostId = id;
+  if(p.type==='worry') {
+    document.getElementById('worryTitle').value = p.title || '';
+    document.getElementById('worryContent').value = p.content || '';
+    document.getElementById('worryAnon').checked = !!p.isAnonymous;
+    document.getElementById('worryCrisis').innerHTML = CRISIS_BOX_HTML;
+    document.querySelector('#worryWriteSheetBg .primary-btn').textContent = '수정 완료';
+    openSheet('worryWriteSheetBg');
+    return;
+  }
   if(p.type==='review') {
     const r = state.routines.find(x=>x.id===p.routineId);
     document.getElementById('reviewWriteRoutineName').textContent = r ? `${r.emoji} ${r.title}` : '';
@@ -6743,8 +6797,11 @@ function openCommWriteWithRoutine(routineId, type) {
   // 내가 실제 참여자인 루틴만 보이도록 필터)
   // 2026-12-24: 7일 지난 루틴은 빼고, 후기·만족도 둘 다 낸 루틴도 뺌. 버튼은 홈 마무리 카드와 같은 글자
   const _hasRv = r => (state.posts||[]).some(p => p.routineId===r.id && p.authorId===currentUser.id && p.type==='review');
-  const done = _myCompletedRoutines().filter(r => !_reviewClosed(r) && !(_hasRv(r) && _surveyState(r)!=='open'));
+  const _isK = state.currentRole !== 'youth';
+  const _base = _isK ? _myLedDoneRoutines() : _myCompletedRoutines();
+  const done = _base.filter(r => !_reviewClosed(r) && !(_hasRv(r) && _surveyState(r)!=='open'));
   if(done.length===0) {
+    if (_isK) { alert('끗짱 후기는 담당 루틴이 끝난 날부터 7일 동안 쓸 수 있어요. 지금 쓸 수 있는 루틴이 없어요.'); return; }
     alert(_myCompletedRoutines().length ? '지금 후기를 쓸 수 있는 루틴이 없어요. 후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요.' : '아직 완료한 루틴이 없어요. 루틴을 완주한 후 후기를 남길 수 있어요!');
     return;
   }
@@ -6756,7 +6813,7 @@ function openCommWriteWithRoutine(routineId, type) {
     <div style="background:#f5f5f7;border-radius:14px;padding:14px;">
       <div style="font-size:14px;font-weight:700;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🏅 ${_escHtml(r.title)}</div>
       <div style="display:flex;gap:8px;margin-top:10px;">
-        ${_hasRv(r) ? `<button disabled style="${_off}">✓ 후기 완료</button>` : `<button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'review')" style="${_on}">✍️ 후기 +20N</button>`}
+        ${_hasRv(r) ? `<button disabled style="${_off}">✓ 후기 완료</button>` : `<button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'review')" style="${_on}">✍️ 후기${_isK?' 쓰기':' +20N'}</button>`}
         ${sv==='open' ? `<button onclick="closeSheet('writeSheetBg');openSurvey(${r.id})" style="${_on}">📋 만족도 +10N</button>` : sv==='done' ? `<button disabled style="${_off}">✓ 만족도 완료</button>` : ''}
       </div>
     </div>`;}).join('');
@@ -6801,7 +6858,7 @@ async function submitPost() {
     });
     pcEl._mnPicked = new Set();
     if(error){ if(btn){btn.disabled=false;} alert('게시 실패: '+error.message); return; }
-    earnNadaeum('review');
+    if (state.currentRole === 'youth') earnNadaeum('review');
   }
   currentReviewRoutineId=null;
   reviewPhotoFile=null; reviewExistingPhotoUrl=null;
@@ -6813,7 +6870,7 @@ async function submitPost() {
   // (이미 editingPostId=null이라) 수정이 새 후기로 중복 등록되고 나다움도 또 지급됨
   if(btn){btn.disabled=false;}
   document.getElementById('postContent').value='';
-  renderComm(commFilter);
+  if (state.currentRole === 'youth') renderComm(commFilter); else kRenderReviewTab(kReviewFilter);
   _renderHomeFinish();
   if (document.getElementById('page-cert')?.classList.contains('active')) renderCertTab();
   // 후기 작성 직후 열려있던 루틴 상세/피드 화면이 있으면 버튼을 바로 회색으로 갱신
@@ -8059,6 +8116,7 @@ function openKRoutineDetail(routineId) {
         </div>`)
     : `<div style="padding:14px;text-align:center;font-size:12.5px;color:#888;background:#f5f5f7;border-radius:12px;line-height:1.6;">참여자 정보는 담당 끗짱과 관리자만 볼 수 있어요</div>`;
   document.getElementById('rdBody').innerHTML=`
+    ${_kReviewBtnHtml(r)}
     <div style="display:flex;gap:8px;margin-bottom:14px;">
       ${isAdmin?`<button onclick="openEditRoutine(${routineId})" style="display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:10px;background:#fff;color:#FF006C;border:1.5px solid #FF006C;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;"><i class="ti ti-pencil" style="font-size:14px;"></i> 루틴 수정</button>`:''}
       ${(r.status==='recruit'||r.status==='active')?`<button onclick="shareRoutineLink(${routineId},'${(r.title||'').replace(/'/g,"\\'")}')" style="display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:10px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">🔗 공유</button>`:''}
@@ -8663,7 +8721,7 @@ function kRenderReviewTab(filter) {
     : `<div style="padding:52px 16px;text-align:center;">
         <div style="font-size:32px;margin-bottom:10px;">💬</div>
         <div style="font-size:14px;font-weight:600;color:#555;margin-bottom:4px;">아직 글이 없어요</div>
-        <div style="font-size:12px;color:#aaa;">청소년들에게 첫 소식을 전해보세요</div>
+        <div style="font-size:12px;color:#aaa;">청소년들의 고민에 댓글로 힘을 보태 주세요</div>
       </div>`;
 }
 function kFilterReview(type,el) {
@@ -9040,13 +9098,67 @@ function _surveyState(r) {
   return (today >= end && today <= _addDays(end, 6)) ? 'open' : 'none';
 }
 // 후기도 만족도와 같은 기간(마지막 날~+6일)만 — 지나면 마감(2026-12-24, 서버 guard_review_window와 같은 기준)
+// 담당 끗짱은 루틴 종료일 기준
 function _reviewClosed(r) {
   if (!currentUser || !r) return false;
   const me = (r.participants || []).find(p => p.userId === currentUser.id);
-  if (!me) return false;
-  const end = _personalPeriod(r, me).endDate;
+  const end = me ? _personalPeriod(r, me).endDate : (r.ledBy === currentUser.id ? r.endDate : null);
   return !!end && _todayStr() > _addDays(end, 6);
 }
+// 끗짱: 담당 루틴 중 끝난 것(후기 대상)
+function _myLedDoneRoutines() {
+  if (!currentUser) return [];
+  return (state.routines || []).filter(r => r.ledBy === currentUser.id && !r.isFree && r.endDate && _todayStr() >= r.endDate);
+}
+function _kReviewBtnHtml(r) {
+  if (!currentUser || !r || r.ledBy !== currentUser.id || r.isFree || !r.endDate || _todayStr() < r.endDate || _reviewClosed(r)) return '';
+  const done = (state.posts || []).some(p => p.routineId === r.id && p.authorId === currentUser.id && p.type === 'review');
+  return done
+    ? `<div style="margin-bottom:12px;padding:11px;text-align:center;background:#f0f0f0;color:#aaa;border-radius:12px;font-size:13px;font-weight:700;">✓ 끗짱 후기 완료</div>`
+    : `<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="width:100%;margin-bottom:12px;padding:11px;background:#2E33BC;color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">✍️ 끗짱 후기 쓰기</button>`;
+}
+// 커뮤니티 ＋ : 청소년은 후기·고민 고르기, 끗짱은 후기(관리자는 공지 쓰기)
+function openCommWritePicker() {
+  if (!currentUser) { alert('로그인이 필요해요.'); return; }
+  if (_isObserver()) { alert('참관 계정은 글을 쓸 수 없어요. 댓글과 좋아요로 응원해 주세요.'); return; }
+  openSheet('commPickSheetBg');
+}
+function openKCommPlus() {
+  if (state.loginType === 'both') { openKWriteSheet(); return; }
+  openCommWriteWithRoutine(null, 'review');
+}
+function openWorryWrite() {
+  if (!currentUser) { alert('로그인이 필요해요.'); return; }
+  if (_isObserver() || state.currentRole !== 'youth') { alert('고민은 청소년 참가자가 남길 수 있어요. 댓글로 힘을 보태 주세요.'); return; }
+  editingPostId = null;
+  document.getElementById('worryTitle').value = '';
+  document.getElementById('worryContent').value = '';
+  document.getElementById('worryAnon').checked = false;
+  document.getElementById('worryCrisis').innerHTML = CRISIS_BOX_HTML;
+  document.querySelector('#worryWriteSheetBg .primary-btn').textContent = '고민 올리기';
+  openSheet('worryWriteSheetBg');
+}
+let _worryBusy = false;
+async function submitWorry() {
+  if (_worryBusy || !currentUser) return;
+  const t = document.getElementById('worryTitle').value.trim();
+  const c = document.getElementById('worryContent').value.trim();
+  const anon = document.getElementById('worryAnon').checked;
+  if (!t) { alert('제목을 적어 주세요.'); return; }
+  if (c.length < 10) { alert('내용을 10자 이상 적어 주세요.'); return; }
+  _worryBusy = true;
+  const btn = document.querySelector('#worryWriteSheetBg .primary-btn'); btn.disabled = true;
+  const { error } = editingPostId
+    ? await sb.from('posts').update({ title: t, content: c, is_anonymous: anon }).eq('id', editingPostId)
+    : await sb.from('posts').insert({ type: 'worry', title: t, content: c, is_anonymous: anon, author_id: currentUser.id });
+  _worryBusy = false; btn.disabled = false;
+  if (error) { alert('올리지 못했어요: ' + error.message); return; }
+  editingPostId = null;
+  closeSheet('worryWriteSheetBg');
+  await loadPosts();
+  if (state.currentRole === 'youth') renderComm(commFilter); else kRenderReviewTab(kReviewFilter);
+}
+
 function _surveyDaysLeft(r) {
   const me = (r.participants || []).find(p => p.userId === currentUser.id);
   const end = _personalPeriod(r, me).endDate;
