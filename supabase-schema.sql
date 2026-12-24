@@ -7359,3 +7359,28 @@ CREATE TRIGGER trg_guard_apply_needs_impact BEFORE INSERT OR UPDATE OF status ON
 -- · prior_count: 이전 참여 횟수(베이크 포함, 본인 응답) '1' | '2-3' | '4+'
 ALTER TABLE impact_checks ADD COLUMN IF NOT EXISTS is_retro boolean NOT NULL DEFAULT false;
 ALTER TABLE impact_checks ADD COLUMN IF NOT EXISTS prior_count text CHECK (prior_count IN ('1', '2-3', '4+'));
+
+-- ════════ 2026-12-24f: 시작 전 마음 체크 보상 +5N → +10N (on_impact_check 금액만 변경)
+CREATE OR REPLACE FUNCTION on_impact_check() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint; nm text;
+BEGIN
+  IF NEW.kind = 'pre' THEN
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, 10, '시작 전 마음 체크')
+    ON CONFLICT DO NOTHING RETURNING id INTO inserted_id;
+    IF inserted_id IS NOT NULL THEN
+      PERFORM _mark_nadaeum_trusted();
+      UPDATE profiles SET nadaeum = nadaeum + 10 WHERE id = NEW.user_id;
+    END IF;
+  END IF;
+  IF NEW.answers[9] = 1 AND NEW.answers[10] = 1 THEN
+    BEGIN
+      SELECT name INTO nm FROM profiles WHERE id = NEW.user_id;
+      PERFORM notify_admins('⚠️ 마음 체크 확인 필요',
+        coalesce(nm, '누군가') || '님의 정서적 안정 점수가 가장 낮게 나왔어요(' || CASE WHEN NEW.kind = 'pre' THEN '시작 전' ELSE '루틴 후' END || ')',
+        '/routine/', ARRAY[NEW.user_id], '/routine/admin.html?tab=survey');
+    EXCEPTION WHEN OTHERS THEN RAISE WARNING 'impact 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

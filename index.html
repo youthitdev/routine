@@ -1480,7 +1480,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div class="sv-sub">1 = 전혀 아니에요, 5 = 매우 그래요</div>
       <div id="icPreQ"></div>
       <div id="icErr" style="display:none;font-size:12.5px;color:#c00;margin:4px 0 10px;"></div>
-      <button class="primary-btn" id="icSubmit" disabled onclick="submitImpactPre()">체크하고 +5N 받기</button>
+      <button class="primary-btn" id="icSubmit" disabled onclick="submitImpactPre()">체크하고 +10N 받기</button>
       <div style="text-align:center;margin-top:12px;" id="icSkipWrap"><span onclick="skipImpactPre()" style="font-size:12.5px;color:#999;text-decoration:underline;cursor:pointer;">다음에 할게요</span></div>
     </div>
   </div>
@@ -9457,7 +9457,7 @@ async function renderMyImpact() {
   el.style.display = '';
   el.innerHTML = has
     ? `<div style="display:flex;align-items:center;gap:8px;background:#EEF7E6;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#3B6D11;margin-top:8px;">🌱 <span><b>시작 전 마음 체크</b> 완료 ✓</span><span style="margin-left:auto;color:#7a9a5a;font-size:11.5px;">${row && row.created_at ? _kstMD(row.created_at) : ''}</span></div>`
-    : `<div onclick="openImpactPre('popup','루틴을 신청하려면 마음 체크를 한 번 해야 해요.')" style="display:flex;align-items:center;gap:8px;background:#FFF4E5;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#9A5B00;margin-top:8px;cursor:pointer;">🌱 <span><b>시작 전 마음 체크</b>를 아직 안 했어요</span><span style="margin-left:auto;font-weight:800;">하기 +5N ›</span></div>`;
+    : `<div onclick="openImpactPre('popup','루틴을 신청하려면 마음 체크를 한 번 해야 해요.')" style="display:flex;align-items:center;gap:8px;background:#FFF4E5;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#9A5B00;margin-top:8px;cursor:pointer;">🌱 <span><b>시작 전 마음 체크</b>를 아직 안 했어요</span><span style="margin-left:auto;font-weight:800;">하기 +10N ›</span></div>`;
 }
 async function submitImpactPre() {
   if (_icBusy || !_icReady()) return;
@@ -9465,7 +9465,7 @@ async function submitImpactPre() {
   _icBusy = true; btn.disabled = true; btn.textContent = '보내는 중...';
   const prev = state.youth.nadaeum || 0;
   const { error } = await sb.from('impact_checks').insert({ user_id: currentUser.id, kind: 'pre', answers: _icAns, is_retro: !!_icPrev, prior_count: _icPrev ? _icCount : null });
-  _icBusy = false; btn.textContent = '체크하고 +5N 받기';
+  _icBusy = false; btn.textContent = '체크하고 +10N 받기';
   if (error && !/duplicate|unique/i.test(error.message)) {
     btn.disabled = false; err.textContent = '보내지 못했어요: ' + error.message; err.style.display = 'block'; return;
   }
@@ -9477,9 +9477,9 @@ async function submitImpactPre() {
   const next = _icAfterApply; _icAfterApply = null;
   if (!error) {
     const { data: fp } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
-    state.youth.nadaeum = fp?.nadaeum ?? prev + 5;
+    state.youth.nadaeum = fp?.nadaeum ?? prev + 10;
     renderNadaeum();
-    alert('고마워요! 나다움 +5N이 들어왔어요 🌱\n' + (next ? '이제 루틴을 신청할 수 있어요.' : '루틴이 끝나면 같은 질문을 한 번 더 물어볼게요.'));
+    alert('고마워요! 나다움 +10N이 들어왔어요 🌱\n' + (next ? '이제 루틴을 신청할 수 있어요.' : '루틴이 끝나면 같은 질문을 한 번 더 물어볼게요.'));
   }
   if (next) openApplyOverlay(next);
 }
