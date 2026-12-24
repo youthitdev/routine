@@ -1633,7 +1633,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:14px;">무엇을 남길까요?</div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
         <button onclick="closeSheet('commPickSheetBg');openCommWriteWithRoutine(null,'review')" style="text-align:left;padding:14px;background:#f5f5f7;border:none;border-radius:14px;cursor:pointer;font-family:inherit;"><div style="font-size:14px;font-weight:700;color:#111;">✍️ 후기 쓰기 <span style="color:#2E33BC;">+20N</span></div><div id="commPickReviewSub" style="font-size:12px;color:#888;margin-top:2px;">끝난 지 7일 안 된 루틴의 이야기</div></button>
-        <button onclick="closeSheet('commPickSheetBg');openWorryWrite()" style="text-align:left;padding:14px;background:#f5f5f7;border:none;border-radius:14px;cursor:pointer;font-family:inherit;"><div style="font-size:14px;font-weight:700;color:#111;">💭 고민 남기기</div><div style="font-size:12px;color:#888;margin-top:2px;">익명으로도 올릴 수 있어요. 댓글로 함께 생각해요</div></button>
+        <button onclick="closeSheet('commPickSheetBg');openWorryWrite()" style="text-align:left;padding:14px;background:#f5f5f7;border:none;border-radius:14px;cursor:pointer;font-family:inherit;"><div style="font-size:14px;font-weight:700;color:#111;">💭 고민 남기기</div><div style="font-size:12px;color:#888;margin-top:2px;">혼자 하던 고민, 댓글로 함께 생각해요</div></button>
       </div>
     </div>
   </div>
@@ -1645,7 +1645,6 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div style="font-size:16px;font-weight:600;color:#111;margin-bottom:14px;">고민 남기기 💭</div>
       <div style="margin-bottom:12px;"><div class="field-label">제목</div><input type="text" id="worryTitle" placeholder="어떤 고민인지 짧게 적어 주세요" maxlength="40"></div>
       <div style="margin-bottom:12px;"><div class="field-label">내용</div><textarea id="worryContent" rows="5" placeholder="편하게 적어 주세요. 친구들과 끗짱이 댓글로 함께 생각해 줄 거예요."></textarea></div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;margin-bottom:12px;cursor:pointer;"><input type="checkbox" id="worryAnon" style="flex-shrink:0;"><span>🙈 익명으로 올리기</span></label>
       <div id="worryCrisis" style="margin-bottom:16px;"></div>
       <button class="primary-btn" onclick="submitWorry()">고민 올리기</button>
       <button onclick="closeSheet('worryWriteSheetBg')" style="width:100%;padding:12px;margin-top:6px;background:none;border:none;color:#888;font-size:14px;font-weight:500;cursor:pointer;">취소</button>
@@ -6680,7 +6679,6 @@ function editPost(id) {
   if(p.type==='worry') {
     document.getElementById('worryTitle').value = p.title || '';
     document.getElementById('worryContent').value = p.content || '';
-    document.getElementById('worryAnon').checked = !!p.isAnonymous;
     document.getElementById('worryCrisis').innerHTML = CRISIS_BOX_HTML;
     document.querySelector('#worryWriteSheetBg .primary-btn').textContent = '수정 완료';
     openSheet('worryWriteSheetBg');
@@ -9138,7 +9136,6 @@ function openWorryWrite() {
   editingPostId = null;
   document.getElementById('worryTitle').value = '';
   document.getElementById('worryContent').value = '';
-  document.getElementById('worryAnon').checked = false;
   document.getElementById('worryCrisis').innerHTML = CRISIS_BOX_HTML;
   document.querySelector('#worryWriteSheetBg .primary-btn').textContent = '고민 올리기';
   openSheet('worryWriteSheetBg');
@@ -9148,7 +9145,7 @@ async function submitWorry() {
   if (_worryBusy || !currentUser) return;
   const t = document.getElementById('worryTitle').value.trim();
   const c = document.getElementById('worryContent').value.trim();
-  const anon = document.getElementById('worryAnon').checked;
+  const anon = false;   // 익명 없앰(2026-12-24, 닉네임으로 활동)
   if (!t) { alert('제목을 적어 주세요.'); return; }
   if (c.length < 10) { alert('내용을 10자 이상 적어 주세요.'); return; }
   _worryBusy = true;
