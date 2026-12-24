@@ -5333,6 +5333,7 @@ function renderCertDetail(id) {
   const avatar = document.getElementById('rdCommentAvatar');
   const input = document.getElementById('rdCommentInput');
   if(bar) { bar.style.display=''; }
+  if(input) input.placeholder = '응원 댓글을 남겨보세요... (@로 친구 부르기)';
   _aiCmtHideRd();
   if(avatar) {
     const meName = state.currentRole==='youth' ? state.youth.name : state.kkutjjang.name;
@@ -5528,7 +5529,7 @@ function _renderPostDetail(id) {
       avatar.innerHTML = meUrl ? `<img src="${meUrl}" onerror="_retryImgLoad(this)" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">` : meName[0];
     }
   }
-  if(input) input.value='';
+  if(input) { input.value=''; input.placeholder = p.type==='worry' ? '따뜻한 말로 함께 고민해 주세요' : '응원 댓글을 남겨보세요... (@로 친구 부르기)'; }
   _clearCommentPhoto(); _cancelReply();
 
   const canDelete = _canModerate(p.authorId);
@@ -5545,7 +5546,6 @@ function _renderPostDetail(id) {
     <div style="font-size:16px;font-weight:700;color:#111;margin-bottom:8px;">${_postDisplayTitle(p)}</div>
     ${p.photoUrl?`<img src="${p.photoUrl}" onclick="openPhotoLightbox(this.src)" style="width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;cursor:zoom-in;">`:''}
     <div style="font-size:14px;color:#333;line-height:1.7;margin-bottom:16px;white-space:pre-wrap;">${_mentionHtml(p.content, p.mentions, p.mentionAll)}</div>
-    ${p.type==='worry' ? `<div style="margin-bottom:16px;">${CRISIS_BOX_HTML}</div>` : ''}
     <div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-top:0.5px solid #f0f0f0;border-bottom:0.5px solid #f0f0f0;margin-bottom:12px;">
       <div onclick="${likeFn}(${p.id})" data-post-like="${p.id}" data-pl-style="detail" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
         <i class="ti ti-heart${p.liked?'-filled':''} plHeart" style="font-size:22px;color:${p.liked?'#FF006C':'#ccc'};"></i>
@@ -5562,6 +5562,7 @@ function _renderPostDetail(id) {
       </div>`:''}
       ${p.type==='notice'?'':_reportBtnHtml('post', p.id, p.authorId, p.author, '18px')}
     </div>
+    ${p.type==='worry' ? `<div style="font-size:11.5px;color:#999;line-height:1.5;background:#f7f7f9;border-radius:10px;padding:8px 10px;margin-bottom:10px;">💬 판단보다 공감을, 정답보다 경험을 나눠 주세요.<br>위험해 보이는 글은 🚩 신고해 주세요.</div>` : ''}
     <div style="font-size:13px;font-weight:600;color:#111;">댓글 <span id="postCommentCountLabel_${p.id}">${comments.length}</span>개</div>
     <div id="postCommentList_${p.id}" style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
       ${_commentListHtml(comments, 'post', p.id)}
