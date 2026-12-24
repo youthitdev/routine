@@ -1533,6 +1533,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <div id="shopPtHow" style="display:none;font-size:10.5px;color:rgba(255,255,255,0.8);line-height:1.55;margin-top:4px;">인증 1일 1회 +10N · OT·공유회 참석 각 +50N · 댓글 1개 +1N(하루 5개) · 후기 +20N · 만족도 조사 +10N (루틴 1번에 최대 355N)<br>🎁 300N = 문화상품권 2만 원 · 포인트는 적립 후 3개월 동안 남아 있어요</div>
       </div>
       <div id="shopExpiryBanner" style="display:none;background:#FFF3CD;border-radius:12px;padding:10px 14px;font-size:12px;color:#856404;line-height:1.5;"></div>
+      <div style="margin-top:10px;padding:10px 14px;background:#F4F5FF;border-radius:12px;font-size:12px;color:#3D3DC8;line-height:1.5;">📦 상품권은 <b>매달 15일쯤, 말일쯤</b> 두 번 모아서 보내 드려요.<br><span style="color:#666;">오늘 신청하면 <b id="shopShipDay"></b> 받을 수 있어요.</span></div>
       <div style="font-size:13px;font-weight:600;color:#111;margin:14px 0 8px;">교환 가능한 리워드</div>
       <div id="shopRewardList" style="display:flex;flex-direction:column;gap:10px;"></div>
       <div style="font-size:13px;font-weight:600;color:#111;margin:20px 0 8px;">내 교환 내역</div>
@@ -6121,6 +6122,7 @@ async function openShop() {
     sb.from('reward_redemptions').select('*, rewards(title)').eq('user_id', currentUser.id).order('requested_at', { ascending: false }),
     sb.from('nadaeum_log').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false }),
   ]);
+  { const _sd = _shipDate(); const el = document.getElementById('shopShipDay'); if (el) el.textContent = `${_sd.m}월 ${_sd.d}일쯤`; }
   renderShopRewards(rwRes.data || []);
   renderShopRedemptions(rdRes.data || []);
   renderShopPointLog(logRes.data || []);
