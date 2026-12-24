@@ -4145,7 +4145,7 @@ function renderRoutineGrid(type, q) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
         : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
         : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
-        : preRS ? { t:'🗓 모집 예정', bg:'#f5f5f7', c:'#888' }
+        : preRS ? { t:`🗓 ${_rsDateLabel(r.recruitStartDate)} 00시 오픈<span class="rs-cd" data-rs="${r.recruitStartDate}" hidden></span>`, bg:'#FFF1E6', c:'#E05A00' }
         : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
       const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
       const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : preRS ? '#FFF1E6' : '#FBEAF0';
@@ -4155,14 +4155,7 @@ function renderRoutineGrid(type, q) {
       <div class="rc-cover" style="aspect-ratio:${_m?'4/3':'3/2'};">
         ${coverInner}
         <div class="rc-scrim"></div>
-        ${preRS ? `<div style="position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.45) 100%);display:flex;align-items:center;justify-content:center;padding-bottom:${_m?'22px':'0'};color:#fff;text-align:center;">
-          <div style="background:rgba(20,22,40,.72);border-radius:14px;padding:${_m?'7px 10px':'10px 18px'};display:flex;flex-direction:column;align-items:center;">
-            <div style="font-size:${_m?10:12}px;font-weight:700;opacity:.9;">⏰ 모집 시작까지</div>
-            <div class="rs-cd" data-rs="${r.recruitStartDate}" style="font-size:${_m?17:28}px;font-weight:800;letter-spacing:.5px;margin-top:2px;font-variant-numeric:tabular-nums;">${_rsCdText(r.recruitStartDate)}</div>
-            <div style="font-size:${_m?10:12}px;font-weight:700;opacity:.9;margin-top:2px;">${_rsDateLabel(r.recruitStartDate).replace(/\(.\)$/,'')} 00시 오픈</div>
-          </div>
-        </div>
-        <span style="position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(255,255,255,.94);color:#333;font-size:${_m?10.5:12}px;font-weight:800;padding:3px 8px;border-radius:999px;">👥 ${r.maxPeople}</span>` : ''}
+        ${preRS ? `        <span style="position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(255,255,255,.94);color:#333;font-size:${_m?10.5:12}px;font-weight:800;padding:3px 8px;border-radius:999px;">👥 ${r.maxPeople}</span>` : ''}
         ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
         ${_pinBadgeHtml(r)}${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};${r.pinned?'right:38px;':''}">${bigBadge}</span>`:''}
         ${_eligBadgeHtml(r,_m?10:11)}
