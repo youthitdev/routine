@@ -286,7 +286,7 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
         <div id="rtEmojiGrid" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <input type="text" id="rtName" placeholder="루틴 이름 12자까지 (예: 아침 루틴 21일)" maxlength="12" style="flex:2;min-width:200px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+        <div style="flex:2;min-width:200px;position:relative;display:flex;"><input type="text" id="rtName" placeholder="루틴 이름 12자까지 (예: 아침 루틴 21일)" maxlength="12" oninput="_rtNameCount()" style="flex:1;width:100%;padding:9px 52px 9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;"><span id="rtNameCount" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#999;pointer-events:none;">0/12</span></div>
         <input type="text" id="rtSponsor" placeholder="후원 기관명 (선택)" maxlength="30" oninput="rtRenderLogo()" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
       </div>
       <div style="font-size:11px;color:#999;margin:-2px 0 8px;" id="rtLogoNone">후원 기관명을 비워두면 카드에 유스보이스 로고가 나와요.</div>
@@ -1810,6 +1810,7 @@ function resetRoutineForm() {
   rtEmoji = ''; rtCoverUrl = null; rtExampleUrl = null; rtExampleCleared = false; rtLogoUrl = null; rtLogoColor = null;
   document.getElementById('rtRecruitStartHour').value = '0'; document.getElementById('rtRecruitEndHour').value = '24';
   ['rtName','rtSponsor','rtPartner','rtRecruitStart','rtRecruitEnd','rtStart','rtEnd','rtKickoff','rtClosing','rtKickoffLink','rtClosingLink','rtMinPeople','rtDesc','rtCertGuide'].forEach(id => document.getElementById(id).value = '');
+  _rtNameCount();
   document.getElementById('rtKickoffTime').value = '20:00'; document.getElementById('rtClosingTime').value = '20:00';
   ['rtKickoff','rtClosing'].forEach(id => { document.getElementById(id + 'None').checked = false; rtMeetNoneToggle(id); });
   document.getElementById('rtMaxPeople').value = 10;
@@ -1931,7 +1932,7 @@ function editRoutineAdmin(id) {
   rtCoverUrl = r.coverImageUrl || null;
   rtExampleUrl = r.exampleImageUrl || null; rtExampleCleared = false;
   rtLogoUrl = r.sponsorLogoUrl || null; rtLogoColor = r.sponsorLogoColor || null;
-  document.getElementById('rtName').value = r.title || '';
+  document.getElementById('rtName').value = r.title || ''; _rtNameCount();
   document.getElementById('rtPartner').value = r.partnerOrg || '';
   document.getElementById('rtSponsor').value = r.sponsorOrg || '';
   rtRenderLogo();
@@ -4720,6 +4721,13 @@ function exportSurveyCSV() {
       return [(x.created_at || '').slice(0, 10), r.title || '', (r.start_date || '') + '~' + (r.end_date || ''), p.name || '', p.real_name || '', x.satisfaction, x.interest, SV_INTEREST_LABEL[x.interest] || '', x.rejoin, x.feeling, x.suggestion || '', x.wish_routine || '', x.letter]; }));
 }
 
+// 루틴 이름 글자 수 — 「7/12」, 12자 다 차면 빨간색
+function _rtNameCount() {
+  const v = document.getElementById('rtName').value, el = document.getElementById('rtNameCount');
+  if (!el) return;
+  el.textContent = `${v.length}/12`;
+  el.style.color = v.length >= 12 ? '#E0245E' : '#999';
+}
 async function renderGatherView(reload) {
   const el = document.getElementById('gatherView');
   if (reload || gatherRows === null) { el.innerHTML = '<div style="padding:24px;text-align:center;color:#aaa;font-size:13px;">불러오는 중...</div>'; await loadGatherData(); }
