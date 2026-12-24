@@ -3163,7 +3163,8 @@ function _noticeBarHtml() {
     <i class="ti ti-chevron-right"></i></button>`;
 }
 function renderNoticeBars() {
-  const html = _noticeBarHtml();
+  // 2026-12-24: 홈 화면 공지 줄 없앰(공지는 커뮤니티 공지글로). 다시 켜려면 아래를 _noticeBarHtml()로
+  const html = '';
   ['homeNoticeArea', 'kHomeNoticeArea'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -6546,32 +6547,33 @@ function _postDisplayTitle(p) {
   const r = state.routines.find(x => x.id === p.routineId);
   return r ? `${r.emoji} ${r.title} 후기` : '후기';
 }
+// 2026-12-24 짧게: 더보기 글자 없앰, 본문은 줄바꿈·「...」 이어 붙여 2줄, 공감·댓글은 작은 글자(하트는 그대로 눌러 공감)
 function _postCard(p, likeFn) {
   const isNotice=p.type==='notice';
   const canDelete=_canModerate(p.authorId);
-  return `<div onclick="openPostDetail(${p.id})" style="cursor:pointer;background:${isNotice?'linear-gradient(135deg,#f7f8ff,#fff)':'#fff'};border:0.5px solid ${isNotice?'#c9cbf0':'#eee'};${isNotice?'border-left:3px solid #2E33BC;':''}border-radius:16px;padding:14px;${p.hidden?'opacity:0.55;':''}">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;">
+  const txt=String(p.content||'').replace(/\s*\n+\s*/g,' ').replace(/\s*(\.{3,}|…)\s*/g,' ').trim();
+  return `<div onclick="openPostDetail(${p.id})" style="cursor:pointer;background:${isNotice?'linear-gradient(135deg,#f7f8ff,#fff)':'#fff'};border:0.5px solid ${isNotice?'#c9cbf0':'#eee'};${isNotice?'border-left:3px solid #2E33BC;':''}border-radius:14px;padding:11px 13px;${p.hidden?'opacity:0.55;':''}">
+    <div style="display:flex;align-items:center;gap:7px;margin-bottom:6px;">
       ${isNotice
         ?_noticeBadgeHtml(p)
-        :_avatarHtml(p.authorId, p.author, 30, _avColor(p.author), 'rgba(0,0,0,0.55)')}
+        :_avatarHtml(p.authorId, p.author, 22, _avColor(p.author), 'rgba(0,0,0,0.55)')}
       ${p.hidden?`<span style="background:#eee;color:#666;font-size:10px;padding:3px 8px;border-radius:10px;font-weight:600;flex-shrink:0;">숨김</span>`:''}
-      <div style="flex:1;font-size:13px;font-weight:600;color:#111;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.author}</div>
+      <div style="flex:1;font-size:12px;font-weight:600;color:#555;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.author}</div>
       <div style="font-size:11px;color:#bbb;flex-shrink:0;">${p.date}</div>
     </div>
-    <div style="font-size:14px;font-weight:700;color:#111;margin-bottom:5px;">${_postDisplayTitle(p)}</div>
     <div style="display:flex;gap:10px;align-items:flex-start;">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;color:#555;line-height:1.6;white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${p.content}</div>
-        <div style="font-size:12px;color:#2E33BC;font-weight:600;margin-top:4px;">더보기</div>
+        <div style="font-size:14px;font-weight:700;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_postDisplayTitle(p)}</div>
+        <div style="font-size:12.5px;color:#666;line-height:1.5;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${txt}</div>
       </div>
-      ${p.photoUrl?`<img data-thumb src="${p.photoUrl}" style="width:56px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;">`:''}
+      ${p.photoUrl?`<img data-thumb src="${p.photoUrl}" style="width:52px;height:52px;border-radius:10px;object-fit:cover;flex-shrink:0;">`:''}
     </div>
-    <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
-      <span onclick="event.stopPropagation();${likeFn}(${p.id})" data-post-like="${p.id}" data-pl-style="card" style="display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:16px;background:${p.liked?'#FBEAF0':'#f5f5f7'};cursor:pointer;font-size:12px;font-weight:600;color:${p.liked?'#FF006C':'#888'};user-select:none;">
-        <i class="ti ti-heart${p.liked?'-filled':''} plHeart" style="font-size:14px;color:${p.liked?'#FF006C':'#aaa'};"></i><span class="plCount">${p.likes>0?p.likes:'공감'}</span>
+    <div style="margin-top:7px;display:flex;align-items:center;gap:6px;font-size:12px;color:#999;">
+      <span onclick="event.stopPropagation();${likeFn}(${p.id})" data-post-like="${p.id}" data-pl-style="mini" style="display:inline-flex;align-items:center;gap:3px;padding:2px 6px 2px 0;cursor:pointer;color:${p.liked?'#FF006C':'#999'};user-select:none;">
+        <i class="ti ti-heart${p.liked?'-filled':''} plHeart" style="font-size:15px;color:${p.liked?'#FF006C':'#bbb'};"></i><span class="plCount">${p.likes||0}</span>
       </span>
-      <span onclick="event.stopPropagation();openPostDetail(${p.id})" style="display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:16px;background:#f5f5f7;cursor:pointer;font-size:12px;font-weight:600;color:#888;user-select:none;">
-        <i class="ti ti-message-circle" style="font-size:14px;color:#aaa;"></i>${(p.comments&&p.comments.length>0)?p.comments.length:'댓글'}
+      <span style="display:inline-flex;align-items:center;gap:3px;padding:2px 6px;">
+        <i class="ti ti-message-circle" style="font-size:15px;color:#bbb;"></i>${(p.comments||[]).length}
       </span>
       ${canDelete?`<div style="display:flex;gap:14px;margin-left:auto;">
         ${isNotice?`<i class="ti ti-eye${p.hidden?'':'-off'}" title="${p.hidden?'다시 보이게':'숨기기'}" onclick="event.stopPropagation();togglePostHidden(${p.id})" style="font-size:16px;color:${p.hidden?'#2E33BC':'#ccc'};cursor:pointer;flex-shrink:0;"></i>`:''}
@@ -6677,6 +6679,7 @@ function _updatePostLikeUI(p) {
     if (heart) { heart.className = 'ti ti-heart' + (p.liked?'-filled':'') + ' plHeart'; heart.style.color = p.liked ? '#FF006C' : (isCard?'#aaa':'#ccc'); }
     if (count) count.textContent = isCard ? (p.likes>0?p.likes:'공감') : p.likes;
     if (isCard) { el.style.background = p.liked?'#FBEAF0':'#f5f5f7'; el.style.color = p.liked?'#FF006C':'#888'; }
+    if (el.dataset.plStyle === 'mini') { el.style.color = p.liked?'#FF006C':'#999'; if (heart) heart.style.color = p.liked?'#FF006C':'#bbb'; }
   });
 }
 async function togglePostLike(id) {
