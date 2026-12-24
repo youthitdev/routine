@@ -6752,7 +6752,7 @@ function openCommWriteWithRoutine(routineId, type) {
       <div style="font-size:11px;color:#888;margin-bottom:10px;">${r.period}</div>
       <div style="display:flex;gap:8px;">
         ${_reviewClosed(r) ? `<button disabled style="flex:1;padding:10px;background:#f0f0f0;color:#bbb;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>` : `<button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:10px;background:#2E33BC;color:white;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 남기기</button>`}
-        <button onclick="closeSheet('writeSheetBg');openCommWriteWithRoutine(${r.id},'letter')" style="flex:1;padding:10px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">💌 편지 쓰기</button>
+        ${_surveyState(r)==='open' ? `<button onclick="closeSheet('writeSheetBg');openSurvey(${r.id})" style="flex:1;padding:10px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">📋 만족도 +10N</button>` : ''}
       </div>
     </div>`).join('');
   openSheet('writeSheetBg');
