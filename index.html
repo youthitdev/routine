@@ -4187,13 +4187,8 @@ function renderRoutineGrid(type, q) {
         ${_eligBadgeHtml(r,_m?10:11)}
       </div>
       <div class="rc-body" style="background:#fff;padding:${_m?'10px 10px 12px':'14px 16px 16px'};">
-        <div style="display:flex;align-items:center;gap:${_m?6:10}px;margin-bottom:${_m?6:8}px;">
-          ${_hostLogoHtml(r,_m?24:44)}
-          <div style="min-width:0;flex:1;">
-            <div style="font-size:${_m?10.5:12}px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</div>
-            <div style="font-size:${_m?13.5:16}px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(r.title)}</div>
-          </div>
-        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:${_m?4:6}px;min-width:0;">${_hostLogoHtml(r,_m?20:24)}<span style="font-size:${_m?11:12}px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</span></div>
+        <div style="font-size:${_m?14:16}px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:${_m?6:8}px;">${hl(r.title)}</div>
         ${_partnerLineHtml(r,(_m?'font-size:11px;':'font-size:12px;')+'color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',hl)}
         ${(r.leaderName||(!r.ledBy&&!r.isFree))?`<div style="font-size:${_m?11:12}px;color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_leaderLabelHtml(r,_m?11:12)}</div>`:''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
