@@ -1392,7 +1392,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     <div class="overlay-body">
       <div><div class="field-label">루틴 썸네일 <span class="required" id="createPhotoRequiredMark">* 필수</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지예요.</div><div class="photo-upload" id="createPhotoUpload" onclick="document.getElementById('createPhotoInput').click()"><i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">썸네일 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div></div><input type="file" id="createPhotoInput" accept="image/*" style="display:none;" onchange="handleCreatePhoto(event)"></div>
       <div><div class="field-label">루틴 이모지 <span class="required">* 필수</span></div><div class="emoji-grid" id="emojiGrid"></div></div>
-      <div><div class="field-label">루틴 이름 <span class="required">* 필수</span></div><input type="text" id="rName" placeholder="예) 아침 루틴 21일" maxlength="15" oninput="updateCreatePreview();document.getElementById('nameCount').textContent=this.value.length"><div class="char-end"><span id="nameCount">0</span>/15 · 길면 휴대폰 카드에서 끝이 잘릴 수 있어요</div></div>
+      <div><div class="field-label">루틴 이름 <span class="required">* 필수</span></div><input type="text" id="rName" placeholder="예) 아침 루틴 21일" maxlength="40" oninput="updateCreatePreview();const _n=document.getElementById('nameCount');_n.textContent=this.value.length;_n.style.color=this.value.length>15?'#E0245E':'';_n.style.fontWeight=this.value.length>15?'700':'';"><div class="char-end"><span id="nameCount">0</span>/15 · 길면 휴대폰 카드에서 끝이 잘릴 수 있어요</div></div>
       <div><div class="field-label">후원 기관명 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><input type="text" id="rSponsor" placeholder="예) 한국서부발전" maxlength="30" oninput="updateCreatePreview()"><div class="char-end" style="color:#bbb;" id="rSponsorHint">후원 기관이 있다면 적어주세요. 비워두면 카드에 유스보이스 로고가 나와요</div></div>
       <div id="rLogoField" style="display:none;"><div class="field-label">후원 로고 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div>
         <div style="display:flex;align-items:center;gap:12px;">
@@ -8397,6 +8397,7 @@ function resetCreateForm() {
   document.getElementById('rPinned').checked=false;
   document.getElementById('rCameraOnly').checked=false;
   ['nameCount','descCount','certGuideCount'].forEach(i=>document.getElementById(i).textContent='0');
+  { const _n=document.getElementById('nameCount'); _n.style.color=''; _n.style.fontWeight=''; }
   document.getElementById('durationBadge').style.display='none';
   createHasPhoto=false; createPhotoFile=null; selectedEmoji=''; editRoutineId=null; editExistingCoverUrl=null; editExistingExampleUrl=null; editExampleCleared=false; createExHasPhoto=false; createExPhotoFile=null;
   createLogoUrl=null; createLogoColor=null; editExistingLogoUrl=null; editExistingLogoColor=null;
@@ -8464,7 +8465,7 @@ async function openEditRoutine(routineId) {
   document.getElementById('rCameraOnly').checked = !!r.cameraOnly;
   selectEligibility(r.eligibility || 'all');
   selectRoutineType(r.isFree ? 'free' : 'fixed');
-  document.getElementById('nameCount').textContent = (r.title||'').length;
+  { const _n=document.getElementById('nameCount'), _l=(r.title||'').length; _n.textContent=_l; _n.style.color=_l>15?'#E0245E':''; _n.style.fontWeight=_l>15?'700':''; }
   document.getElementById('descCount').textContent = (r.desc||'').length;
   document.getElementById('certGuideCount').textContent = (r.certGuide||'').length;
   updateDuration();
