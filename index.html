@@ -9493,8 +9493,8 @@ function _icRenderMode() {
   const info = document.getElementById('icInfo'), retro = _icPrev === true;
   info.style.background = retro ? '#FFF7E6' : '#f0f1fb';
   info.innerHTML = retro
-    ? '📅 <b>한끗루틴을 처음 시작하기 전의 나</b>를 떠올리며 답해 주세요.<br>루틴이 끝날 때는 <b>지금의 나</b>로 같은 질문을 물어볼게요.<br><span style="color:#888;">정답은 없어요 · 1분이면 끝나요 · 답은 운영진만 봐요</span>'
-    : '루틴을 시작하기 전, 지금의 나를 체크해 봐요.<br>루틴이 끝날 때 같은 질문을 한 번 더 물어볼게요.<br><span style="color:#888;">정답은 없어요 · 1분이면 끝나요 · 답은 운영진만 봐요</span>';
+    ? '📅 <b>한끗루틴을 처음 시작하기 전의 나</b>를 떠올리며 답해 주세요.<br>루틴이 끝날 때는 <b>지금의 나</b>로 같은 질문을 물어볼게요.<br><span style="color:#888;">1분 소요</span>'
+    : '루틴을 시작하기 전, 지금의 나를 체크해 봐요.<br>루틴이 끝날 때 같은 질문을 한 번 더 물어볼게요.<br><span style="color:#888;">1분 소요</span>';
   document.getElementById('icRetroLbl').style.display = retro ? '' : 'none';
   document.getElementById('icSubmit').disabled = !_icReady();
 }
