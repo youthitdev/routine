@@ -5722,14 +5722,14 @@ function openRoutineDetail(id) {
     <div style="font-size:12px;color:#666;background:#f5f5f7;padding:4px 9px;border-radius:12px;">👤 ${r.people}/${r.maxPeople}</div>
     ${(r.status==='recruit'||r.status==='active')?`<div onclick="shareRoutineLink(${r.id},'${(r.title||'').replace(/'/g,"\\'")}')" style="font-size:13px;color:#2E33BC;background:#E6F1FB;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">🔗</div>`:''}
   </div>
+  ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':(_newPointRule(r)?` · 인증할 때마다 나다움 <b>+${r.certPointAmount}N</b>(하루 1번) · OT·공유회 참석 각 <b>+50N</b> 적립 예정 → 루틴이 끝나고 만족도 조사를 내면 한 번에 지급`:` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`)}</div>`:''}
   ${(currentUser && ((r.participants||[]).some(p=>p.userId===currentUser.id) || state.loginType==='both' || _isObserver()))?_routineNoticesHtml(r.id,'0 0 14px'):''}
   ${r.people>0?`<div style="display:flex;align-items:center;gap:8px;background:#F0F1FB;border-radius:12px;padding:11px 14px;margin-bottom:16px;font-size:14px;color:#2E33BC;font-weight:600;">👥 ${r.status==='done'?`이 루틴은 ${r.people}명이 함께했어요`:`현재 이 루틴은 ${r.people}명이 함께 하고 있어요`}</div>`:''}
   <div style="font-size:13px;color:#888;margin-bottom:6px;">루틴 소개</div>
   <div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:16px;white-space:pre-wrap;">${r.desc}</div>
   ${(r.certGuide||r.exampleImageUrl)?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
   ${r.certGuide?`<div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:${r.exampleImageUrl?'10':'16'}px;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;">${r.certGuide}</div>`:''}
-  ${r.exampleImageUrl?`<img src="${r.exampleImageUrl}" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;">`:''}`:''}
-  ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':(_newPointRule(r)?` · 인증할 때마다 나다움 <b>+${r.certPointAmount}N</b>(하루 1번) · OT·공유회 참석 각 <b>+50N</b> 적립 예정 → 루틴이 끝나고 만족도 조사를 내면 한 번에 지급`:` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`)}</div>`:''}`;
+  ${r.exampleImageUrl?`<img src="${r.exampleImageUrl}" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;">`:''}`:''}`;
   const isPending = (state.youth.pendingRoutines||[]).includes(r.id);
   const rejectReason = (state.youth.rejectedRoutines||{})[r.id];
   const isRejectedApp = !isPending && rejectReason !== undefined;
@@ -8245,11 +8245,11 @@ function openKRoutineDetail(routineId) {
       <button onclick="openKWriteSheet(${routineId})" style="padding:6px 12px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;">공지 쓰기</button>
     </div>
     ${_routineNoticesHtml(routineId, '0 0 16px') || '<div style="font-size:12px;color:#bbb;margin-bottom:16px;">아직 공지가 없어요</div>'}` : _routineNoticesHtml(routineId, '0 0 14px')}
+    ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':(_newPointRule(r)?` · 인증할 때마다 나다움 <b>+${r.certPointAmount}N</b>(하루 1번) · OT·공유회 참석 각 <b>+50N</b> 적립 예정 → 루틴이 끝나고 만족도 조사를 내면 한 번에 지급`:` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`)}</div>`:''}
     <div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:16px;white-space:pre-wrap;">${r.desc}</div>
     ${(r.certGuide||r.exampleImageUrl)?`<div style="font-size:13px;color:#888;margin-bottom:6px;">🎯 이렇게 인증해 주세요</div>
     ${r.certGuide?`<div style="font-size:14px;color:#111;line-height:1.6;margin-bottom:${r.exampleImageUrl?'10':'16'}px;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;">${r.certGuide}</div>`:''}
     ${r.exampleImageUrl?`<img src="${r.exampleImageUrl}" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;">`:''}`:''}
-    ${!r.isFree?`<div style="background:#FFFBE6;border:1px solid #FFD600;border-radius:10px;padding:9px 12px;margin-bottom:16px;font-size:12.5px;color:#7A5C00;line-height:1.5;word-break:keep-all;">✨ 총 ${_completionGoal(r).totalDays}일 중 <b>${_completionGoal(r).certGoal}일</b> 이상 인증하면 완주 인정 ${r.nadaeumEnabled===false?'':(_newPointRule(r)?` · 인증할 때마다 나다움 <b>+${r.certPointAmount}N</b>(하루 1번) · OT·공유회 참석 각 <b>+50N</b> 적립 예정 → 루틴이 끝나고 만족도 조사를 내면 한 번에 지급`:` · 완주 시 나다움 <b>+${_completionGoal(r).certGoal*r.certPointAmount}점</b> 한번에 지급(이후 인증마다 +${r.certPointAmount}점)`)}</div>`:''}
     <div style="font-size:13px;font-weight:600;color:#111;margin-bottom:8px;">
       ${canSeePeople?`신청자 목록 <span style="font-size:12px;color:#888;font-weight:400;">(${applicants.length}명 / 최대 ${r.maxPeople}명)</span>`:`참여 인원 <span style="font-size:12px;color:#888;font-weight:400;">(${approved.length}명 / 최대 ${r.maxPeople}명)</span>`}
     </div>
