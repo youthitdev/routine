@@ -118,6 +118,10 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .lbl-pc { display: none; }
 /* 만족도 조사 */
 .sv-q { margin-bottom: 20px; }
+.sv-part { font-size: 15px; font-weight: 800; color: #111; margin: 4px 0 2px; display: flex; align-items: center; gap: 8px; }
+.sv-badge { background: #2E33BC; color: #fff; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 7px; }
+.sv-sub { font-size: 11.5px; color: #888; margin-bottom: 10px; }
+.sv-grp { font-size: 12.5px; font-weight: 800; color: #2E33BC; margin: 14px 0 8px; }
 .sv-t { font-size: 14px; font-weight: 600; color: #111; margin-bottom: 8px; line-height: 1.5; }
 .sv-q textarea { width: 100%; border: 1px solid #e5e5e5; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-family: inherit; resize: vertical; }
 .sv-scale { display: flex; gap: 6px; }
@@ -1433,27 +1437,42 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     </div>
     <div class="overlay-body" style="padding:16px 16px 32px;">
       <div style="background:#f0f1fb;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#444;line-height:1.6;margin-bottom:18px;">
-        루틴 어땠는지 들려주세요. 다 내면 <b style="color:#2E33BC;">나다움 +10N</b>을 드려요.<br>
+        두 부분으로 되어 있어요. 다 내면 <b style="color:#2E33BC;">나다움 +10N</b>을 드려요.<br>
         답은 <b>운영진만</b> 봐요. <b>💌 끗짱에게 한마디</b>만 끗짱에게 닉네임과 함께 전달돼요.
       </div>
+      <div class="sv-part"><span class="sv-badge">1/2</span> 🌱 지금의 나 체크</div>
+      <div class="sv-sub">시작 전과 같은 질문이에요 · 1 = 전혀 아니에요, 5 = 매우 그래요</div>
+      <div id="svImpact"></div>
+      <div class="sv-part" style="border-top:1px dashed #ddd;padding-top:16px;margin-top:8px;"><span class="sv-badge" style="background:#94C83D;">2/2</span> 📋 루틴 만족도</div>
       <div class="sv-q"><div class="sv-t">1. 한끗루틴 참여에 만족하나요? <span class="required">*</span></div>
         <div class="sv-scale" data-sv="satisfaction"></div><div class="sv-ends"><span>매우 불만족</span><span>매우 만족</span></div></div>
-      <div class="sv-q"><div class="sv-t">2. 루틴 내용은 재미있고 흥미로웠나요? <span class="required">*</span></div>
-        <div class="sv-opts" data-sv="interest"></div></div>
-      <div class="sv-q"><div class="sv-t">3. 다음에도 한끗루틴에 참여하고 싶나요? <span class="required">*</span></div>
+      <div class="sv-q"><div class="sv-t">2. 다음에도 한끗루틴에 참여하고 싶나요? <span class="required">*</span></div>
         <div class="sv-scale" data-sv="rejoin"></div><div class="sv-ends"><span>참여하고 싶지 않아요</span><span>참여하고 싶어요</span></div></div>
-      <div class="sv-q"><div class="sv-t">4. 이번 루틴을 하면서 느낀 점을 들려주세요 <span class="required">*</span></div>
-        <textarea id="svFeeling" rows="4" maxlength="2000" placeholder="좋았던 점, 달라진 점, 힘들었던 점 무엇이든 좋아요" oninput="svCheck()"></textarea></div>
-      <div class="sv-q"><div class="sv-t">5. 한끗루틴에 바라는 점이나 건의 사항이 있나요? <span style="font-size:11px;color:#aaa;font-weight:400;">(선택)</span></div>
-        <textarea id="svSuggestion" rows="3" maxlength="2000" placeholder="온라인 오리엔테이션, 공유회, 운영 방식, 앱 사용 등"></textarea></div>
-      <div class="sv-q"><div class="sv-t">6. 앞으로 한끗루틴에서 진행했으면 하는 루틴을 자유롭게 남겨주세요 <span style="font-size:11px;color:#aaa;font-weight:400;">(선택)</span></div>
-        <textarea id="svWish" rows="3" maxlength="1000" placeholder="예: 아침 스트레칭, 하루 한 줄 영어, 동네 산책 사진"></textarea></div>
-      <div class="sv-q"><div class="sv-t">7. 💌 끗짱에게 한마디 <span class="required">*</span></div>
+      <div class="sv-q"><div class="sv-t">3. 💌 끗짱에게 한마디 <span class="required">*</span></div>
         <div style="font-size:11.5px;color:#888;margin:-2px 0 6px;">이 답만 끗짱에게 전달돼요 · 15자 이상</div>
         <textarea id="svLetter" rows="4" maxlength="1000" placeholder="끗짱 덕분에 힘이 됐던 순간이나 고마웠던 점을 적어 주세요" oninput="svCheck()"></textarea>
         <div style="text-align:right;font-size:11px;color:#aaa;margin-top:2px;"><span id="svLetterCount">0</span>자</div></div>
       <div id="svErr" style="display:none;font-size:12.5px;color:#c00;margin:4px 0 10px;"></div>
       <button class="primary-btn" id="svSubmit" disabled onclick="submitSurvey()">설문 내고 +10N 받기</button>
+    </div>
+  </div>
+
+  <!-- 시작 전 마음 체크(2026-12-24d) — 사람당 한 번 -->
+  <div class="overlay" id="impactOverlay">
+    <div class="overlay-hd" style="background:#2E33BC;">
+      <button class="back-btn" onclick="skipImpactPre()"><i class="ti ti-arrow-left" style="font-size:20px;"></i></button>
+      <div><div style="font-size:11px;opacity:0.75;">처음 한 번만 받아요</div><div style="font-size:16px;font-weight:600;">🌱 시작 전 마음 체크</div></div>
+    </div>
+    <div class="overlay-body" style="padding:16px 16px 32px;">
+      <div style="background:#f0f1fb;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#444;line-height:1.6;margin-bottom:14px;">
+        루틴을 시작하기 전, 지금의 나를 체크해 봐요.<br>루틴이 끝날 때 같은 질문을 한 번 더 물어볼게요.<br>
+        <span style="color:#888;">정답은 없어요 · 1분이면 끝나요 · 답은 운영진만 봐요</span>
+      </div>
+      <div class="sv-sub">1 = 전혀 아니에요, 5 = 매우 그래요</div>
+      <div id="icPreQ"></div>
+      <div id="icErr" style="display:none;font-size:12.5px;color:#c00;margin:4px 0 10px;"></div>
+      <button class="primary-btn" id="icSubmit" disabled onclick="submitImpactPre()">체크하고 +5N 받기</button>
+      <div style="text-align:center;margin-top:12px;"><span onclick="skipImpactPre()" style="font-size:12.5px;color:#999;text-decoration:underline;cursor:pointer;">다음에 할게요</span></div>
     </div>
   </div>
 
@@ -3018,6 +3037,7 @@ async function loadRoutines() {
     state.youth.rejectedRoutines = {};
     parts.filter(p => p.user_id === currentUser.id && p.status === 'rejected')
       .forEach(p => { state.youth.rejectedRoutines[p.routine_id] = p.reject_reason || ''; });
+    setTimeout(() => { maybeAskImpactPre().catch(() => {}); }, 2500);   // 시작 전 마음 체크(2026-12-24d)
   }
   await _loadInterests();
 }
@@ -9252,26 +9272,54 @@ function hideFinishCard(id) {
   document.body.appendChild(pop);
 }
 let _svRoutineId = null, _svAns = {}, _svBusy = false;
+// 마음 체크 10문항(2026-12-24d) — 사전·사후 같은 질문. 순서 = DB answers 배열 순서
+const IMPACT_Q = [
+  ['🌙 생활 리듬', '나는 요즘 일정한 시간에 자고 일어나는 편이다'],
+  ['🌙 생활 리듬', '하루 중에 내가 해야 할 일이나 하고 싶은 일이 있다'],
+  ['🪞 나를 아는 마음', '나는 내가 무엇을 좋아하고 잘하는지 알고 있다'],
+  ['🪞 나를 아는 마음', '나에게 맞는 생활 방식이나 습관이 무엇인지 안다'],
+  ['🤝 응원받는 느낌', '나를 응원해 주는 사람들이 있다고 느낀다'],
+  ['🤝 응원받는 느낌', '다른 사람에게 내 이야기를 편하게 할 수 있다'],
+  ['💪 해낼 수 있다는 마음', '마음먹은 일을 끝까지 해낼 수 있다'],
+  ['💪 해낼 수 있다는 마음', '최근에 스스로 해냈다고 느낀 일이 있다'],
+  ['🌤 마음 날씨', '요즘 마음이 편안하고 안정된 편이다'],
+  ['🌤 마음 날씨', '기분이 가라앉아도 다시 괜찮아질 수 있다'],
+];
+// 문항 HTML + 버튼 연결. ans = 답을 담을 배열(길이 10), onChange = 답할 때마다 호출
+function _impactQHtml(box, ans, onChange) {
+  let last = '';
+  box.innerHTML = IMPACT_Q.map(([g, q], i) => {
+    const head = g !== last ? `<div class="sv-grp">${g}</div>` : ''; last = g;
+    return `${head}<div class="sv-q" style="margin-bottom:14px;"><div class="sv-t">${i + 1}. ${q} <span class="required">*</span></div>
+      <div class="sv-scale" data-ic="${i}">${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}">${n}</button>`).join('')}</div></div>`;
+  }).join('');
+  box.querySelectorAll('[data-ic] button').forEach(b => b.onclick = () => {
+    ans[Number(b.parentElement.dataset.ic)] = Number(b.dataset.v);
+    b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    onChange();
+  });
+}
+const _impactDone = a => a.length === 10 && a.every(v => v >= 1 && v <= 5);
+
 function openSurvey(routineId) {
   const r = (state.routines || []).find(x => x.id === routineId);
   if (!r) { alert('루틴 정보를 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.'); return; }
   const st = _surveyState(r);
   if (st === 'done') { alert('이 루틴 설문은 이미 냈어요. 고마워요!'); return; }
   if (st !== 'open') { alert('설문은 루틴 마지막 날부터 7일 동안 낼 수 있어요.'); return; }
-  _svRoutineId = routineId; _svAns = {};
+  _svRoutineId = routineId; _svAns = { impact: new Array(10).fill(0) };
   document.getElementById('svRoutineTitle').textContent = `${r.emoji||''} ${r.title}`;
-  document.querySelectorAll('#surveyOverlay .sv-scale').forEach(el => {
+  _impactQHtml(document.getElementById('svImpact'), _svAns.impact, svCheck);
+  document.querySelectorAll('#surveyOverlay .sv-scale[data-sv]').forEach(el => {
     el.innerHTML = [1,2,3,4,5].map(n => `<button type="button" data-v="${n}">${n}</button>`).join('');
   });
-  document.querySelector('#surveyOverlay [data-sv="interest"]').innerHTML =
-    SV_INTEREST.map(([v, t, d]) => `<button type="button" data-v="${v}">${t} <small>(${d})</small></button>`).join('');
   document.querySelectorAll('#surveyOverlay [data-sv] button').forEach(b => b.onclick = () => {
     const key = b.parentElement.dataset.sv;
     _svAns[key] = Number(b.dataset.v);
     b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     svCheck();
   });
-  ['svFeeling','svSuggestion','svWish','svLetter'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('svLetter').value = '';
   document.getElementById('svErr').style.display = 'none';
   svCheck();
   openOverlay('surveyOverlay');
@@ -9280,7 +9328,7 @@ function svCheck() {
   const letterLen = document.getElementById('svLetter').value.trim().length;
   document.getElementById('svLetterCount').textContent = letterLen;
   document.getElementById('svLetterCount').style.color = letterLen >= 15 ? '#3B6D11' : '#aaa';
-  const ok = _svAns.satisfaction && _svAns.interest && _svAns.rejoin && document.getElementById('svFeeling').value.trim() && letterLen >= 15;
+  const ok = _impactDone(_svAns.impact || []) && _svAns.satisfaction && _svAns.rejoin && letterLen >= 15;
   document.getElementById('svSubmit').disabled = !ok;
 }
 async function submitSurvey() {
@@ -9290,10 +9338,8 @@ async function submitSurvey() {
   const prev = state.youth.nadaeum || 0;
   const { error } = await sb.from('routine_surveys').insert({
     routine_id: _svRoutineId, user_id: currentUser.id,
-    satisfaction: _svAns.satisfaction, interest: _svAns.interest, rejoin: _svAns.rejoin,
-    feeling: document.getElementById('svFeeling').value.trim(),
-    suggestion: document.getElementById('svSuggestion').value.trim() || null,
-    wish_routine: document.getElementById('svWish').value.trim() || null,
+    satisfaction: _svAns.satisfaction, rejoin: _svAns.rejoin,
+    impact: _svAns.impact,
     letter: document.getElementById('svLetter').value.trim(),
   });
   _svBusy = false; btn.textContent = '설문 내고 +10N 받기';
@@ -9315,6 +9361,51 @@ async function submitSurvey() {
   if (document.getElementById('page-cert')?.classList.contains('active')) renderCertTab();
   if (_isOverlayOpen('routineDetailOverlay')) openRoutineDetail(rid);
   if (_isOverlayOpen('routineFeedOverlay') && currentFeedRoutineId === rid) openRoutineFeed(rid);
+}
+
+// 시작 전 마음 체크(사전) — 청소년이 아직 안 했고, 끝나지 않은 루틴에 승인돼 있으면 한 번 띄움.
+// 「다음에 할게요」는 그날 하루만 숨김(다음 날 다시 물어봄)
+const IC_SKIP_KEY = 'hk_impact_skip';
+let _icAns = [], _icBusy = false, _icChecked = null;
+async function maybeAskImpactPre() {
+  if (!currentUser || state.currentRole !== 'youth' || state.loginType === 'both') return;
+  const uid = currentUser.id;
+  if (_icChecked === uid) return;
+  const mine = (state.routines || []).filter(r => r.status !== 'done' && (r.participants || []).some(p => p.userId === uid));
+  if (!mine.length) return;
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  if (localStorage.getItem(IC_SKIP_KEY) === uid + ':' + today) return;
+  const { data, error } = await sb.from('impact_checks').select('id').eq('user_id', uid).eq('kind', 'pre').limit(1);
+  if (error || !currentUser || currentUser.id !== uid) return;
+  _icChecked = uid;
+  if ((data || []).length) return;
+  if (document.querySelector('.overlay.open')) return;   // 다른 창이 열려 있으면 이번엔 건너뜀
+  _icAns = new Array(10).fill(0);
+  _impactQHtml(document.getElementById('icPreQ'), _icAns, () => { document.getElementById('icSubmit').disabled = !_impactDone(_icAns); });
+  document.getElementById('icSubmit').disabled = true;
+  document.getElementById('icErr').style.display = 'none';
+  openOverlay('impactOverlay');
+}
+function skipImpactPre() {
+  if (currentUser) localStorage.setItem(IC_SKIP_KEY, currentUser.id + ':' + new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10));
+  closeOverlay('impactOverlay');
+}
+async function submitImpactPre() {
+  if (_icBusy || !_impactDone(_icAns)) return;
+  const btn = document.getElementById('icSubmit'), err = document.getElementById('icErr');
+  _icBusy = true; btn.disabled = true; btn.textContent = '보내는 중...';
+  const prev = state.youth.nadaeum || 0;
+  const { error } = await sb.from('impact_checks').insert({ user_id: currentUser.id, kind: 'pre', answers: _icAns });
+  _icBusy = false; btn.textContent = '체크하고 +5N 받기';
+  if (error && !/duplicate|unique/i.test(error.message)) {
+    btn.disabled = false; err.textContent = '보내지 못했어요: ' + error.message; err.style.display = 'block'; return;
+  }
+  closeOverlay('impactOverlay');
+  if (error) return;
+  const { data: fp } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
+  state.youth.nadaeum = fp?.nadaeum ?? prev + 5;
+  renderNadaeum();
+  alert('고마워요! 나다움 +5N이 들어왔어요 🌱\n루틴이 끝나면 같은 질문을 한 번 더 물어볼게요.');
 }
 
 // ════════════════════════════════════════════════════════

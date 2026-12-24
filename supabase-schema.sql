@@ -7239,3 +7239,100 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 DROP TRIGGER IF EXISTS trg_guard_nickname_change ON profiles;
 CREATE TRIGGER trg_guard_nickname_change BEFORE UPDATE ON profiles
   FOR EACH ROW EXECUTE FUNCTION guard_nickname_change();
+
+-- ════════ 2026-12-24d: 마음 체크(사전·사후 임팩트 측정) + 만족도 조사 3문항으로 축소
+-- · 10문항(1~5점) 순서: 생활 규칙성(1,2) · 자기개념 명료성(3,4) · 사회적 연결감(5,6) · 자기효능감(7,8) · 정서적 안정(9,10)
+-- · 사전(pre): 사람당 한 번, 청소년이 직접 INSERT → +5N
+-- · 사후(post): 만족도 조사(routine_surveys.impact)를 낼 때 트리거가 같이 저장(루틴마다 한 번)
+-- · 정서적 안정 두 문항(9,10)이 모두 1점이면 운영진에게 알림
+-- · 만족도 조사는 만족도·재참여·끗짱에게 한마디만 받음 → interest·feeling NULL 허용(지난 응답은 그대로)
+CREATE TABLE IF NOT EXISTS impact_checks (
+  id          bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  user_id     uuid   NOT NULL REFERENCES auth.users ON DELETE CASCADE,
+  routine_id  bigint REFERENCES routines(id) ON DELETE CASCADE,
+  kind        text   NOT NULL CHECK (kind IN ('pre', 'post')),
+  answers     smallint[] NOT NULL CHECK (array_length(answers, 1) = 10 AND 1 <= ALL(answers) AND 5 >= ALL(answers)),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS impact_checks_pre_once ON impact_checks (user_id) WHERE kind = 'pre';
+CREATE UNIQUE INDEX IF NOT EXISTS impact_checks_post_once ON impact_checks (user_id, routine_id) WHERE kind = 'post';
+ALTER TABLE impact_checks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS ic_select ON impact_checks;
+CREATE POLICY ic_select ON impact_checks FOR SELECT USING (auth.uid() = user_id OR is_admin());
+DROP POLICY IF EXISTS ic_insert ON impact_checks;
+CREATE POLICY ic_insert ON impact_checks FOR INSERT WITH CHECK (auth.uid() = user_id AND kind = 'pre');
+DROP POLICY IF EXISTS ic_admin_delete ON impact_checks;
+CREATE POLICY ic_admin_delete ON impact_checks FOR DELETE USING (is_admin());
+
+CREATE UNIQUE INDEX IF NOT EXISTS nadaeum_log_impact_pre_once
+  ON nadaeum_log (user_id) WHERE reason = '시작 전 마음 체크';
+
+CREATE OR REPLACE FUNCTION guard_impact_check() RETURNS TRIGGER AS $$
+BEGIN
+  NEW.created_at := now();
+  IF NEW.kind = 'pre' THEN
+    NEW.routine_id := NULL;
+    IF NOT is_admin() AND NOT EXISTS (SELECT 1 FROM profiles WHERE id = NEW.user_id AND role = 'youth') THEN
+      RAISE EXCEPTION '마음 체크는 청소년만 할 수 있어요';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_guard_impact_check ON impact_checks;
+CREATE TRIGGER trg_guard_impact_check BEFORE INSERT ON impact_checks
+  FOR EACH ROW EXECUTE FUNCTION guard_impact_check();
+
+CREATE OR REPLACE FUNCTION on_impact_check() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint; nm text;
+BEGIN
+  IF NEW.kind = 'pre' THEN
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, 5, '시작 전 마음 체크')
+    ON CONFLICT DO NOTHING RETURNING id INTO inserted_id;
+    IF inserted_id IS NOT NULL THEN
+      PERFORM _mark_nadaeum_trusted();
+      UPDATE profiles SET nadaeum = nadaeum + 5 WHERE id = NEW.user_id;
+    END IF;
+  END IF;
+  IF NEW.answers[9] = 1 AND NEW.answers[10] = 1 THEN
+    BEGIN
+      SELECT name INTO nm FROM profiles WHERE id = NEW.user_id;
+      PERFORM notify_admins('⚠️ 마음 체크 확인 필요',
+        coalesce(nm, '누군가') || '님의 정서적 안정 점수가 가장 낮게 나왔어요(' || CASE WHEN NEW.kind = 'pre' THEN '시작 전' ELSE '루틴 후' END || ')',
+        '/routine/', ARRAY[NEW.user_id], '/routine/admin.html?tab=survey');
+    EXCEPTION WHEN OTHERS THEN RAISE WARNING 'impact 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+DROP TRIGGER IF EXISTS trg_on_impact_check ON impact_checks;
+CREATE TRIGGER trg_on_impact_check AFTER INSERT ON impact_checks
+  FOR EACH ROW EXECUTE FUNCTION on_impact_check();
+
+ALTER TABLE routine_surveys ALTER COLUMN interest DROP NOT NULL;
+ALTER TABLE routine_surveys ALTER COLUMN feeling DROP NOT NULL;
+ALTER TABLE routine_surveys ADD COLUMN IF NOT EXISTS impact smallint[];
+
+CREATE OR REPLACE FUNCTION on_routine_survey() RETURNS TRIGGER AS $$
+DECLARE inserted_id bigint;
+BEGIN
+  -- 끗짱에게 한마디 → 편지(기존 편지 알림 trg_letter_push가 끗짱에게 알림)
+  INSERT INTO letters(from_user_id, routine_id, content) VALUES (NEW.user_id, NEW.routine_id, btrim(NEW.letter));
+  -- 사후 마음 체크(2026-12-24d)
+  IF NEW.impact IS NOT NULL THEN
+    INSERT INTO impact_checks(user_id, routine_id, kind, answers) VALUES (NEW.user_id, NEW.routine_id, 'post', NEW.impact)
+    ON CONFLICT DO NOTHING;
+  END IF;
+  -- +10N (루틴 하나에 한 번)
+  INSERT INTO nadaeum_log(user_id, amount, reason, routine_id)
+  VALUES (NEW.user_id, 10, '만족도 조사', NEW.routine_id)
+  ON CONFLICT DO NOTHING
+  RETURNING id INTO inserted_id;
+  IF inserted_id IS NOT NULL THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + 10 WHERE id = NEW.user_id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
