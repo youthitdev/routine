@@ -1277,7 +1277,7 @@ async function loadData() {
     maxPeople: r.max_people || 0, minPeople: r.min_people || null, people: approvedCountByRoutine[r.id] || 0, peopleAll: approvedAllByRoutine[r.id] || 0,
     pending: pendingCountByRoutine[r.id] || 0,
     coverImageUrl: r.cover_image_url || null, exampleImageUrl: r.example_image_url || null,
-    archived: !!r.archived, leaderName: nameById[r.led_by] || nameById[r.created_by] || '-',
+    archived: !!r.archived, leaderName: r.led_by ? (nameById[r.led_by] || '-') : '🙋 모집 중',
     ledBy: r.led_by || null, emoji: r.emoji || '🌱', description: r.description || '',
     certGuide: r.cert_guide || '',
     applicationQuestions: Array.isArray(r.application_questions) ? r.application_questions.filter(q => q && q.q) : [],
@@ -1709,7 +1709,8 @@ function _rtToggleFreeFields() {
 function populateRtLeaderSelect(selectedId) {
   const sel = document.getElementById('rtLeader');
   const approved = kkRows.filter(r => r.status === 'approved');
-  sel.innerHTML = '<option value="">담당 끗짱 선택 *</option>' + approved.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  // 「끗짱 모집 중」 = 아직 배정 전(led_by 비움) — 카드·상세에 「끗짱 모집 중」으로 나옴(2026-12-24)
+  sel.innerHTML = '<option value="">담당 끗짱 선택 *</option><option value="__recruit">🙋 끗짱 모집 중 (나중에 배정)</option>' + approved.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
   sel.value = selectedId || '';
 }
 
@@ -1973,7 +1974,7 @@ function editRoutineAdmin(id) {
   document.getElementById('rtThumbInput').value = ''; document.getElementById('rtPhotoInput').value = '';
   _rtUpdateDuration();
   renderRtEmojiGrid();
-  populateRtLeaderSelect(r.ledBy);
+  populateRtLeaderSelect(r.ledBy || '__recruit');
   document.getElementById('rtFormTitle').textContent = '✏️ 루틴 수정';
   document.getElementById('rtSubmitBtn').textContent = '수정 완료';
   document.getElementById('rtCancelEditBtn').style.display = '';
@@ -2051,7 +2052,7 @@ async function submitRoutineAdmin() {
 
   const payload = {
     title, emoji: rtEmoji, description: desc, cert_guide: certGuide || null, partner_org: partner || null,
-    eligibility, led_by: leader,
+    eligibility, led_by: leader === '__recruit' ? null : leader,
     kickoff_at: kickoff ? new Date(kickoff).toISOString() : null,
     closing_at: closing ? new Date(closing).toISOString() : null,
     meeting_link: kickoffLink || closingLink || null, kickoff_link: kickoffLink || null, closing_link: closingLink || null,
