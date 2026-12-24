@@ -9336,7 +9336,16 @@ function _surveyCardsHtml(where) {
 }
 function _renderHomeFinish() {
   const el = document.getElementById('homeFinishArea');
-  if (el) el.innerHTML = _surveyCardsHtml('home');
+  if (el) el.innerHTML = _impactHomeCardHtml() + _surveyCardsHtml('home');
+}
+// 시작 전 마음 체크를 아직 안 한 청소년 → 홈 맨 위에 카드(필수라서 닫기 없음, 2026-12-24)
+function _impactHomeCardHtml() {
+  if (typeof _icIsYouth !== 'function' || !_icIsYouth() || _icHasPre[currentUser.id] !== false) return '';
+  return `<div onclick="openImpactPre('popup','루틴을 신청하려면 마음 체크를 한 번 해야 해요.')" style="margin:12px 0 0;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#FF8A3D,#FF6B00);color:#fff;cursor:pointer;">
+    <div style="font-size:14px;font-weight:700;">🌱 시작 전 마음 체크를 해 주세요</div>
+    <div style="font-size:12px;opacity:.92;margin-top:3px;">루틴을 신청하려면 꼭 필요해요 · 1분이면 끝나요</div>
+    <div style="margin-top:10px;text-align:center;background:#fff;color:#E05A00;font-size:13px;font-weight:800;padding:9px 6px;border-radius:10px;">체크하고 +10N 받기</div>
+  </div>`;
 }
 function hideFinishCard(id) {
   if (!currentUser) return;
@@ -9508,9 +9517,10 @@ function openImpactPre(mode, notice) {
 async function maybeAskImpactPre() {
   if (!_icIsYouth()) return;
   const uid = currentUser.id, required = sessionStorage.getItem('hk_impact_required') === '1';
-  if (!required && localStorage.getItem(IC_SKIP_KEY) === uid + ':' + _icToday()) return;
   const has = await _icHasPreCheck();
+  _renderHomeFinish();   // 안 했으면 홈 카드(오늘 「다음에 할게요」를 눌렀어도 카드는 보임)
   if (has !== false || !currentUser || currentUser.id !== uid) { if (has) sessionStorage.removeItem('hk_impact_required'); return; }
+  if (!required && localStorage.getItem(IC_SKIP_KEY) === uid + ':' + _icToday()) return;
   if (_isOverlayOpen('impactOverlay')) return;
   if (!required && document.querySelector('.overlay.open')) return;   // 다른 창이 열려 있으면 이번엔 건너뜀
   openImpactPre(required ? 'required' : 'popup',
@@ -9547,7 +9557,7 @@ async function submitImpactPre() {
   _icHasPre[currentUser.id] = true;
   _icPreRow[currentUser.id] = { created_at: new Date().toISOString() };
   sessionStorage.removeItem('hk_impact_required');
-  renderMyImpact();
+  renderMyImpact(); _renderHomeFinish();
   closeOverlay('impactOverlay');
   const next = _icAfterApply; _icAfterApply = null;
   if (!error) {
