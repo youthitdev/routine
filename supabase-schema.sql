@@ -7801,3 +7801,48 @@ CREATE OR REPLACE VIEW routines_public AS
      AND NOT coalesce(r.archived, false);
 GRANT SELECT ON routines_public TO anon, authenticated;
 GRANT SELECT (recruit_start_hour, recruit_end_hour) ON routines TO anon;
+
+-- ════════ 2026-12-27a: 만족도 조사 알림 문구 — 필수 + 적립 예정 나다움 안내
+-- 적립 예정(nadaeum_pending)이 있으면 「설문을 내야 ○N을 받을 수 있어요」, 없으면(예전 루틴) 기존처럼 10N 안내.
+CREATE OR REPLACE FUNCTION send_survey_notices() RETURNS void AS $$
+DECLARE
+  m record;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  pend int;
+  ttl text;
+  body text;
+BEGIN
+  FOR m IN
+    SELECT rp.routine_id, rp.user_id, r.title, survey_end_date(rp.routine_id, rp.user_id) AS e
+      FROM routine_participants rp JOIN routines r ON r.id = rp.routine_id
+      JOIN profiles p ON p.id = rp.user_id
+     WHERE rp.status = 'approved' AND coalesce(r.archived, false) = false
+       AND p.role = 'youth'
+       AND rp.user_id IS DISTINCT FROM r.led_by
+       AND NOT EXISTS (SELECT 1 FROM routine_surveys s WHERE s.routine_id = rp.routine_id AND s.user_id = rp.user_id)
+  LOOP
+    CONTINUE WHEN m.e IS NULL OR (today <> m.e AND today <> m.e + 3);
+    CONTINUE WHEN EXISTS (
+      SELECT 1 FROM notifications
+       WHERE user_id = m.user_id AND link = '/routine/?survey=' || m.routine_id
+         AND (created_at AT TIME ZONE 'Asia/Seoul')::date = today);
+    SELECT coalesce(sum(amount), 0) INTO pend FROM nadaeum_pending
+     WHERE user_id = m.user_id AND routine_id = m.routine_id AND status = 'pending';
+    ttl := CASE WHEN today = m.e THEN '📋 만족도 조사(필수)를 해 주세요'
+                ELSE '📋 만족도 조사(필수), 4일 남았어요' END;
+    IF pend > 0 THEN
+      body := '"' || coalesce(m.title, '루틴') || '" 만족도 조사를 내야 적립된 나다움 ' || pend
+           || 'N + 10N을 받을 수 있어요. ' || to_char(m.e + 6, 'FMMM/FMDD') || '까지 안 내면 사라져요!';
+    ELSE
+      body := '"' || coalesce(m.title, '루틴') || '" 어땠는지 들려주세요. 설문을 내면 나다움 10N을 드려요! ('
+           || to_char(m.e + 6, 'FMMM/FMDD') || '까지)';
+    END IF;
+    BEGIN
+      PERFORM notify_push(m.user_id, ttl, body, '/routine/?survey=' || m.routine_id);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'send_survey_notices 실패(무시): %', SQLERRM;
+    END;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION send_survey_notices() FROM PUBLIC, anon, authenticated;
