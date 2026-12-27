@@ -2389,6 +2389,7 @@ async function initAuth() {
     // 로그인 화면이 이제 처음부터 숨어 있어서, 여기서 막히면 아무것도 안 보인다.
     // 예전엔 켜져 있어서 저절로 보였다
     console.error('세션 확인 실패', e);
+    _ysDone();
     document.getElementById('splashScreen').classList.remove('hide');
   }
   sb.auth.onAuthStateChange(async (event, session) => {
@@ -2540,6 +2541,7 @@ async function loadProfileAndEnter() {
   }
 }
 function showKkutjjangPending(status, reason, role) {
+  _ysDone();
   document.getElementById('splashScreen').classList.add('hide');
   const el = document.getElementById('kkPendingScreen');
   const isRejected = status === 'rejected';
@@ -2580,6 +2582,7 @@ async function sendResetEmail() {
 }
 
 function showResetScreen() {
+  _ysDone();
   document.getElementById('splashScreen').classList.add('hide');
   document.getElementById('resetPwScreen').style.display = 'flex';
 }
@@ -2681,6 +2684,7 @@ function selectSignupRole(role) {
 }
 
 function showAuthMsg(msg) {
+  try { _ysDone(); } catch (e) {}
   document.getElementById('authMsg').textContent = msg;
 }
 
@@ -2751,6 +2755,7 @@ function selectCpRole(role) {
   document.getElementById('cpAgeAgreeWrap').style.display = role === 'youth' ? 'flex' : 'none';
 }
 function showCompleteProfile(profile) {
+  _ysDone();
   document.getElementById('splashScreen').classList.add('hide');
   populateSidoSelect('cpSido');
   // 카카오 프로필 닉네임이 있으면 미리 채움
@@ -3573,6 +3578,7 @@ function loginAs(type) {
   enterAs(type);
 }
 function enterAs(role) {
+  _ysDone();
   state.currentRole = role;
   save();
   document.getElementById('splashScreen').classList.add('hide');
@@ -3596,6 +3602,7 @@ async function enterAsGuest() {
   try {
     await Promise.all([loadRoutines(), loadPosts(), loadBanners()]);
   } catch(e) { console.error('게스트 데이터 로드 실패', e); }
+  _ysDone();
   document.getElementById('splashScreen').classList.add('hide');
   document.getElementById('mainHeader').style.display = '';
   document.getElementById('mainContent').style.display = '';
@@ -10196,11 +10203,17 @@ function backFromAuth() {
   document.getElementById('splashScreen').classList.add('hide');
 }
 
-// 스플래시 — 항상 표시, 2초 후 자동 제거
-setTimeout(() => {
-  document.getElementById('ysSplash').classList.add('hide');
-  setTimeout(() => document.getElementById('ysSplash').remove(), 400);
-}, 2000);
+// 스플래시 — 첫 화면(홈·로그인·정보 입력 등)이 준비되면 걷음(최소 1초, 늦어도 12초).
+// 예전엔 2초 뒤 무조건 걷어서, 로그인한 사람은 데이터 불러오는 동안 흰 화면이 보였음(2026-12-27)
+var _ysT0 = Date.now(), _ysGone = false;
+function _ysDone() {
+  if (_ysGone) return; _ysGone = true;
+  setTimeout(() => {
+    const el = document.getElementById('ysSplash'); if (!el) return;
+    el.classList.add('hide'); setTimeout(() => el.remove(), 400);
+  }, Math.max(0, 1000 - (Date.now() - _ysT0)));
+}
+setTimeout(_ysDone, 12000);
 
 // 온보딩 표시 여부 체크
 if(localStorage.getItem('hankkut_onboarding_done')) {
