@@ -7846,3 +7846,77 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 REVOKE EXECUTE ON FUNCTION send_survey_notices() FROM PUBLIC, anon, authenticated;
+
+-- ════════ 2026-12-28a: 모집 응원 알림 — 지금 나다움 + 이번 루틴 최대 나다움으로 문화상품권 동기 부여
+-- 모집 시작 다음 날, 모집 마감 2일 전 오전 11시(KST)에 아직 신청 안 한 청소년에게 앱 알림 1번.
+-- 같은 날 모집 중인 루틴이 여러 개면 한 사람당 하루 1번만(가장 많이 받을 수 있는 루틴 기준).
+-- 나다움은 지금 쓸 수 있는 것(profiles.nadaeum)만 셈. 상점에서 가장 싼 활성 상품 기준.
+CREATE OR REPLACE FUNCTION send_recruit_nudge_notices() RETURNS void AS $$
+DECLARE
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+  rw record; u record;
+  ttl text; body text; url text; need int;
+BEGIN
+  SELECT title, cost INTO rw FROM rewards WHERE active = true ORDER BY cost ASC LIMIT 1;
+  IF rw IS NULL THEN RETURN; END IF;
+
+  FOR u IN
+    WITH rt AS (
+      SELECT r.id, r.title, r.eligibility, r.recruit_end_date,
+             ((r.end_date - r.start_date + 1) * (r.cert_point_amount + 5)
+               + CASE WHEN r.kickoff_at IS NOT NULL THEN 50 ELSE 0 END
+               + CASE WHEN r.closing_at IS NOT NULL THEN 50 ELSE 0 END + 20 + 10) AS max_n
+        FROM routines r
+       WHERE coalesce(r.archived, false) = false AND coalesce(r.is_free, false) = false
+         AND r.status = 'recruit' AND r.nadaeum_enabled IS DISTINCT FROM false
+         AND r.start_date >= DATE '2027-01-01' AND r.end_date >= r.start_date
+         AND (today = r.recruit_start_date + 1 OR today = r.recruit_end_date - 2)
+    ), pick AS (
+      SELECT DISTINCT ON (p.id) p.id AS user_id, p.nadaeum AS cur,
+             rt.id, rt.title, rt.recruit_end_date, rt.max_n,
+             count(*) OVER (PARTITION BY p.id) AS n_rt
+        FROM rt JOIN profiles p ON p.role = 'youth'
+         AND (rt.eligibility IS DISTINCT FROM 'out_of_school' OR p.school_status IN ('out_of_school', 'alternative'))
+       WHERE NOT EXISTS (SELECT 1 FROM routine_participants rp WHERE rp.routine_id = rt.id AND rp.user_id = p.id)
+         -- 다른 모집 중 루틴에 이미 신청한 사람은 빼지 않음(루틴마다 따로 판단)
+       ORDER BY p.id, rt.max_n DESC, rt.recruit_end_date ASC
+    )
+    SELECT * FROM pick
+  LOOP
+    -- 하루 1번
+    CONTINUE WHEN EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = u.user_id
+                           AND n.title LIKE '🎁 %' AND n.link LIKE '/routine/%'
+                           AND (n.created_at AT TIME ZONE 'Asia/Seoul')::date = today);
+    url := CASE WHEN u.n_rt > 1 THEN '/routine/' ELSE '/routine/?routine=' || u.id END;
+    need := rw.cost - coalesce(u.cur, 0);
+    IF need <= 0 THEN
+      ttl := '🎁 ' || u.cur || 'N 모았어요! 상점에서 ' || rw.title || '으로 바꿀 수 있어요';
+      body := '"' || u.title || '" 루틴을 하면 최대 ' || u.max_n || 'N을 더 모을 수 있어요. 모집은 '
+           || to_char(u.recruit_end_date, 'FMMM/FMDD') || '에 마감돼요.';
+    ELSIF coalesce(u.cur, 0) > 0 AND u.max_n >= need THEN
+      ttl := '🎁 지금 ' || u.cur || 'N! ' || need || 'N만 더 모으면 ' || rw.title;
+      body := '"' || u.title || '" 루틴을 하면 최대 ' || u.max_n || 'N을 받을 수 있어요. 모집은 '
+           || to_char(u.recruit_end_date, 'FMMM/FMDD') || '에 마감돼요.';
+    ELSIF coalesce(u.cur, 0) = 0 AND u.max_n >= rw.cost THEN
+      ttl := '🎁 루틴 하나로 ' || rw.title || ' 받기';
+      body := '"' || u.title || '" 루틴에서 최대 ' || u.max_n || 'N을 받을 수 있어요(상품권 ' || rw.cost
+           || 'N). 모집은 ' || to_char(u.recruit_end_date, 'FMMM/FMDD') || '에 마감돼요.';
+    ELSE
+      ttl := '🎁 이번 루틴으로 나다움 최대 ' || u.max_n || 'N';
+      body := '"' || u.title || '" 루틴을 하면 ' || rw.title || '(' || rw.cost || 'N)에 한 걸음 가까워져요. 모집은 '
+           || to_char(u.recruit_end_date, 'FMMM/FMDD') || '에 마감돼요.';
+    END IF;
+    IF u.n_rt > 1 THEN body := body || ' (모집 중인 루틴 ' || u.n_rt || '개)'; END IF;
+    BEGIN
+      PERFORM notify_push(u.user_id, ttl, body, url);  -- 🔔 알림 + 앱·웹 푸시
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '모집 응원 알림 실패(무시): %', SQLERRM;
+    END;
+  END LOOP;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION send_recruit_nudge_notices() FROM PUBLIC, anon, authenticated;
+
+-- 매일 오전 11시(KST) = 02:00 UTC
+SELECT cron.unschedule('hankkut-recruit-nudge') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-recruit-nudge');
+SELECT cron.schedule('hankkut-recruit-nudge', '0 2 * * *', 'SELECT send_recruit_nudge_notices()');
