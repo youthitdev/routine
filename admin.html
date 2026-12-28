@@ -4579,12 +4579,23 @@ async function loadSurveyData() {
   const [rt, pf, rp] = await Promise.all([
     rids.length ? sb.from('routines').select('id,title,emoji,start_date,end_date,led_by').in('id', rids) : { data: [] },
     uids.length ? sb.from('profiles').select('id,name,real_name').in('id', uids) : { data: [] },
-    rids.length ? sb.from('routine_participants').select('routine_id').eq('status', 'approved').in('routine_id', rids) : { data: [] },
+    rids.length ? sb.from('routine_participants').select('routine_id,user_id').eq('status', 'approved').in('routine_id', rids) : { data: [] },
   ]);
   const routines = {}, people = {}, approved = {};
   (rt.data || []).forEach(r => routines[r.id] = r);
   (pf.data || []).forEach(p => people[p.id] = p);
-  (rp.data || []).forEach(x => approved[x.routine_id] = (approved[x.routine_id] || 0) + 1);
+  // 응답 대상 = 승인된 청소년만(담당 끗짱·끗짱·참관·관리자 계정은 뺌, 2026-12-28) — 만족도 알림 대상과 같은 기준
+  const rpUids = [...new Set((rp.data || []).map(x => x.user_id))];
+  const roleOf = {};
+  if (rpUids.length) {
+    const { data: rr } = await sb.from('profiles').select('id,role').in('id', rpUids);
+    (rr || []).forEach(p => roleOf[p.id] = p.role);
+  }
+  (rp.data || []).forEach(x => {
+    const r = routines[x.routine_id];
+    if (roleOf[x.user_id] !== 'youth' || (r && r.led_by === x.user_id)) return;
+    approved[x.routine_id] = (approved[x.routine_id] || 0) + 1;
+  });
   svData = { rows, routines, people, approved, ic };
 }
 // ── 마음 체크(사전·사후, 2026-12-24d) — 5영역 × 2문항, 영역 점수 = 두 문항 평균
