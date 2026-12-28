@@ -4565,6 +4565,10 @@ async function loadGatherData() {
 }
 // ── 📋 만족도 조사 결과 (2026-12-16, 마이그레이션 2026-12-16a) ──
 let svData = null, svErr = null, svRoutine = 'all';
+// 기간 필터(제출일 기준, 2026-12-28) — 'YYYY-MM-DD' 또는 ''
+let svFrom = '', svTo = '';
+const _svDay = t => t ? new Date(t).toLocaleDateString('sv-SE') : '';
+const _svInPeriod = x => { const d = _svDay(x.created_at); return (!svFrom || d >= svFrom) && (!svTo || d <= svTo); };
 const SV_INTEREST_LABEL = { 5: '매우 흥미로웠다', 4: '대체로 흥미로웠다', 3: '보통이다', 2: '별로 흥미롭지 않았다', 1: '전혀 흥미롭지 않았다' };
 async function loadSurveyData() {
   svErr = null;
@@ -4661,8 +4665,46 @@ function _icHtml(d) {
         <table style="width:100%;border-collapse:collapse;font-size:12.5px;" class="ic-table"><tbody>${bk}</tbody></table>
         <div style="font-weight:600;font-size:12.5px;margin-top:14px;">⚠️ 확인이 필요한 응답 <span style="font-weight:400;color:#888;font-size:11.5px;">정서적 안정 두 문항 모두 1점</span></div>${lowHtml}</div>
     </div>
+    ${_icPreListHtml(d)}
     <div style="margin-top:12px;"><button class="export-btn" onclick="exportImpactCSV()">📥 마음 체크 CSV</button></div>
   </div>`;
+}
+// 사전 응답 목록 — 잘못 들어온 응답은 체크해서 삭제(2026-12-28). 이미 받은 +10N은 그대로, 다시 해도 또 받지 않음
+let icPreOpen = false;
+function _icPreListHtml(d) {
+  const pres = d.ic.filter(x => x.kind === 'pre').slice().reverse();
+  const rows = pres.map(x => { const p = d.people[x.user_id] || {}, a = x.answers;
+    return `<tr><td style="text-align:center;"><input type="checkbox" class="ic-pre-chk" value="${Number(x.id)}" onchange="_icPreSelCount()"></td>
+      <td style="white-space:nowrap;">${_svEsc(_svDay(x.created_at))}</td>
+      <td style="white-space:nowrap;">${_svEsc(p.name || '(탈퇴)')}<br><span style="color:#999;font-size:11.5px;">${_svEsc(p.real_name || '')}</span></td>
+      <td style="white-space:nowrap;">${x.is_retro ? '회고형' : '처음'}${x.prior_count ? ` <span style="color:#999;">(이전 ${_svEsc(x.prior_count)}회)</span>` : ''}</td>
+      ${IC_DOMAINS.map((_, i) => `<td style="text-align:center;">${_icDom(a, i).toFixed(1)}</td>`).join('')}
+      <td style="text-align:center;font-weight:700;">${_icAll(a).toFixed(2)}${_icLow(a) ? ' ⚠️' : ''}</td></tr>`; }).join('');
+  const th = 'style="text-align:center;color:#888;font-weight:600;white-space:nowrap;"';
+  return `<details style="margin-top:16px;"${icPreOpen ? ' open' : ''} ontoggle="icPreOpen=this.open">
+    <summary style="cursor:pointer;font-weight:600;font-size:13px;">📝 사전 응답 목록 (${pres.length}명)</summary>
+    <div style="font-size:12px;color:#888;margin:8px 0;">잘못 들어온 응답은 체크하고 「선택 삭제」를 누르세요. 지운 사람은 다음에 신청할 때 다시 체크하게 돼요(이미 받은 +10N은 그대로, 다시 해도 또 받지 않아요).</div>
+    ${pres.length ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;" class="ic-table">
+      <thead><tr><th ${th}><input type="checkbox" onchange="document.querySelectorAll('.ic-pre-chk').forEach(c=>c.checked=this.checked);_icPreSelCount()"></th><th style="text-align:left;color:#888;font-weight:600;">제출일</th><th style="text-align:left;color:#888;font-weight:600;">닉네임/실명</th><th style="text-align:left;color:#888;font-weight:600;">방식</th>
+        ${IC_DOMAINS.map(([n, e]) => `<th ${th}>${e} ${n}</th>`).join('')}<th ${th}>전체</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+      <button id="icPreDelBtn" onclick="deleteImpactPres()" disabled style="margin-top:10px;border:1px solid #f0c4d0;background:#fff;color:#C0392B;border-radius:8px;padding:6px 12px;font-size:12.5px;cursor:pointer;opacity:.5;">🗑 선택 삭제 (0)</button>`
+      : '<div style="color:#aaa;font-size:12.5px;">아직 사전 응답이 없어요</div>'}
+  </details>`;
+}
+function _icPreSelCount() {
+  const n = document.querySelectorAll('.ic-pre-chk:checked').length, b = document.getElementById('icPreDelBtn');
+  if (!b) return; b.disabled = !n; b.style.opacity = n ? '1' : '.5'; b.textContent = `🗑 선택 삭제 (${n})`;
+}
+async function deleteImpactPres() {
+  const ids = [...document.querySelectorAll('.ic-pre-chk:checked')].map(c => Number(c.value));
+  if (!ids.length) return;
+  const names = ids.map(id => { const x = svData.ic.find(y => y.id === id), p = x && svData.people[x.user_id] || {}; return p.name || '(탈퇴)'; });
+  if (!confirm(`사전 마음 체크 ${ids.length}건을 지울까요?\n${names.join(', ')}\n\n지우면 되돌릴 수 없어요.`)) return;
+  const { error } = await sb.from('impact_checks').delete().in('id', ids).eq('kind', 'pre');
+  if (error) { alert('삭제 실패: ' + error.message); return; }
+  icPreOpen = true;
+  await renderSurveyView(true);
 }
 function exportImpactCSV() {
   if (!svData || !svData.ic) return;
@@ -4682,9 +4724,13 @@ async function renderSurveyView(reload) {
   const d = svData;
   const rids = Object.keys(d.routines).map(Number).sort((a, b) => String(d.routines[b].end_date || '').localeCompare(String(d.routines[a].end_date || '')));
   if (svRoutine !== 'all' && !d.routines[svRoutine]) svRoutine = 'all';
-  const list = svRoutine === 'all' ? d.rows : d.rows.filter(x => x.routine_id === svRoutine);
+  const list = (svRoutine === 'all' ? d.rows : d.rows.filter(x => x.routine_id === svRoutine)).filter(_svInPeriod);
+  const period = `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:#555;">기간
+      <input type="date" value="${svFrom}" onchange="svFrom=this.value;renderSurveyView()" style="padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:12.5px;">~
+      <input type="date" value="${svTo}" onchange="svTo=this.value;renderSurveyView()" style="padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:12.5px;">
+      ${svFrom || svTo ? `<button onclick="svFrom='';svTo='';renderSurveyView()" style="border:1px solid #ddd;background:#fff;border-radius:8px;padding:5px 8px;font-size:12px;cursor:pointer;">전체 기간</button>` : ''}</span>`;
   const sel = `<select onchange="svRoutine=this.value==='all'?'all':Number(this.value);renderSurveyView()" style="padding:8px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-    <option value="all">전체 루틴 (${d.rows.length}명)</option>${rids.map(id => { const r = d.routines[id]; const n = d.rows.filter(x => x.routine_id === id).length; return `<option value="${id}"${svRoutine === id ? ' selected' : ''}>${_svEsc((r.emoji || '') + ' ' + r.title)} · 응답 ${n}/${d.approved[id] || 0}명</option>`; }).join('')}</select>`;
+    <option value="all">전체 루틴 (${d.rows.filter(_svInPeriod).length}명)</option>${rids.map(id => { const r = d.routines[id]; const n = d.rows.filter(x => x.routine_id === id && _svInPeriod(x)).length; return `<option value="${id}"${svRoutine === id ? ' selected' : ''}>${_svEsc((r.emoji || '') + ' ' + r.title)} · 응답 ${n}/${d.approved[id] || 0}명</option>`; }).join('')}</select>`;
   const dist = [5, 4, 3, 2, 1].map(v => { const n = list.filter(x => x.interest === v).length; return `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:3px 0;"><span style="width:130px;color:#555;">${SV_INTEREST_LABEL[v]}</span><div style="flex:1;background:#f0f1fb;border-radius:6px;height:10px;overflow:hidden;"><div style="width:${list.length ? n / list.length * 100 : 0}%;height:100%;background:#2E33BC;"></div></div><span style="width:34px;text-align:right;color:#888;">${n}명</span></div>`; }).join('');
   const kpi = (lab, val) => `<div class="chart-card" style="flex:1;min-width:140px;text-align:center;"><div style="font-size:12px;color:#888;">${lab}</div><div style="font-size:24px;font-weight:700;color:#111;margin-top:4px;">${val}</div></div>`;
   const rowsHtml = list.map(x => {
@@ -4698,7 +4744,7 @@ async function renderSurveyView(reload) {
     <div class="chart-card" style="margin-bottom:16px;">
       <h3>📋 루틴 만족도 조사</h3>
       <div style="font-size:12px;color:#888;line-height:1.6;margin-bottom:12px;">루틴 마지막 날부터 7일 동안 참여자(승인된 전원)가 한끗루틴 앱에서 내요. 내면 +10N. 「끗짱에게 한마디」는 담당 끗짱의 받은 편지로도 가요. 점수·느낀 점·건의는 운영진만 봐요.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${sel}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${sel}${period}
         <button class="export-btn" onclick="exportSurveyCSV()">📥 CSV 내보내기</button>
         <button class="export-btn" onclick="renderSurveyView(true)">🔄 새로고침</button></div>
     </div>
@@ -4730,8 +4776,8 @@ async function deleteSurveyRow(rid, uid) {
 }
 function exportSurveyCSV() {
   if (!svData) return;
-  const d = svData, list = svRoutine === 'all' ? d.rows : d.rows.filter(x => x.routine_id === svRoutine);
-  const label = svRoutine === 'all' ? '만족도조사_전체' : '만족도조사_' + (d.routines[svRoutine]?.title || svRoutine);
+  const d = svData, list = (svRoutine === 'all' ? d.rows : d.rows.filter(x => x.routine_id === svRoutine)).filter(_svInPeriod);
+  const label = (svRoutine === 'all' ? '만족도조사_전체' : '만족도조사_' + (d.routines[svRoutine]?.title || svRoutine)) + (svFrom || svTo ? `_${svFrom || '처음'}~${svTo || '오늘'}` : '');
   _downloadCSV(label, ['제출일', '루틴', '루틴 기간', '닉네임', '실명', '만족도(1~5)', '흥미(1~5)', '흥미(보기)', '재참여 의향(1~5)', '느낀 점', '건의 사항', '바라는 루틴', '끗짱에게 한마디'],
     list.map(x => { const r = d.routines[x.routine_id] || {}, p = d.people[x.user_id] || {};
       return [(x.created_at || '').slice(0, 10), r.title || '', (r.start_date || '') + '~' + (r.end_date || ''), p.name || '', p.real_name || '', x.satisfaction, x.interest, SV_INTEREST_LABEL[x.interest] || '', x.rejoin, x.feeling, x.suggestion || '', x.wish_routine || '', x.letter]; }));
