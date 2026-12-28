@@ -2734,6 +2734,8 @@ async function signInWithApple() {
   catch (e) { if (!(e && e.code === 'CANCELED')) showAuthMsg('⚠️ Apple 로그인을 하지 못했어요. ' + ((e && e.message) || '')); return; }
   const { error } = await sb.auth.signInWithIdToken({ provider: 'apple', token: r.identityToken, nonce: raw });
   if (error) { showAuthMsg('⚠️ ' + error.message); return; }
+  // 탈퇴 때 Apple 연결을 끊을 수 있게 authorizationCode를 서버에 넘겨 토큰으로 보관(애플 심사 5.1.1(v), 2026-12-28) — 실패해도 로그인은 계속
+  if (r.authorizationCode) sb.functions.invoke('apple-token', { body: { code: r.authorizationCode } }).catch(() => {});
   // 애플은 이름을 처음 한 번만 줌 → 메타데이터에 남겨 둠(추가 정보 입력 화면 실명 칸에 미리 채움)
   const nm = ((r.familyName || '') + (r.givenName || '')).trim();
   if (nm) {

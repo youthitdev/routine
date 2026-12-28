@@ -7920,3 +7920,14 @@ REVOKE EXECUTE ON FUNCTION send_recruit_nudge_notices() FROM PUBLIC, anon, authe
 -- 매일 오전 11시(KST) = 02:00 UTC
 SELECT cron.unschedule('hankkut-recruit-nudge') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-recruit-nudge');
 SELECT cron.schedule('hankkut-recruit-nudge', '0 2 * * *', 'SELECT send_recruit_nudge_notices()');
+
+-- ════════ 2026-12-28b: Apple로 로그인 토큰 보관 — 탈퇴 때 Apple 연결 끊기(애플 심사 5.1.1(v))
+-- apple-token 함수가 로그인 직후 refresh_token을 넣고, delete-account 함수가 탈퇴 때 읽어서 Apple에 revoke.
+-- 정책 없음 = 앱(로그인한 사용자)에서는 못 읽고 못 씀. 서버 함수(service role)만 접근.
+CREATE TABLE IF NOT EXISTS apple_tokens (
+  user_id       uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,
+  refresh_token text NOT NULL,
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE apple_tokens ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON apple_tokens FROM anon, authenticated;

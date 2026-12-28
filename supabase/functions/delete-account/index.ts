@@ -4,6 +4,7 @@
 //       (DB 기록은 auth.users ON DELETE CASCADE로 자동 정리,
 //        posts/letters는 SET NULL로 글만 남고 작성자 연결이 끊김)
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { appleRevoke } from "../_shared/apple.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -49,6 +50,13 @@ Deno.serve(async (req) => {
       }
     } catch (_e) { /* 파일 정리 실패가 탈퇴 자체를 막지는 않음 */ }
   }
+
+  // 1.5) Apple로 로그인한 계정이면 Apple 연결 끊기(애플 심사 5.1.1(v), 2026-12-28).
+  //      토큰은 계정 삭제 때 CASCADE로 지워지므로 그 전에 읽음. 실패해도 탈퇴는 계속
+  try {
+    const { data: at } = await supabase.from("apple_tokens").select("refresh_token").eq("user_id", user.id).maybeSingle();
+    if (at?.refresh_token) await appleRevoke(at.refresh_token);
+  } catch (_e) { /* Apple 연결 끊기 실패가 탈퇴 자체를 막지는 않음 */ }
 
   // 2) 계정 삭제 (연결된 DB 기록은 CASCADE로 함께 삭제)
   const { error: delErr } = await supabase.auth.admin.deleteUser(user.id);

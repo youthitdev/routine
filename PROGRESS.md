@@ -2396,3 +2396,9 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 모집 시작 다음 날 · 마감 2일 전, 그 루틴에 신청 안 한 청소년(학교밖 루틴은 학교밖·대안만, 관심 등록자 포함)에게 앱 알림(notify_push). 한 사람 하루 1번(여러 루틴이면 최대 N 큰 루틴 기준, 「모집 중인 루틴 ○개」 덧붙임)
 - 지금 쓸 수 있는 나다움(profiles.nadaeum)만 셈, 상점 가장 싼 활성 상품 기준. 최대 N = 일수×(인증+5) + OT·공유회 각 50 + 후기 20 + 만족도 10. 2027 이후 시작(새 기준) 루틴만
 - 문구 4가지: 상품 가격 이상 / 일부 보유 / 0N / 이 루틴으로도 모자람
+
+### Apple 로그인 탈퇴 처리 — Apple 토큰 끊기 (2026-12-28b, 실행 완료)
+- apple_tokens(user_id, refresh_token) 표 — 정책 없음, 서버 함수만 접근
+- 함수 apple-token: 아이폰 앱 Apple 로그인 직후 authorizationCode → refresh_token 교환·보관. delete-account: 탈퇴 전 Apple /auth/revoke
+- 공용 _shared/apple.ts (client_secret ES256 JWT, 팀 CHXB6N42WJ, client_id = 번들 ID). 시크릿: APPLE_KEY_ID, APPLE_PRIVATE_KEY(.p8 전체)
+- 이 기능 전에 Apple로 가입한 계정은 토큰이 없어 끊기 생략(다시 로그인하면 보관됨)
