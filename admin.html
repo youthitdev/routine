@@ -276,6 +276,16 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
     <div id="rtFormWrap" style="display:none;">
     <div class="chart-card" style="margin-bottom:16px;">
       <h3 id="rtFormTitle">🌱 루틴 등록</h3>
+      <div style="margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:6px;">루틴 타입 <span style="color:#c00;">*</span></div>
+        <div id="rtTypeBtns" style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" data-t="fixed" onclick="rtSetType('fixed')">📅 정기 루틴</button>
+          <button type="button" data-t="free" onclick="rtSetType('free')">♾️ 상시 루틴</button>
+          <button type="button" data-t="event" onclick="rtSetType('event')">⚡ 이벤트 루틴</button>
+        </div>
+        <div id="rtTypeNote" style="font-size:11px;color:#888;margin-top:6px;line-height:1.5;"></div>
+        <input type="hidden" id="rtType" value="fixed">
+      </div>
       <div style="margin-bottom:10px;">
         <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:4px;">루틴 썸네일 <span style="color:#c00;">*</span> <span style="font-weight:400;color:#888;font-size:11px;">— 루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지 · 파일을 끌어다 놓아도 돼요</span></div>
         <input type="file" id="rtThumbInput" accept="image/*" onchange="handleRoutineThumbUpload(event)">
@@ -314,10 +324,6 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
           <option value="all">참여 대상: 청소년 누구나</option>
           <option value="out_of_school">참여 대상: 학교 밖 청소년</option>
         </select>
-        <select id="rtType" onchange="_rtToggleFreeFields()" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-          <option value="fixed">루틴 타입: 기획루틴</option>
-          <option value="free">루틴 타입: 자유루틴(상시모집)</option>
-        </select>
       </div>
       <div id="rtRecruitFieldWrap" style="margin-bottom:8px;">
         <div style="font-size:11px;color:#888;margin-bottom:4px;">모집 기간 <span style="color:#c00;">*</span> — 이 기간에만 참여 신청을 받아요 (마감일을 진행 시작일과 같게 하면 1일차 당일에도 신청받아요)</div>
@@ -332,29 +338,34 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
           <input type="date" id="rtStart" onchange="_rtUpdateDuration()" style="flex:1;min-width:150px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
           <input type="date" id="rtEnd" onchange="_rtUpdateDuration()" style="flex:1;min-width:150px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
         </div>
+        <div id="rtEventHourWrap" style="display:none;margin-top:6px;align-items:center;gap:8px;">
+          <span style="font-size:12px;color:#555;">마감 시각</span>
+          <select id="rtEventEndHour" style="padding:9px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;background:#fff;"><option value="1">01시까지</option><option value="2">02시까지</option><option value="3">03시까지</option><option value="4">04시까지</option><option value="5">05시까지</option><option value="6">06시까지</option><option value="7">07시까지</option><option value="8">08시까지</option><option value="9">09시까지</option><option value="10">10시까지</option><option value="11">11시까지</option><option value="12">12시까지</option><option value="13">13시까지</option><option value="14">14시까지</option><option value="15">15시까지</option><option value="16">16시까지</option><option value="17">17시까지</option><option value="18">18시까지</option><option value="19">19시까지</option><option value="20">20시까지</option><option value="21">21시까지</option><option value="22">22시까지</option><option value="23">23시까지</option><option value="24" selected>그날 끝까지(23:59)</option></select>
+          <span style="font-size:11px;color:#888;">종료일 이 시각까지 인증을 받아요</span>
+        </div>
         <div id="rtDurationHint" style="font-size:11px;color:#185FA5;margin-top:4px;"></div>
       </div>
       <div id="rtFreeNote" style="display:none;margin-bottom:8px;font-size:11px;color:#993556;">자유루틴은 모집이 상시로 열려있고, 참여자가 신청할 때 자기 참여 기간(5/15/30/66/100일)을 직접 골라요.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <div id="rtPeopleRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <input type="number" id="rtMaxPeople" min="1" max="50" value="10" placeholder="최대 인원" style="width:120px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
         <input type="number" id="rtMinPeople" min="1" max="50" placeholder="최소 인원 (선택, 미달 시 폐강 가능)" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtPinned" style="width:16px;height:16px;">📌 루틴 목록 상단에 고정</label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtShowYouthit" style="width:16px;height:16px;">🌐 유스잇 프로그램 목록에 공개 <span style="color:#888;font-size:12px;">(학교 밖 청소년 대상 루틴만 보여요 · 숨길 루틴만 끄세요)</span></label>
+      <label id="rtShowYouthitRow" style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtShowYouthit" style="width:16px;height:16px;">🌐 유스잇 프로그램 목록에 공개 <span style="color:#888;font-size:12px;">(학교 밖 청소년 대상 루틴만 보여요 · 숨길 루틴만 끄세요)</span></label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtCameraOnly" style="width:16px;height:16px;">📸 실시간 촬영만 허용 (갤러리 업로드 불가)</label>
       <div id="rtPointFieldWrap" style="margin-bottom:8px;">
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin-bottom:8px;"><input type="checkbox" id="rtNadaeumEnabled" checked onchange="onRtNadaeumToggle()" style="width:16px;height:16px;">✨ 나다움 포인트 지급 <span style="font-size:11px;color:#888;">(별도로 보상을 주는 루틴이면 끄세요 — 인증·후기·인증글 댓글 포인트가 안 쌓여요)</span></label>
         <div style="display:flex;gap:8px;align-items:center;">
           <input type="number" id="rtPointAmount" min="1" max="1000" value="10" style="width:100px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-          <span style="font-size:11px;color:#888;">N — 인증 1회당 지급되는 나다움 포인트 (기본 10N)</span>
+          <span id="rtPointLabel" style="font-size:11px;color:#888;">N — 인증 1회당 지급되는 나다움 포인트 (기본 10N)</span>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin:12px 0 8px;"><input type="checkbox" id="rtCommentKing" onchange="onRtCommentKingToggle()" style="width:16px;height:16px;">👑 댓글왕 뽑기 <span style="font-size:11px;color:#888;">(선택 · 루틴 끝난 다음 날 오전 9시에 자동 지급)</span></label>
+        <label id="rtCommentKingRow" style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;margin:12px 0 8px;"><input type="checkbox" id="rtCommentKing" onchange="onRtCommentKingToggle()" style="width:16px;height:16px;">👑 댓글왕 뽑기 <span style="font-size:11px;color:#888;">(선택 · 루틴 끝난 다음 날 오전 9시에 자동 지급)</span></label>
         <div id="rtCommentKingBox" style="display:none;gap:8px;align-items:center;">
           <input type="number" id="rtCommentKingPoints" min="1" max="1000" value="20" style="width:100px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
           <span style="font-size:11px;color:#888;">N — 이 루틴 인증글에 댓글·답글을 가장 많이 단 참여자에게(공동 1등 모두, 끗짱 제외)</span>
         </div>
       </div>
-      <div style="margin-bottom:8px;">
+      <div id="rtMeetWrap" style="margin-bottom:8px;">
         <div style="font-size:11px;color:#888;margin-bottom:6px;">온라인 모임 (줌) — OT·공유회 각각 날짜·시간·줌 링크를 입력하거나 「없음」을 체크해요 (시간은 기본 오후 8시)</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <div id="rtKickoffBox" style="flex:1;min-width:250px;">
@@ -383,7 +394,7 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
       </div>
       <textarea id="rtDesc" placeholder="루틴 소개 — 어떤 활동인지 알려주세요." maxlength="200" rows="3" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px;font-family:inherit;"></textarea>
       <textarea id="rtCertGuide" placeholder="인증 방법 (선택) — 예) 아침에 일어나자마자 물 한 잔 마시는 사진과 함께 오늘의 다짐을 적어주세요." maxlength="200" rows="2" style="width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px;font-family:inherit;"></textarea>
-      <div style="margin-bottom:10px;">
+      <div id="rtQuestionsWrap" style="margin-bottom:10px;">
         <div style="font-size:11px;color:#888;margin-bottom:4px;">신청 질문 (선택) — 신청할 때 「참여 각오」 아래에서 추가로 묻는 질문이에요. 최대 5개, 답은 관리자만 볼 수 있어요. OT·공유회 일정이 있으면 「일정 확인」 질문(일정을 그대로 따라 적기)이 자동으로 들어가니 따로 쓰지 않아도 돼요</div>
         <div id="rtQuestions"></div>
         <button type="button" onclick="addRtQuestion()" style="padding:7px 12px;background:#fff;color:#2E33BC;border:1px dashed #2E33BC;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">+ 질문 추가</button>
@@ -1288,6 +1299,7 @@ async function loadData() {
     kickoffAt: r.kickoff_at || null, closingAt: r.closing_at || null, meetingLink: r.meeting_link || '', kickoffLink: r.kickoff_link || '', closingLink: r.closing_link || '',
     isFree: !!r.is_free, completionRatio: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, commentKingEnabled: !!r.comment_king_enabled, commentKingPoints: r.comment_king_points || 20, commentKingAwardedAt: r.comment_king_awarded_at || null, nadaeumEnabled: r.nadaeum_enabled !== false,
     pinned: !!r.pinned, cameraOnly: !!r.camera_only, showOnYouthit: r.show_on_youthit !== false,
+    routineType: r.routine_type || (r.is_free ? 'always' : 'regular'), endHour: r.end_hour ?? 24,
   }));
   // 모집 오픈 알림 신청 수(마이그레이션 2026-12-23d) — 없으면 표시 안 함
   try {
@@ -1524,7 +1536,7 @@ function renderRoutineTable() {
   document.getElementById('tableBody').innerHTML = rows.length ? rows.map(r => `
     <tr>
       <td>${r.pinned?'📌 ':''}${r.title}</td>
-      <td><span class="pill" style="background:${r.status==='active'?'#E6F1FB':r.status==='done'?'#f0f0f0':r.status==='cancelled'?'#f0f0f0':'#FFF3CD'};color:${r.status==='active'?'#185FA5':r.status==='cancelled'?'#aaa':r.status==='done'?'#aaa':'#856404'};">${R_STATUS_LABEL[r.status]||r.status}</span>${r.isFree?` <span class="pill" style="background:#FBEAF0;color:#993556;">자유루틴</span>`:''}</td>
+      <td><span class="pill" style="background:${r.status==='active'?'#E6F1FB':r.status==='done'?'#f0f0f0':r.status==='cancelled'?'#f0f0f0':'#FFF3CD'};color:${r.status==='active'?'#185FA5':r.status==='cancelled'?'#aaa':r.status==='done'?'#aaa':'#856404'};">${R_STATUS_LABEL[r.status]||r.status}</span>${r.routineType==='always'?` <span class="pill" style="background:#FBEAF0;color:#993556;">상시</span>`:r.routineType==='event'?` <span class="pill" style="background:#FFF4D6;color:#8A5A00;">⚡ 이벤트</span>`:` <span class="pill" style="background:#EEF0FB;color:#2E33BC;">정기</span>`}</td>
       <td>${r.startDate} ~ ${r.endDate}</td>
       <td>${r.people}/${r.maxPeople}${r.minPeople?` (최소 ${r.minPeople})`:''}${r.pending?` <span class="pill" style="background:#FFF3CD;color:#856404;">대기 ${r.pending}</span>`:''}</td>
       <td>${r.leaderName}</td>
@@ -1699,12 +1711,37 @@ function _rtUpdateDuration() {
   const hint = document.getElementById('rtDurationHint');
   hint.textContent = (s && e && e >= s) ? `총 ${Math.round((new Date(e) - new Date(s)) / 86400000) + 1}일 루틴` : '';
 }
+// 루틴 타입 3가지(2026-12-28c): fixed=정기, free=상시(옛 자유루틴, is_free), event=이벤트(짧은 기간·인증 1회 보상·신청 없음)
+const RT_TYPE_DB = { fixed: 'regular', free: 'always', event: 'event' };
+const RT_TYPE_UI = { regular: 'fixed', always: 'free', event: 'event' };
+const RT_TYPE_LABEL = { regular: '정기', always: '상시', event: '이벤트' };
+const RT_TYPE_NOTE = {
+  fixed: '모집 기간에 신청받고, 정해진 기간 동안 매일 인증해요. OT·공유회·만족도 조사가 있어요.',
+  free: '모집이 늘 열려 있고, 참여자가 신청할 때 자기 참여 기간(5/15/30/66/100일)을 직접 골라요.',
+  event: '예) 「오늘 밤 12시까지 보름달 찍어 올리면 10N」 — 신청 없이 사진 인증하면 바로 참여, 1인 1회 보상을 바로 지급해요. 당일로 끝나도 돼요. ※ 청소년 화면은 앱스토어 심사 뒤에 열려요(지금은 만들어도 청소년에게 안 보여요).',
+};
+function rtSetType(t) { document.getElementById('rtType').value = t; _rtToggleFreeFields(); }
 function _rtToggleFreeFields() {
-  const isFree = document.getElementById('rtType').value === 'free';
-  document.getElementById('rtRecruitFieldWrap').style.display = isFree ? 'none' : '';
-  document.getElementById('rtPointFieldWrap').style.display = isFree ? 'none' : '';
-  document.getElementById('rtDurationFieldWrap').style.display = isFree ? 'none' : '';
-  document.getElementById('rtFreeNote').style.display = isFree ? '' : 'none';
+  const t = document.getElementById('rtType').value;
+  const isFree = t === 'free', isEvent = t === 'event';
+  const show = (id, on, disp) => { const el = document.getElementById(id); if (el) el.style.display = on ? (disp || '') : 'none'; };
+  show('rtRecruitFieldWrap', !isFree && !isEvent);
+  show('rtPointFieldWrap', !isFree);
+  show('rtDurationFieldWrap', !isFree);
+  show('rtFreeNote', false);
+  show('rtEventHourWrap', isEvent, 'flex');
+  show('rtPeopleRow', !isEvent, 'flex');
+  show('rtMeetWrap', !isEvent);
+  show('rtQuestionsWrap', !isEvent);
+  show('rtShowYouthitRow', !isEvent, 'flex');
+  show('rtCommentKingRow', !isEvent, 'flex');
+  if (isEvent) { document.getElementById('rtCommentKing').checked = false; onRtCommentKingToggle(); }
+  document.getElementById('rtPointLabel').textContent = isEvent ? 'N — 인증하면 1인 1회 바로 지급되는 나다움 포인트' : 'N — 인증 1회당 지급되는 나다움 포인트 (기본 10N)';
+  document.querySelectorAll('#rtTypeBtns button').forEach(b => {
+    const on = b.dataset.t === t;
+    b.style.cssText = `padding:9px 14px;border-radius:10px;font-size:13px;font-weight:${on ? 700 : 500};cursor:pointer;border:${on ? '1.5px solid #2E33BC' : '1px solid #ddd'};background:${on ? '#F0F1FB' : '#fff'};color:${on ? '#2E33BC' : '#555'};`;
+  });
+  document.getElementById('rtTypeNote').textContent = RT_TYPE_NOTE[t] || '';
 }
 
 function populateRtLeaderSelect(selectedId) {
@@ -1819,6 +1856,7 @@ function resetRoutineForm() {
   document.getElementById('rtMaxPeople').value = 10;
   document.getElementById('rtEligibility').value = 'all';
   document.getElementById('rtType').value = 'fixed';
+  document.getElementById('rtEventEndHour').value = '24';
   document.getElementById('rtPointAmount').value = 10;
   document.getElementById('rtNadaeumEnabled').checked = true; onRtNadaeumToggle();
   document.getElementById('rtCommentKing').checked = false; document.getElementById('rtCommentKingPoints').value = 20; onRtCommentKingToggle();
@@ -1960,7 +1998,8 @@ function editRoutineAdmin(id) {
   rtQuestions = (r.applicationQuestions || []).map(q => ({ text: q.q || '', required: q.required !== false }));
   renderRtQuestions();
   document.getElementById('rtEligibility').value = r.eligibility || 'all';
-  document.getElementById('rtType').value = r.isFree ? 'free' : 'fixed';
+  document.getElementById('rtType').value = RT_TYPE_UI[r.routineType] || (r.isFree ? 'free' : 'fixed');
+  document.getElementById('rtEventEndHour').value = String(r.endHour ?? 24);
   document.getElementById('rtPointAmount').value = r.certPointAmount || 10;
   document.getElementById('rtNadaeumEnabled').checked = r.nadaeumEnabled !== false; onRtNadaeumToggle();
   document.getElementById('rtCommentKing').checked = !!r.commentKingEnabled; document.getElementById('rtCommentKingPoints').value = r.commentKingPoints || 20; onRtCommentKingToggle();
@@ -1987,6 +2026,7 @@ function cancelEditRoutineAdmin() { resetRoutineForm(); }
 // 루틴 탭은 목록이 먼저 보이고, 「＋ 루틴 등록」을 눌러야 등록 폼이 펼쳐짐(2026-12-03 요청). 수정할 때도 자동으로 펼침
 function setRtForm(open) {
   document.getElementById('rtFormWrap').style.display = open ? 'block' : 'none';
+  if (open) _rtToggleFreeFields();
   const b = document.getElementById('rtToggleBtn');
   b.textContent = open ? '✕ 닫기' : '＋ 루틴 등록';
   b.style.background = open ? '#fff' : '#2E33BC';
@@ -2012,7 +2052,8 @@ async function submitRoutineAdmin() {
   const sponsor = document.getElementById('rtSponsor').value.trim();
   const leader = document.getElementById('rtLeader').value;
   const eligibility = document.getElementById('rtEligibility').value;
-  const isFree = document.getElementById('rtType').value === 'free';
+  const rtTypeUi = document.getElementById('rtType').value;
+  const isFree = rtTypeUi === 'free', isEvent = rtTypeUi === 'event';
   const recruitStart = document.getElementById('rtRecruitStart').value;
   const recruitEnd = document.getElementById('rtRecruitEnd').value;
   const start = document.getElementById('rtStart').value;
@@ -2032,20 +2073,20 @@ async function submitRoutineAdmin() {
   if (!rtEmoji) { alert('루틴 이모지를 넣어 주세요.'); return; }
   if (!title) { alert('루틴 이름을 입력해주세요.'); return; }
   if (!leader) { alert('담당 끗짱을 선택해주세요.'); return; }
-  if (!isFree) {
+  if (!isFree && !isEvent) {
     if (!recruitStart || !recruitEnd) { alert('모집 기간을 입력해주세요.'); return; }
     if (recruitEnd < recruitStart) { alert('모집 마감일은 모집 시작일보다 빠를 수 없어요.'); return; }
     if (recruitEnd === recruitStart && +document.getElementById('rtRecruitEndHour').value <= +document.getElementById('rtRecruitStartHour').value) { alert('모집 마감 시간이 시작 시간보다 빨라요.'); return; }
   }
   if (!isFree && (!start || !end || end < start)) { alert('진행 기간을 올바르게 설정해주세요.'); return; }
-  if (!isFree && recruitEnd > start) { alert('모집 마감일은 진행 시작일보다 늦을 수 없어요.'); return; }
-  if (!maxPeople || maxPeople < 1) { alert('최대 참여 인원을 입력해주세요.'); return; }
-  if (minPeople && (parseInt(minPeople) < 1 || parseInt(minPeople) > parseInt(maxPeople))) { alert('최소 인원은 1명 이상, 최대 인원 이하로 입력해주세요.'); return; }
+  if (!isFree && !isEvent && recruitEnd > start) { alert('모집 마감일은 진행 시작일보다 늦을 수 없어요.'); return; }
+  if (!isEvent && (!maxPeople || maxPeople < 1)) { alert('최대 참여 인원을 입력해주세요.'); return; }
+  if (!isEvent && minPeople && (parseInt(minPeople) < 1 || parseInt(minPeople) > parseInt(maxPeople))) { alert('최소 인원은 1명 이상, 최대 인원 이하로 입력해주세요.'); return; }
   if (!isFree && nadaeumEnabled && (!pointAmount || pointAmount < 1 || pointAmount > 1000)) { alert('인증당 지급 포인트는 1~1000 사이로 입력해주세요.'); return; }
-  if (!isFree && !kickoffNone && !kickoff) { alert('OT 날짜를 입력하거나 「없음」을 체크해주세요.'); return; }
-  if (!isFree && !closingNone && !closing) { alert('공유회 날짜를 입력하거나 「없음」을 체크해주세요.'); return; }
-  if (kickoff && !kickoffLink) { alert('OT 줌 링크를 입력해주세요.'); return; }
-  if (closing && !closingLink) { alert('공유회 줌 링크를 입력해주세요.'); return; }
+  if (!isFree && !isEvent && !kickoffNone && !kickoff) { alert('OT 날짜를 입력하거나 「없음」을 체크해주세요.'); return; }
+  if (!isFree && !isEvent && !closingNone && !closing) { alert('공유회 날짜를 입력하거나 「없음」을 체크해주세요.'); return; }
+  if (!isEvent && kickoff && !kickoffLink) { alert('OT 줌 링크를 입력해주세요.'); return; }
+  if (!isEvent && closing && !closingLink) { alert('공유회 줌 링크를 입력해주세요.'); return; }
   if (!desc) { alert('루틴 소개를 입력해주세요.'); return; }
   if (!rtCoverUrl) { alert('루틴 썸네일을 추가해주세요.'); return; }
   // 인증 예시 사진 칸이 생기기 전에 만든 루틴은 수정할 때 비어 있어도 저장되게 — 새로 등록할 때만 필수
@@ -2066,13 +2107,21 @@ async function submitRoutineAdmin() {
   };
   // 유스잇 공개(마이그레이션 2026-12-10c·d): 기본 켜짐, 숨길 루틴만 끔
   payload.show_on_youthit = document.getElementById('rtShowYouthit').checked;
+  // 루틴 타입(마이그레이션 2026-12-28c) — is_free는 서버 트리거가 routine_type에 맞춰 줌
+  payload.routine_type = RT_TYPE_DB[rtTypeUi];
+  payload.end_hour = isEvent ? +document.getElementById('rtEventEndHour').value : 24;
+  if (isEvent) Object.assign(payload, {
+    recruit_start_date: null, recruit_end_date: null, recruit_start_hour: 0, recruit_end_hour: 24,
+    max_people: 999, min_people: null, kickoff_at: null, closing_at: null,
+    meeting_link: null, kickoff_link: null, closing_link: null, show_on_youthit: false,
+  });
   if (rtExampleUrl) payload.example_image_url = rtExampleUrl;
   else if (rtExampleCleared) payload.example_image_url = null;  // 수정 중 ✕로 지운 경우만 비움(칸이 없던 옛 루틴은 안 건드림)
   // 후원 기관 칸이 없던(마이그레이션 2026-12-07g 전) 루틴은 값이 있을 때만 컬럼을 건드림
   const _prevRow = editRoutineAdminId ? (routineRows.find(x => x.id === editRoutineAdminId) || {}) : {};
   if (sponsor || _prevRow.sponsorOrg) payload.sponsor_org = sponsor || null;
   // 댓글왕(마이그레이션 2026-12-22b) — 켰거나 원래 켜져 있던 루틴만 컬럼을 건드림
-  const ckOn = !isFree && document.getElementById('rtCommentKing').checked;
+  const ckOn = !isFree && !isEvent && document.getElementById('rtCommentKing').checked;
   if (ckOn || _prevRow.commentKingEnabled) {
     const ckPts = parseInt(document.getElementById('rtCommentKingPoints').value);
     if (ckOn && !(ckPts >= 1 && ckPts <= 1000)) { alert('댓글왕 포인트를 1~1000 사이로 넣어 주세요.'); return; }
@@ -2082,7 +2131,7 @@ async function submitRoutineAdmin() {
   if (rtLogoUrl || _prevRow.sponsorLogoUrl) payload.sponsor_logo_url = sponsor ? (rtLogoUrl || null) : null;
   if (rtLogoColor || _prevRow.sponsorLogoColor) payload.sponsor_logo_color = sponsor ? (rtLogoColor || null) : null;
   // 신청 질문 — 빈 칸은 버림. 질문이 없고 원래도 없던 루틴은 컬럼을 건드리지 않음(마이그레이션 2026-10-27b 전에도 저장되게)
-  const questions = rtQuestions.map(q => ({ q: (q.text || '').trim(), required: !!q.required })).filter(q => q.q);
+  const questions = isEvent ? [] : rtQuestions.map(q => ({ q: (q.text || '').trim(), required: !!q.required })).filter(q => q.q);
   const hadQuestions = editRoutineAdminId && ((routineRows.find(x => x.id === editRoutineAdminId) || {}).applicationQuestions || []).length > 0;
   if (questions.length || hadQuestions) payload.application_questions = questions;
 
@@ -2090,7 +2139,7 @@ async function submitRoutineAdmin() {
   btn.disabled = true; btn.textContent = editRoutineAdminId ? '저장 중...' : '등록 중...';
   const { data, error } = editRoutineAdminId
     ? await sb.from('routines').update(payload).eq('id', editRoutineAdminId).select('id')
-    : await sb.from('routines').insert({ ...payload, status: 'recruit', created_by: currentUser.id });
+    : await sb.from('routines').insert({ ...payload, status: isEvent ? 'active' : 'recruit', created_by: currentUser.id });
   btn.disabled = false; btn.textContent = editRoutineAdminId ? '수정 완료' : '루틴 등록하기';
   if (error) { alert((editRoutineAdminId ? '수정' : '등록') + ' 실패: ' + error.message); return; }
   if (editRoutineAdminId && (!data || data.length===0)) { alert('수정 실패: 이 루틴을 수정할 권한이 없어요.'); return; }
@@ -4572,12 +4621,15 @@ const _svInPeriod = x => { const d = _svDay(x.created_at); return (!svFrom || d 
 const SV_INTEREST_LABEL = { 5: '매우 흥미로웠다', 4: '대체로 흥미로웠다', 3: '보통이다', 2: '별로 흥미롭지 않았다', 1: '전혀 흥미롭지 않았다' };
 async function loadSurveyData() {
   svErr = null;
-  const [{ data: rows, error }, icRes] = await Promise.all([
+  const [{ data: rows0, error }, icRes] = await Promise.all([
     sb.from('routine_surveys').select('*').order('created_at', { ascending: false }),
     sb.from('impact_checks').select('*').order('created_at', { ascending: true }),
   ]);
   if (error) { svErr = error.message; svData = null; return; }
-  const ic = icRes.error ? null : (icRes.data || []);
+  // 이벤트 루틴은 설문 통계에서 뺌(2026-12-28c). 상시 루틴은 아직 포함(결정 대기)
+  const _evIds = new Set((typeof routineRows !== 'undefined' ? routineRows : []).filter(r => r.routineType === 'event').map(r => r.id));
+  const rows = (rows0 || []).filter(r => !_evIds.has(r.routine_id));
+  const ic = icRes.error ? null : (icRes.data || []).filter(x => !x.routine_id || !_evIds.has(x.routine_id));
   const rids = [...new Set([...rows.map(r => r.routine_id), ...(ic || []).filter(x => x.routine_id).map(x => x.routine_id)])],
         uids = [...new Set([...rows.map(r => r.user_id), ...(ic || []).map(x => x.user_id)])];
   const [rt, pf, rp] = await Promise.all([

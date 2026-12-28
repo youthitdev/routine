@@ -7931,3 +7931,38 @@ CREATE TABLE IF NOT EXISTS apple_tokens (
 );
 ALTER TABLE apple_tokens ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON apple_tokens FROM anon, authenticated;
+
+-- ============================================================
+-- [마이그레이션 2026-12-28c] 루틴 타입 3가지: 정기(regular)·상시(always)·이벤트(event)
+-- - routine_type: 기존 is_free=true → always, 나머지 → regular
+-- - end_hour: 이벤트 루틴 마감 시각(종료일 이 시각까지, 24=그날 끝까지)
+-- - is_free는 옛 코드(끗짱 화면·트리거들)가 계속 쓰므로 routine_type과 자동으로 맞춤
+-- ============================================================
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS routine_type text NOT NULL DEFAULT 'regular';
+ALTER TABLE routines DROP CONSTRAINT IF EXISTS routines_routine_type_check;
+ALTER TABLE routines ADD CONSTRAINT routines_routine_type_check CHECK (routine_type IN ('regular','always','event'));
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS end_hour smallint NOT NULL DEFAULT 24;
+ALTER TABLE routines DROP CONSTRAINT IF EXISTS routines_end_hour_check;
+ALTER TABLE routines ADD CONSTRAINT routines_end_hour_check CHECK (end_hour BETWEEN 1 AND 24);
+
+UPDATE routines SET routine_type = CASE WHEN is_free THEN 'always' ELSE 'regular' END
+ WHERE routine_type IS DISTINCT FROM (CASE WHEN is_free THEN 'always' ELSE 'regular' END);
+
+CREATE OR REPLACE FUNCTION sync_routine_type()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    -- 옛 화면은 routine_type 없이 is_free만 보냄
+    IF NEW.is_free AND NEW.routine_type = 'regular' THEN NEW.routine_type := 'always'; END IF;
+  ELSIF NEW.is_free IS DISTINCT FROM OLD.is_free AND NEW.routine_type = OLD.routine_type THEN
+    NEW.routine_type := CASE WHEN NEW.is_free THEN 'always'
+                             WHEN OLD.routine_type = 'always' THEN 'regular'
+                             ELSE OLD.routine_type END;
+  END IF;
+  NEW.is_free := (NEW.routine_type = 'always');
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS trg_sync_routine_type ON routines;
+CREATE TRIGGER trg_sync_routine_type BEFORE INSERT OR UPDATE ON routines
+  FOR EACH ROW EXECUTE FUNCTION sync_routine_type();
+GRANT SELECT (routine_type, end_hour) ON routines TO anon;  -- 비로그인 홈(ROUTINE_PUBLIC_COLS)에서 읽게
