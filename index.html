@@ -9367,7 +9367,7 @@ function _impactHomeCardHtml() {
   return `<div onclick="openImpactPre('popup','루틴을 신청하려면 마음 체크를 한 번 해야 해요.')" style="margin:12px 0 0;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#FF8A3D,#FF6B00);color:#fff;cursor:pointer;">
     <div style="font-size:14px;font-weight:700;">🌱 시작 전 마음 체크를 해 주세요</div>
     <div style="font-size:12px;opacity:.92;margin-top:3px;">루틴을 신청하려면 꼭 필요해요 · 1분이면 끝나요</div>
-    <div style="margin-top:10px;text-align:center;background:#fff;color:#E05A00;font-size:13px;font-weight:800;padding:9px 6px;border-radius:10px;">체크하고 +10N 받기</div>
+    <div style="margin-top:10px;text-align:center;background:#fff;color:#E05A00;font-size:13px;font-weight:800;padding:9px 6px;border-radius:10px;">${_icBtnTxt()}</div>
   </div>`;
 }
 function hideFinishCard(id) {
@@ -9492,8 +9492,9 @@ async function submitSurvey() {
 // · 기존 회원: 앱을 열 때 알림창으로 띄움. 「다음에 할게요」는 그날 하루만 숨김
 // · 루틴 신청을 누르면: 아직 안 했으면 이 창을 먼저 띄우고, 끝나면 신청 화면으로 이어짐
 const IC_SKIP_KEY = 'hk_impact_skip';
-let _icAns = [], _icBusy = false, _icHasPre = {}, _icAfterApply = null, _icPrev = null, _icCount = null, _icPreRow = {};
+let _icAns = [], _icBusy = false, _icHasPre = {}, _icPaid = {}, _icAfterApply = null, _icPrev = null, _icCount = null, _icPreRow = {};
 const _icToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const _icBtnTxt = () => (currentUser && _icPaid[currentUser.id]) ? '체크하기' : '체크하고 +10N 받기';
 const _icIsYouth = () => !!currentUser && state.currentRole === 'youth' && state.loginType !== 'both' && !(typeof _isObserver === 'function' && _isObserver());
 async function _icHasPreCheck() {
   const uid = currentUser.id;
@@ -9501,6 +9502,11 @@ async function _icHasPreCheck() {
   const { data, error } = await sb.from('impact_checks').select('id,created_at').eq('user_id', uid).eq('kind', 'pre').limit(1);
   if (error) return null;   // 표가 없거나 오류 → 모름(막지 않음)
   _icPreRow[uid] = (data || [])[0] || null;
+  // 관리자가 사전 응답을 지운 사람은 이미 +10N을 받았음 → 다시 해도 안 받으니 「+10N」 안내 숨김(2026-12-28)
+  if (!(data || []).length) {
+    const { data: lg } = await sb.from('nadaeum_log').select('id').eq('user_id', uid).eq('reason', '시작 전 마음 체크').limit(1);
+    _icPaid[uid] = !!(lg && lg.length);
+  }
   return (_icHasPre[uid] = (data || []).length > 0);
 }
 // 이 앱에서 승인돼 참여한 루틴이 하나라도 있으면 → 「참여해 봤어요」로 자동 선택
@@ -9529,6 +9535,7 @@ function openImpactPre(mode, notice) {
   document.querySelectorAll('#icPrevOpts button').forEach(b => b.onclick = () => { _icPrev = b.dataset.v === '1'; if (!_icPrev) _icCount = null; _icRenderMode(); });
   document.querySelectorAll('#icCountOpts button').forEach(b => b.onclick = () => { _icCount = b.dataset.v; _icRenderMode(); });
   _icRenderMode();
+  document.getElementById('icSubmit').textContent = _icBtnTxt();
   document.getElementById('icErr').style.display = 'none';
   const req = mode === 'required';
   document.getElementById('icBack').style.visibility = req ? 'hidden' : '';
@@ -9565,7 +9572,7 @@ async function renderMyImpact() {
   el.style.display = '';
   el.innerHTML = has
     ? `<div style="display:flex;align-items:center;gap:8px;background:#EEF7E6;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#3B6D11;margin-top:8px;">🌱 <span><b>시작 전 마음 체크</b> 완료 ✓</span><span style="margin-left:auto;color:#7a9a5a;font-size:11.5px;">${row && row.created_at ? _kstMD(row.created_at) : ''}</span></div>`
-    : `<div onclick="openImpactPre('popup','루틴을 신청하려면 마음 체크를 한 번 해야 해요.')" style="display:flex;align-items:center;gap:8px;background:#FFF4E5;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#9A5B00;margin-top:8px;cursor:pointer;">🌱 <span><b>시작 전 마음 체크</b>를 아직 안 했어요</span><span style="margin-left:auto;font-weight:800;">하기 +10N ›</span></div>`;
+    : `<div onclick="openImpactPre('popup','루틴을 신청하려면 마음 체크를 한 번 해야 해요.')" style="display:flex;align-items:center;gap:8px;background:#FFF4E5;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#9A5B00;margin-top:8px;cursor:pointer;">🌱 <span><b>시작 전 마음 체크</b>를 아직 안 했어요</span><span style="margin-left:auto;font-weight:800;">하기${_icPaid[currentUser.id] ? '' : ' +10N'} ›</span></div>`;
 }
 async function submitImpactPre() {
   if (_icBusy || !_icReady()) return;
@@ -9573,7 +9580,7 @@ async function submitImpactPre() {
   _icBusy = true; btn.disabled = true; btn.textContent = '보내는 중...';
   const prev = state.youth.nadaeum || 0;
   const { error } = await sb.from('impact_checks').insert({ user_id: currentUser.id, kind: 'pre', answers: _icAns, is_retro: !!_icPrev, prior_count: _icPrev ? _icCount : null });
-  _icBusy = false; btn.textContent = '체크하고 +10N 받기';
+  _icBusy = false; btn.textContent = _icBtnTxt();
   if (error && !/duplicate|unique/i.test(error.message)) {
     btn.disabled = false; err.textContent = '보내지 못했어요: ' + error.message; err.style.display = 'block'; return;
   }
@@ -9587,7 +9594,7 @@ async function submitImpactPre() {
     const { data: fp } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
     state.youth.nadaeum = fp?.nadaeum ?? prev + 10;
     renderNadaeum();
-    alert('고마워요! 나다움 +10N이 들어왔어요 🌱\n' + (next ? '이제 루틴을 신청할 수 있어요.' : '루틴이 끝나면 같은 질문을 한 번 더 물어볼게요.'));
+    alert((_icPaid[currentUser.id] ? '고마워요! 🌱\n' : '고마워요! 나다움 +10N이 들어왔어요 🌱\n') + (next ? '이제 루틴을 신청할 수 있어요.' : '루틴이 끝나면 같은 질문을 한 번 더 물어볼게요.'));
   }
   if (next) openApplyOverlay(next);
 }
