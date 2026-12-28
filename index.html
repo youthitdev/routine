@@ -3663,7 +3663,10 @@ function applyRole(role) {
   document.body.classList.toggle('is-observer', obs);
   // 관리자 계정은 화면(청소년/끗짱)과 관계없이 상단에 「관리자」로 표시(한끗독서와 동일, 2026-10-20 사용자).
   // 헤더 색은 화면 색 그대로 둬서 지금 어느 화면인지는 색으로 구분됨
-  document.getElementById('headerRoleBadge').textContent = obs ? '참관' : (state.loginType==='both' ? '관리자' : (isYouth ? '청소년' : '끗짱'));
+  // 로그인 전(둘러보기)엔 역할 표시 안 함(2026-12-28)
+  { const rb = document.getElementById('headerRoleBadge');
+    rb.textContent = !currentUser ? '' : (obs ? '참관' : (state.loginType==='both' ? '관리자' : (isYouth ? '청소년' : '끗짱')));
+    rb.style.display = currentUser ? '' : 'none'; }
   // 역할별 색상 전체 적용
   const headerColor = obs ? OBSERVER_COLOR : (isYouth ? '#83CA00' : '#FF006C');
   document.getElementById('mainHeader').style.background = headerColor;
