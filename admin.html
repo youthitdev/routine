@@ -447,6 +447,16 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
       <div class="kpi-card"><div class="kpi-label">전체 완주율</div><div class="kpi-val" id="kpiCompletion">0%</div><div class="kpi-sub" id="kpiCompletionSub"></div></div>
       <div class="kpi-card"><div class="kpi-label">탈퇴</div><div class="kpi-val" id="kpiWithdrawal">0명</div><div class="kpi-sub" id="kpiWithdrawalSub"></div></div>
     </div>
+    <div class="chart-card" style="margin-bottom:16px;" id="goalCard">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="font-size:14px;font-weight:700;color:#111;">🎯 2027년 학교밖청소년 가입 목표</div>
+        <div style="font-size:13px;color:#555;"><b id="goalNow" style="font-size:20px;color:#2E33BC;">0</b> / <span id="goalTarget">500</span>명 · <b id="goalPct" style="color:#2E33BC;">0%</b></div>
+      </div>
+      <div style="height:14px;background:#eef0fb;border-radius:7px;overflow:hidden;">
+        <div id="goalBar" style="height:100%;width:0%;background:#2E33BC;border-radius:7px;transition:width .5s;"></div>
+      </div>
+      <div style="font-size:12px;color:#888;margin-top:8px;line-height:1.6;" id="goalSub"></div>
+    </div>
     <div class="chart-card" style="margin-bottom:16px;" id="impCard">
       <h3 onclick="_impToggle()" style="cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;user-select:none;"><span id="impArrow" style="font-size:11px;color:#888;width:12px;">▶</span>🖼 성과 카드 만들기 <span style="font-size:11px;color:#888;font-weight:400;">카드뉴스용 · 인스타 4:5(1080×1350) PNG · 눌러서 열기</span></h3>
       <div id="impBody" style="display:none;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-top:14px;">
@@ -2557,6 +2567,18 @@ function renderStatsView() {
   const enrolledYouth = doneYouth.filter(r => r.schoolStatus === 'enrolled').length;
   document.getElementById('kpiYouthSub').innerHTML = `<div style="font-size:13px;font-weight:700;color:#2E33BC;margin-bottom:3px;">학교밖청소년 ${oosYouth}명 <span style="font-weight:500;color:#888;">· 재학 ${enrolledYouth}명</span></div>`
     + `서류승인 ${verifiedYouth}명` + (youthRows.length - doneYouth.length ? ` · 가입 미완료 ${youthRows.length - doneYouth.length}명 제외` : '');
+  // 2027년 학교밖청소년 가입 목표(누적, 대안학교 포함, 가입 완료 기준, 통계 제외 계정 뺌) — 2026-12-29
+  try {
+    const GOAL = 500;
+    const oosAll = doneYouth.filter(r => !r.excludeStats && (r.schoolStatus === 'out_of_school' || r.schoolStatus === 'alternative'));
+    const oosVerified = oosAll.filter(r => r.verifyStatus === 'approved').length;
+    const pct = Math.min(100, Math.round(oosAll.length / GOAL * 1000) / 10);
+    document.getElementById('goalNow').textContent = oosAll.length;
+    document.getElementById('goalTarget').textContent = GOAL;
+    document.getElementById('goalPct').textContent = pct + '%';
+    document.getElementById('goalBar').style.width = pct + '%';
+    document.getElementById('goalSub').textContent = `남은 ${Math.max(0, GOAL - oosAll.length)}명 · 이 중 서류 승인 ${oosVerified}명 · 대안학교 포함, 가입 완료 기준(운영진 체험 계정 제외)`;
+  } catch (e) {}
   document.getElementById('kpiKk').textContent = `${doneKk.length}명`;
   document.getElementById('kpiKkSub').textContent = `승인 ${approvedKk}명` + (kkRows.length - doneKk.length ? ` · 가입 미완료 ${kkRows.length - doneKk.length}명 제외` : '');
   document.getElementById('kpiActiveRoutine').textContent = `${activeRoutines.length}개`;
