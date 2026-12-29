@@ -457,6 +457,7 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
       </div>
       <div style="font-size:12px;color:#888;margin-top:8px;line-height:1.6;" id="goalSub"></div>
     </div>
+    <div id="statsImpactCard"></div>
     <div class="chart-card" style="margin-bottom:16px;" id="impCard">
       <h3 onclick="_impToggle()" style="cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;user-select:none;"><span id="impArrow" style="font-size:11px;color:#888;width:12px;">▶</span>🖼 성과 카드 만들기 <span style="font-size:11px;color:#888;font-weight:400;">카드뉴스용 · 인스타 4:5(1080×1350) PNG · 눌러서 열기</span></h3>
       <div id="impBody" style="display:none;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-top:14px;">
@@ -2582,6 +2583,7 @@ function renderStatsView() {
     document.getElementById('goalBar').style.width = pct + '%';
     document.getElementById('goalSub').textContent = `남은 ${Math.max(0, GOAL - oosAll.length)}명 · 이 중 서류 승인 ${oosVerified}명${oosGrad.length ? ` · 끗짱으로 졸업 ${oosGrad.length}명 포함` : ''} · 대안학교 포함, 가입 완료 기준(운영진 체험 계정 제외)`;
   } catch (e) {}
+  _renderStatsImpact();
   document.getElementById('kpiKk').textContent = `${doneKk.length}명`;
   document.getElementById('kpiKkSub').textContent = `승인 ${approvedKk}명` + (kkRows.length - doneKk.length ? ` · 가입 미완료 ${kkRows.length - doneKk.length}명 제외` : '');
   document.getElementById('kpiActiveRoutine').textContent = `${activeRoutines.length}개`;
@@ -4663,6 +4665,47 @@ const _icAll = a => a.reduce((x, y) => x + y, 0) / a.length;
 const _icLow = a => a[8] === 1 && a[9] === 1;
 let icGroup = 'all';   // all | new(처음) | retro(기존 참여자·회고형 사전)
 const IC_PRIOR_N = { '1': 1, '2-3': 2, '4+': 4 };
+// 통계 탭 요약: 마음 체크 사전·사후(전체 참여자 통합, 사람마다 최근 사후 1개) + 만족도·재참여 평균(전체 루틴) — 2026-12-29
+async function _renderStatsImpact() {
+  const el = document.getElementById('statsImpactCard'); if (!el) return;
+  try {
+    if (!svData) { el.innerHTML = '<div class="chart-card" style="margin-bottom:16px;color:#aaa;font-size:12.5px;">🌱 사전·사후·만족도 불러오는 중...</div>'; await loadSurveyData(); }
+    const d = svData; if (!d) { el.innerHTML = ''; return; }
+    const avg = v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+    const f = v => v == null ? '-' : v.toFixed(2);
+    const dl = v => v == null ? '-' : `<b style="color:${v > 0 ? '#2E33BC' : v < 0 ? '#c0392b' : '#888'};">${v > 0 ? '+' : ''}${v.toFixed(2)}</b>`;
+    let icPart = '<div style="font-size:12.5px;color:#999;">마음 체크 응답이 아직 없어요</div>', nPaired = 0;
+    if (d.ic && d.ic.length) {
+      const pre = {}; d.ic.filter(x => x.kind === 'pre').forEach(x => { pre[x.user_id] = x; });
+      const last = {}; d.ic.filter(x => x.kind === 'post').forEach(x => { last[x.user_id] = x; });
+      const paired = Object.values(last).filter(x => pre[x.user_id] && pre[x.user_id].created_at < x.created_at);
+      nPaired = paired.length;
+      const ta = avg(paired.map(x => _icAll(pre[x.user_id].answers))), tb = avg(paired.map(x => _icAll(x.answers)));
+      const upPct = paired.length ? Math.round(paired.filter(x => _icAll(x.answers) > _icAll(pre[x.user_id].answers)).length / paired.length * 100) : null;
+      const rows = IC_DOMAINS.map(([n, e], i) => {
+        const a = avg(paired.map(x => _icDom(pre[x.user_id].answers, i))), b = avg(paired.map(x => _icDom(x.answers, i)));
+        return `<tr><td>${e} ${n}</td><td style="text-align:center;">${f(a)}</td><td style="text-align:center;">${f(b)}</td><td style="text-align:center;">${a == null ? '-' : dl(b - a)}</td></tr>`;
+      }).join('');
+      icPart = `<table style="width:100%;border-collapse:collapse;font-size:12.5px;" class="sti-table">
+        <thead><tr style="color:#888;"><th style="text-align:left;">영역</th><th>사전</th><th>사후</th><th>변화</th></tr></thead>
+        <tbody>${rows}<tr style="font-weight:700;"><td>전체</td><td style="text-align:center;">${f(ta)}</td><td style="text-align:center;">${f(tb)}</td><td style="text-align:center;">${ta == null ? '-' : dl(tb - ta)}</td></tr></tbody></table>
+        <div style="font-size:11.5px;color:#888;margin-top:6px;">사전·사후 모두 낸 ${nPaired}명 기준(사람마다 가장 최근 사후 1개)${upPct != null ? ` · 점수가 오른 사람 <b style="color:#2E33BC;">${upPct}%</b>` : ''}</div>`;
+    }
+    const big = (lab, val, sub) => `<div style="flex:1;min-width:120px;background:#f7f8fd;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:12px;color:#888;">${lab}</div><div style="font-size:22px;font-weight:700;color:#2E33BC;margin-top:2px;">${val}</div>${sub ? `<div style="font-size:11px;color:#999;margin-top:2px;">${sub}</div>` : ''}</div>`;
+    el.innerHTML = `<div class="chart-card" style="margin-bottom:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <h3 style="margin:0;">🌱 사전·사후 마음 체크 · 만족도 (전체)</h3>
+        <span onclick="switchTab('survey')" style="font-size:12px;color:#2E33BC;cursor:pointer;">설문 탭에서 자세히 →</span></div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
+        <div style="flex:2;min-width:280px;">${icPart}</div>
+        <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:10px;">
+          ${big('만족도 평균', _svAvg(d.rows, 'satisfaction'), `5점 만점 · 응답 ${d.rows.length}명`)}
+          ${big('재참여 의향 평균', _svAvg(d.rows, 'rejoin'), '5점 만점')}
+        </div>
+      </div></div>`;
+    el.querySelectorAll('.sti-table th, .sti-table td').forEach(c => { c.style.padding = '7px 6px'; c.style.borderBottom = '1px solid #f0f0f0'; });
+  } catch (e) { el.innerHTML = ''; }
+}
 function _icHtml(d) {
   if (!d.ic) return `<div class="chart-card" style="margin-bottom:16px;"><h3>🌱 마음 체크 (사전·사후)</h3><div style="color:#999;font-size:12.5px;">아직 마음 체크 표가 없어요 — 마이그레이션 2026-12-24d를 실행했는지 확인해 주세요.</div></div>`;
   const preAll = {}; d.ic.filter(x => x.kind === 'pre').forEach(x => { preAll[x.user_id] = x; });
