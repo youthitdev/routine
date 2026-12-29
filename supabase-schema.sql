@@ -8952,3 +8952,21 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 REVOKE EXECUTE ON FUNCTION run_incomplete_cleanup() FROM PUBLIC, anon, authenticated;
 SELECT cron.unschedule('hankkut-incomplete-cleanup') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-incomplete-cleanup');
 SELECT cron.schedule('hankkut-incomplete-cleanup', '0 1 * * *', 'SELECT run_incomplete_cleanup()');
+
+-- ════════ 2026-12-29j·k: 유스-잇 공개 목록에 참여 대상 「전체」 루틴도 보이기 + eligibility 칸 (실행 완료) ════════
+CREATE OR REPLACE VIEW routines_public AS
+  SELECT r.id, r.title, r.emoji, r.description, r.tag, r.partner_org, r.sponsor_org,
+         r.cover_image_url, r.status, r.is_free,
+         r.recruit_start_date, r.recruit_end_date, r.start_date, r.end_date,
+         r.max_people, r.min_people, r.cert_point_amount, r.nadaeum_enabled,
+         r.kickoff_at, r.closing_at, r.pinned, r.created_at,
+         coalesce(pc.people, 0) AS people,
+         r.sponsor_logo_url, r.sponsor_logo_color, lp.name AS leader_name,
+         r.recruit_start_hour, r.recruit_end_hour,
+         r.eligibility
+    FROM routines r
+    LEFT JOIN routine_people_count pc ON pc.routine_id = r.id
+    LEFT JOIN profiles lp ON lp.id = r.led_by
+   WHERE r.show_on_youthit
+     AND NOT coalesce(r.archived, false);
+GRANT SELECT ON routines_public TO anon, authenticated;
