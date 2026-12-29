@@ -8666,3 +8666,81 @@ BEGIN
   RETURN v_out;
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
+
+-- ════════ 2026-12-29b: 학교밖 인증 승인 청소년은 루틴 신청 즉시 자동 승인 ════════
+-- 조건: 본인이 신청(끗짱이 「승인 취소」로 대기로 돌린 건 제외), 청소년, 학교밖 인증 승인,
+--       정원 안(승인 인원 < max_people, 정원 없으면 무제한). 정원이 찼으면 지금처럼 대기.
+-- 대기로 저장된 뒤 바로 승인으로 바꾸므로 승인 알림·알림톡·배지 등 기존 승인 흐름이 그대로 실행됨.
+
+CREATE OR REPLACE FUNCTION _participant_auto_approve_ok(p_routine bigint, p_user uuid)
+RETURNS boolean AS $$
+DECLARE u_role text; u_verify text; r_max int; r_status text; n_ok int;
+BEGIN
+  IF p_user IS NULL OR p_user IS DISTINCT FROM auth.uid() THEN RETURN false; END IF;
+  SELECT role, verify_status INTO u_role, u_verify FROM profiles WHERE id = p_user;
+  IF u_role IS DISTINCT FROM 'youth' OR COALESCE(u_verify, 'none') <> 'approved' THEN RETURN false; END IF;
+  SELECT max_people, status INTO r_max, r_status FROM routines WHERE id = p_routine;
+  IF r_status IN ('done', 'cancelled') THEN RETURN false; END IF;
+  IF r_max IS NOT NULL THEN
+    SELECT count(*) INTO n_ok FROM routine_participants
+     WHERE routine_id = p_routine AND status = 'approved' AND user_id <> p_user;
+    IF n_ok >= r_max THEN RETURN false; END IF;
+  END IF;
+  RETURN true;
+END;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION _participant_auto_approve_ok(bigint, uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION on_participant_auto_approve() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.status <> 'pending' THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status IS NOT DISTINCT FROM 'pending' THEN RETURN NEW; END IF;
+  IF NOT _participant_auto_approve_ok(NEW.routine_id, NEW.user_id) THEN RETURN NEW; END IF;
+  UPDATE routine_participants
+     SET status = 'approved', reject_reason = NULL, approved_at = now()
+   WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id AND status = 'pending';
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_zz_participant_auto_approve ON routine_participants;
+CREATE TRIGGER trg_zz_participant_auto_approve AFTER INSERT OR UPDATE OF status ON routine_participants
+  FOR EACH ROW EXECUTE FUNCTION on_participant_auto_approve();
+
+-- 끗짱·관리자 신청 알림: 자동 승인될 신청은 「(자동 승인)」으로 안내
+CREATE OR REPLACE FUNCTION on_participant_apply_notify_admins() RETURNS TRIGGER AS $$
+DECLARE who text; r_title text; r_leader uuid; tail text;
+BEGIN
+  IF NEW.status <> 'pending' THEN RETURN NEW; END IF;
+  -- INSERT에는 OLD가 없으므로 UPDATE일 때만 이전 상태를 봄(이미 pending이던 행의 다른 수정은 알리지 않음)
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.status IS NOT DISTINCT FROM 'pending' THEN RETURN NEW; END IF;
+  END IF;
+  tail := CASE WHEN _participant_auto_approve_ok(NEW.routine_id, NEW.user_id)
+               THEN ' (학교밖 인증 · 자동 승인)' ELSE ' (승인 대기)' END;
+  SELECT name INTO who FROM profiles WHERE id = NEW.user_id;
+  SELECT title, led_by INTO r_title, r_leader FROM routines WHERE id = NEW.routine_id;
+  PERFORM notify_admins(
+    '🙋 루틴 참여 신청',
+    coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '"에 신청했어요' || tail,
+    '/youthit-routine/?tab=routine',
+    ARRAY[NEW.user_id],
+    '/routine/admin.html?tab=routine'
+  );
+
+  -- 담당 끗짱(관리자이면 위 관리자 알림으로 이미 받음, 본인 신청은 제외)
+  IF r_leader IS NOT NULL AND r_leader <> NEW.user_id
+     AND r_leader NOT IN (SELECT admin_user_ids()) THEN
+    BEGIN
+      PERFORM notify_push(
+        r_leader,
+        '🙋 루틴 참여 신청',
+        coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '"에 신청했어요' || tail,
+        '/youthit-routine/?routine=' || NEW.routine_id
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '담당 끗짱 신청 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

@@ -2420,3 +2420,10 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 신청 가드: 졸업 나이가 되는 해에 시작하는 루틴은 청소년으로 신청 불가(guard_participant_apply).
 - 상점: 졸업 후 3개월까지(`guard_redemption_graduate`), 앱 끗짱 MY 「나다움 상점」 줄(남은 일수), 유스-잇 상점도 `gradShopOpen`.
 - 검증: graduated_at 컬럼 존재, admin_graduate_youth 존재(anon 거부), routine_people_count 정상. 1/1 실제 대상: 일반 2006·2008년생 각 1명, 학교밖 2002년생 1명(통계 제외 아닌 계정).
+
+## 최근 완료 (학교밖 인증 청소년 루틴 신청 자동 승인, 마이그레이션 2026-12-29b — 실행 완료)
+- 학교밖 인증(verify_status approved) 청소년이 **본인이** 신청하면 정원 안(승인 인원 < max_people)일 때 바로 승인. 모든 루틴. 정원 찼으면 대기.
+- 구현: `_participant_auto_approve_ok(routine, user)` + AFTER INSERT/UPDATE OF status 트리거 `trg_zz_participant_auto_approve`가 pending 행을 approved로 UPDATE → 기존 승인 푸시·알림톡·배지 흐름 그대로. 끗짱 「승인 취소」(auth.uid ≠ 신청자)는 자동 승인 안 됨.
+- 신청 알림(`on_participant_apply_notify_admins`) 끝에 「(학교밖 인증 · 자동 승인)」/「(승인 대기)」.
+- 앱: 신청 뒤 대기 목록에 없으면 「참여가 확정됐어요!」 안내.
+- 검증: 함수 존재(anon 거부 42501). 실제 신청 흐름은 첫 신청 때 확인 필요.
