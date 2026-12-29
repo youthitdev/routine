@@ -8866,3 +8866,48 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 DROP TRIGGER IF EXISTS trg_guard_regular_overlap ON routine_participants;
 CREATE TRIGGER trg_guard_regular_overlap BEFORE INSERT OR UPDATE OF status ON routine_participants
   FOR EACH ROW EXECUTE FUNCTION guard_regular_overlap();
+
+-- ════════ 2026-12-29g: 청소년 확인 서류 AI 미리 판독(운영진 심사 보조) ════════
+-- · 결과는 verify_ai_checks 표에만(관리자만 읽음, 쓰기는 서버만). 승인·반려는 운영진이 직접
+-- · 서류가 새로 올라오면(verify_doc_url 바뀜 + 심사 대기) 트리거가 Edge Function ai-verify-doc 호출
+-- · Edge Function은 개인정보 처리방침 시행일(2027-01-06) 전에는 판독하지 않고 건너뜀
+CREATE TABLE IF NOT EXISTS verify_ai_checks (
+  user_id    uuid PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+  doc_path   text,
+  result     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  model      text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE verify_ai_checks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "vac_admin_select" ON verify_ai_checks;
+CREATE POLICY "vac_admin_select" ON verify_ai_checks FOR SELECT USING (is_admin());
+REVOKE ALL ON verify_ai_checks FROM anon;
+REVOKE INSERT, UPDATE, DELETE ON verify_ai_checks FROM authenticated;
+GRANT SELECT ON verify_ai_checks TO authenticated;
+
+CREATE OR REPLACE FUNCTION on_verify_doc_ai_check() RETURNS TRIGGER AS $$
+DECLARE sr_key text;
+BEGIN
+  IF NEW.verify_doc_url IS NULL OR NEW.verify_doc_url IS NOT DISTINCT FROM OLD.verify_doc_url
+     OR NEW.verify_status IS DISTINCT FROM 'pending' THEN
+    RETURN NEW;
+  END IF;
+  DELETE FROM verify_ai_checks WHERE user_id = NEW.id;   -- 예전 서류의 판독 결과는 지움
+  SELECT decrypted_secret INTO sr_key FROM vault.decrypted_secrets WHERE name = 'sr_key_for_push';
+  IF sr_key IS NULL THEN RETURN NEW; END IF;
+  BEGIN
+    PERFORM net.http_post(
+      url := 'https://ynqvhsffoesjzefitafv.supabase.co/functions/v1/ai-verify-doc',
+      headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || sr_key),
+      body := jsonb_build_object('user_id', NEW.id),
+      timeout_milliseconds := 60000
+    );
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'AI 서류 판독 호출 실패(무시): %', SQLERRM;
+  END;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_verify_doc_ai_check ON profiles;
+CREATE TRIGGER trg_verify_doc_ai_check AFTER UPDATE OF verify_doc_url, verify_status ON profiles
+  FOR EACH ROW EXECUTE FUNCTION on_verify_doc_ai_check();

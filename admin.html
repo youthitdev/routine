@@ -1065,6 +1065,7 @@ let currentTab = 'youth';
 let youthRows = [], kkRows = [], obsRows = [], routineRows = [];
 // 통계에 잡는 청소년 = 지금 청소년 + 끗짱으로 졸업한 사람(졸업 전 참여분, 2026-12-29), 통계 제외 계정은 뺌
 let statYouthIds = new Set();
+let _vacByUser = {}; // AI 서류 미리 판독 결과(user_id → 행)
 let rewardRows = [], redemptionRows = [];
 let editingRewardId = null;
 let bannerRows = [];
@@ -1216,13 +1217,15 @@ const STATUS_CLASS = { approved: 'pill-approved', pending: 'pill-pending', rejec
 
 async function loadData() {
   document.getElementById('tableBody').innerHTML = '<tr class="empty-row"><td colspan="10">불러오는 중...</td></tr>';
-  const [profRes, rpRes, routRes, certRes, roRes] = await Promise.all([
+  const [profRes, rpRes, routRes, certRes, roRes, vacRes] = await Promise.all([
     sb.from('profiles').select('*'),
     sb.from('routine_participants').select('routine_id,user_id,status,application_note,cancelled_by'),
     sb.from('routines').select('*'),
     sb.from('certifications').select('routine_id,user_id,created_at'),
     sb.from('routine_observers').select('routine_id,user_id'), // 마이그레이션 2026-10-15a 전이면 에러 → 빈 목록
+    sb.from('verify_ai_checks').select('user_id,doc_path,result,created_at'), // AI 서류 미리 판독(2026-12-29g), 표 없으면 빈 목록
   ]);
+  _vacByUser = {}; (vacRes && !vacRes.error ? vacRes.data || [] : []).forEach(v => { _vacByUser[v.user_id] = v; });
   const profiles = profRes.data || [];
   _admNames = {}; profiles.forEach(p => { _admNames[p.id] = p.name || p.nickname || '이름 없음'; });
   const rps = rpRes.data || [];
@@ -4077,7 +4080,7 @@ function renderYouthTable() {
       <td>${r.sido ? `${r.sido} ${r.sigugun||''}` : '-'}</td>
       <td>${SCHOOL_LABEL[r.schoolStatus] || '-'}</td>
       <td><span class="pill ${STATUS_CLASS[r.verifyStatus]||'pill-none'}">${STATUS_LABEL[r.verifyStatus]||'미제출'}</span></td>
-      <td>${r.verifyDocUrl ? `<button onclick="viewVerifyDoc('${r.verifyDocUrl}')" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">서류 보기</button>` : '-'}</td>
+      <td>${r.verifyDocUrl ? `<button onclick="viewVerifyDoc('${r.verifyDocUrl}')" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">서류 보기</button>${_vacBadge(r)}` : '-'}</td>
       <td><div class="routine-tags">${r.routines.length?r.routines.map(t=>`<span class="routine-tag">${t}</span>`).join(''):'-'}</div></td>
       <td>${(r.nadaeum||0).toLocaleString()}N</td>
       <td>${(r.createdAt||'').slice(0,10)}</td>
@@ -4440,6 +4443,38 @@ async function _purgeOldVerifyDocs(profiles) {
     await sb.from('profiles').update({ verify_doc_url: null }).eq('id', p.id);
     p.verify_doc_url = null;
   }
+}
+// AI 서류 미리 판독(2026-12-29g) — 참고용. 승인·반려는 운영진이 서류를 직접 보고
+const _VAC_V = { looks_ok: ['AI: 문제 없어 보여요', '#EAF3DE', '#3B6D11'], check: ['AI: 확인 필요', '#FFF3CD', '#856404'], likely_reject: ['AI: 반려 검토', '#FBEAF0', '#993556'] };
+function _vacBadge(r) {
+  const v = _vacByUser[r.id];
+  if (!v || v.doc_path !== r.verifyDocUrl) {
+    return r.verifyStatus === 'pending' ? `<div style="margin-top:4px;"><span onclick="rerunVerifyAi('${r.id}')" title="AI로 미리 판독(2027-01-06부터)" style="font-size:10.5px;color:#999;cursor:pointer;text-decoration:underline;white-space:nowrap;">AI 판독하기</span></div>` : '';
+  }
+  const [lab, bg, fg] = _VAC_V[v.result.verdict] || _VAC_V.check;
+  return `<div style="margin-top:4px;"><span onclick="showVerifyAi('${r.id}')" title="${_adminEsc(v.result.summary || '').replace(/"/g, '&quot;')}" style="display:inline-block;padding:2px 7px;border-radius:8px;font-size:10.5px;font-weight:600;background:${bg};color:${fg};cursor:pointer;white-space:nowrap;">${lab}</span></div>`;
+}
+function showVerifyAi(uid) {
+  const v = _vacByUser[uid]; if (!v) return; const x = v.result || {};
+  const yn = b => b === true ? '맞아요' : b === false ? '달라요' : '확인 못함';
+  alert(`AI 미리 판독 (참고용 — 승인·반려는 서류를 직접 보고 해 주세요)\n\n`
+    + `요약: ${x.summary || '-'}\n서류 종류: ${x.doc_type || '-'}\n서류의 이름: ${x.name_on_doc || '-'} (${yn(x.name_match)})\n`
+    + `생년월일: ${yn(x.birth_match)}\n재학 상태: ${yn(x.status_match)}\n발급·기준일: ${x.issue_date || '-'}\n`
+    + (x.concerns && x.concerns.length ? `\n볼 점:\n· ${x.concerns.join('\n· ')}\n` : '')
+    + `\n판독: ${(v.created_at || '').slice(0, 16).replace('T', ' ')}`
+    + `\n\n다시 판독하려면 [확인] 뒤 「AI 다시 판독」을 눌러 주세요.`);
+  if (confirm('이 서류를 AI로 다시 판독할까요?')) rerunVerifyAi(uid);
+}
+async function rerunVerifyAi(uid) {
+  const { data: { session } } = await sb.auth.getSession();
+  const res = await fetch(`${SB_URL}/functions/v1/ai-verify-doc`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session ? session.access_token : '') },
+    body: JSON.stringify({ user_id: uid }),
+  }).catch(() => null);
+  const j = res ? await res.json().catch(() => ({})) : {};
+  if (!res || !res.ok) { alert('AI 판독 실패: ' + (j.error || '연결 오류')); return; }
+  if (j.skipped) { alert(j.skipped); return; }
+  await loadData();
 }
 async function viewVerifyDoc(path) {
   const { data, error } = await sb.storage.from('verify-docs').createSignedUrl(path, 600);
