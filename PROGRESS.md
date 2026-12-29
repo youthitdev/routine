@@ -2443,3 +2443,4 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 관리자 청소년 목록 「서류 보기」 아래 AI 배지(누르면 자세히 + 다시 판독), 판독 없으면 「AI 판독하기」.
 - 검증: 함수 배포(anon 호출 → 관리자만), 표 존재(anon 42501). 실제 판독은 1/6 이후 첫 서류에서 확인 필요.
 - ⚠️ 발견: profiles SELECT 정책이 로그인한 누구에게나 모든 칸 공개(실명·연락처·생년월일 등) — 개인정보 보완 작업으로 따로 고칠 것.
+- (2026-12-29h, 실행 완료) **profiles는 본인 행과 관리자만 읽기** — 로그인한 누구나 다른 사람의 실명·연락처·생년월일을 읽을 수 있던 문제 수정. 다른 사람 이름·사진은 profiles_public·profile_avatars·youth_ids 뷰로만(인증 피드 이름 목록도 profiles_public으로 바꿈). 정책 참조·invoker 함수 점검 결과 깨지는 곳 없음(admin_user_emails는 관리자 전용). 되돌리기: 이전 정책 `auth.uid() IS NOT NULL AND (NOT is_observer() OR id = auth.uid())`.

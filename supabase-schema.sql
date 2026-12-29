@@ -8911,3 +8911,10 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 DROP TRIGGER IF EXISTS trg_verify_doc_ai_check ON profiles;
 CREATE TRIGGER trg_verify_doc_ai_check AFTER UPDATE OF verify_doc_url, verify_status ON profiles
   FOR EACH ROW EXECUTE FUNCTION on_verify_doc_ai_check();
+
+-- ════════ 2026-12-29h: profiles는 본인 행과 관리자만 읽기 (실행 완료) ════════
+-- 로그인한 누구나 모든 칸(실명·연락처·생년월일·서류 경로)을 읽을 수 있던 문제. 다른 사람 이름·사진은
+-- 공개 뷰 profiles_public(id,name)·profile_avatars·youth_ids로만(뷰는 소유자 권한이라 그대로 동작)
+DROP POLICY IF EXISTS "profiles_select" ON profiles;
+CREATE POLICY "profiles_select" ON profiles FOR SELECT
+  USING (id = auth.uid() OR is_admin());
