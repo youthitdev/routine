@@ -2469,7 +2469,7 @@ async function loadProfileAndEnter() {
   state.youth.graduatedAt = profile.graduated_at || null; // 끗짱 졸업일(2026-12-29) — 졸업 후 3개월 상점
   state.youth.certDates = profile.cert_dates || [];
   state.youth.verifyStatus = profile.verify_status || 'none';
-  state.youth.verifyRequired = !!profile.verify_required; // 2026-12-04 이후 가입한 청소년은 루틴 신청 전에 청소년 인증서류 필수(기존 가입자는 면제)
+  state.youth.verifyRequired = !!profile.verify_required; // 모든 청소년은 루틴 신청 전에 청소년 인증서류 필수(2026-12-04 새 가입자부터, 2026-12-29d 기존 가입자 면제 해제)
   state.youth.verifyDocUrl = profile.verify_doc_url || null;
   state.youth.verifyRejectReason = profile.verify_reject_reason || '';
   state.youth.realName = profile.real_name || '';

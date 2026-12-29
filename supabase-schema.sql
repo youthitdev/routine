@@ -8744,3 +8744,10 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ════════ 2026-12-29d: 예전 가입자 인증 면제 해제 — 모든 청소년은 서류 승인 후 루틴 신청 (실행 완료) ════════
+-- 서류 승인됨 → 신청 가능(정원 안이면 자동 승인, 2026-12-29b). 미제출·반려·심사 중 → 앱이 서류 제출 안내(openVerifyGuide)
+UPDATE profiles
+   SET verify_required = true
+ WHERE role = 'youth' AND verify_required = false
+RETURNING name, real_name, verify_status, exclude_from_stats;
