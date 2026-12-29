@@ -1243,7 +1243,7 @@ async function loadData() {
   _purgeOldVerifyDocs(profiles); // 처리방침 4항: 서류 심사 끝나고 30일 지난 파일 삭제(마이그레이션 2026-12-18e)
   const nameById = {};
   profileById = {};
-  profiles.forEach(p => { nameById[p.id] = p.name; profileById[p.id] = { name: p.name, realName: p.real_name || '', phone: p.phone || '' }; });
+  profiles.forEach(p => { nameById[p.id] = p.name; profileById[p.id] = { name: p.name, realName: p.real_name || '', phone: p.phone || '', role: p.role, schoolStatus: p.school_status || '' }; });
   // 푸시 「특정 사람 골라서」 검색용(2026-12-23)
   notifyPeople = profiles.map(p => ({ id: p.id, name: p.name || '', realName: p.real_name || '', email: _email(p), role: p.role }));
   const routineTitleById = {};
@@ -1592,6 +1592,12 @@ function closeRoutineParticipants() {
   participantsModalRoutineId = null;
 }
 function _adminEsc(t) { return String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+// 참여자 관리: 이름 옆 구분 — 학교밖청소년(대안학교 포함) / 청소년(재학) (2026-12-29)
+function _rpKindBadge(prof) {
+  if (!prof || prof.role !== 'youth' || !prof.schoolStatus) return '';
+  const oos = prof.schoolStatus === 'out_of_school' || prof.schoolStatus === 'alternative';
+  return `<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;font-size:10.5px;font-weight:600;vertical-align:1px;background:${oos ? '#E6F1FB' : '#f0f0f0'};color:${oos ? '#185FA5' : '#666'};">${oos ? '학교밖청소년' : '청소년'}</span>`;
+}
 function renderRoutineParticipants() {
   const r = routineRows.find(x => x.id === participantsModalRoutineId);
   if (!r) return;
@@ -1602,7 +1608,7 @@ function renderRoutineParticipants() {
     const prof = profileById[p.user_id] || {};
     return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:0.5px solid #eee;">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:600;color:#111;">${prof.name || '-'}${prof.realName ? ' (' + prof.realName + ')' : ''}</div>
+        <div style="font-size:13px;font-weight:600;color:#111;">${prof.name || '-'}${prof.realName ? ' (' + prof.realName + ')' : ''}${_rpKindBadge(prof)}</div>
         <div style="font-size:11px;color:#888;">${prof.phone || '연락처 없음'}${(rawNotes[p.routine_id + '_' + p.user_id] || p.application_note) ? ' · ' + (rawNotes[p.routine_id + '_' + p.user_id] || p.application_note) : ''}</div>
         ${p.status === 'approved' && (r.kickoffAt || r.closingAt) ? `<div style="font-size:11px;margin-top:3px;">${[['kickoffAt','kickoff','OT'],['closingAt','closing','공유회']].filter(([f]) => r[f]).map(([f, w, l]) => rawAttendance[p.routine_id + '_' + p.user_id + '_' + w] ? `<span style="color:#3B6D11;font-weight:600;margin-right:8px;">✓ ${l} 출석</span>` : `<span style="color:#bbb;margin-right:8px;">${l} 미출석</span>`).join('')}</div>` : ''}
         ${(rawAnswers[p.routine_id + '_' + p.user_id] || []).map(a => `<div style="font-size:11px;color:#555;margin-top:3px;line-height:1.5;"><span style="color:#2E33BC;font-weight:600;">Q.</span> ${_adminEsc(a.q)}<br><span style="color:#FF006C;font-weight:600;">A.</span> ${_adminEsc(a.a) || '<span style="color:#bbb;">(답 없음)</span>'}</div>`).join('')}
