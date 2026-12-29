@@ -1596,7 +1596,7 @@ function _adminEsc(t) { return String(t == null ? '' : t).replace(/&/g,'&amp;').
 function _rpKindBadge(prof) {
   if (!prof || prof.role !== 'youth' || !prof.schoolStatus) return '';
   const oos = prof.schoolStatus === 'out_of_school' || prof.schoolStatus === 'alternative';
-  return `<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;font-size:10.5px;font-weight:600;vertical-align:1px;background:${oos ? '#E6F1FB' : '#f0f0f0'};color:${oos ? '#185FA5' : '#666'};">${oos ? '학교밖청소년' : '청소년'}</span>`;
+  return `<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;font-size:10.5px;font-weight:600;vertical-align:1px;background:${oos ? '#E6F1FB' : '#FFF3CD'};color:${oos ? '#185FA5' : '#856404'};">${oos ? '학교밖청소년' : '청소년'}</span>`;
 }
 function renderRoutineParticipants() {
   const r = routineRows.find(x => x.id === participantsModalRoutineId);
