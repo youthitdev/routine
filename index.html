@@ -5940,9 +5940,9 @@ async function submitApplyRoutine(){
   document.getElementById('rdBody').innerHTML='';
   renderRoutine();
   setTimeout(async ()=>{
-    // 학교밖 인증 승인 청소년은 정원 안이면 바로 자동 승인(마이그레이션 2026-12-29b) — 대기 목록에 없으면 승인된 것
+    // 인증 서류 승인된 청소년(재학·학교밖 모두)은 정원 안이면 바로 자동 승인(마이그레이션 2026-12-29b) — 대기 목록에 없으면 승인된 것
     const _autoOk = !(state.youth.pendingRoutines||[]).includes(id);
-    alert(_autoOk ? '참여가 확정됐어요! 🎉\n학교 밖 청소년 인증이 돼 있어서 바로 승인됐어요.' : '참여 신청이 완료됐어요!\n끗짱의 승인 후 루틴에 참여할 수 있어요.');
+    alert(_autoOk ? '참여가 확정됐어요! 🎉\n청소년 인증이 돼 있어서 바로 승인됐어요.' : '참여 신청이 완료됐어요!\n끗짱의 승인 후 루틴에 참여할 수 있어요.');
     // 승인 소식을 받을 동기가 가장 강한 순간 — 알림 미설정자에겐 설정 시트를 바로 열어줌
     try {
       if (_isIOSNeedsInstall()) { openNotifSetting(); return; }

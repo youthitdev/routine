@@ -8667,8 +8667,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
 
--- ════════ 2026-12-29b: 학교밖 인증 승인 청소년은 루틴 신청 즉시 자동 승인 ════════
--- 조건: 본인이 신청(끗짱이 「승인 취소」로 대기로 돌린 건 제외), 청소년, 학교밖 인증 승인,
+-- ════════ 2026-12-29b: 인증 서류 승인 청소년(재학·학교밖 모두)은 루틴 신청 즉시 자동 승인 ════════
+-- 조건: 본인이 신청(끗짱이 「승인 취소」로 대기로 돌린 건 제외), 청소년, 인증 서류 승인(verify_status approved, 재학 포함),
 --       정원 안(승인 인원 < max_people, 정원 없으면 무제한). 정원이 찼으면 지금처럼 대기.
 -- 대기로 저장된 뒤 바로 승인으로 바꾸므로 승인 알림·알림톡·배지 등 기존 승인 흐름이 그대로 실행됨.
 
@@ -8716,7 +8716,7 @@ BEGIN
     IF OLD.status IS NOT DISTINCT FROM 'pending' THEN RETURN NEW; END IF;
   END IF;
   tail := CASE WHEN _participant_auto_approve_ok(NEW.routine_id, NEW.user_id)
-               THEN ' (학교밖 인증 · 자동 승인)' ELSE ' (승인 대기)' END;
+               THEN ' (인증 확인 · 자동 승인)' ELSE ' (승인 대기)' END;
   SELECT name INTO who FROM profiles WHERE id = NEW.user_id;
   SELECT title, led_by INTO r_title, r_leader FROM routines WHERE id = NEW.routine_id;
   PERFORM notify_admins(
