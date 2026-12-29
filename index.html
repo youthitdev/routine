@@ -6586,7 +6586,8 @@ function _loadBlocks(force) {
 function _reportBtnHtml(type, id, userId, name, size) {
   if (!currentUser || !userId || userId === currentUser.id) return '';
   const nm = String(name || '').replace(/[\\'"<>]/g, '');
-  return `<i class="ti ti-dots" title="신고·차단" onclick="event.stopPropagation();openReportMenu('${type}',${id},'${userId}','${nm}')" style="font-size:${size||'16px'};color:#bbb;cursor:pointer;flex-shrink:0;"></i>`;
+  // 아이콘 글꼴(부분 추출본)에 ti-dots가 없어 안 보였음 → 글꼴 없이 보이는 「⋯」 글자로(2026-12-29)
+  return `<span role="button" aria-label="신고·차단" title="신고·차단" onclick="event.stopPropagation();openReportMenu('${type}',${id},'${userId}','${nm}')" style="font-size:${size||'16px'};line-height:1;color:#999;cursor:pointer;flex-shrink:0;padding:2px 4px;margin:-2px -4px;font-weight:700;letter-spacing:-1px;">⋯</span>`;
 }
 let _rpTarget = null;
 const _RP_REASONS = ['욕설·비하·괴롭힘', '음란하거나 불쾌한 사진·글', '개인정보 노출', '광고·도배', '기타'];
