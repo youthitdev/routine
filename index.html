@@ -2821,6 +2821,8 @@ async function doLogout() {
   if (!confirm('로그아웃할까요?')) return;
   // 실제 앱: 이 기기 알림 토큰을 계정에서 떼어 둠(다른 계정으로 로그인하면 그 계정에 다시 붙음)
   if (_NP()) { const t = localStorage.getItem(NP_TOKEN_KEY); if (t) { try { await sb.from('push_subscriptions').delete().eq('endpoint', t); } catch (e) {} } localStorage.removeItem(NP_TOKEN_KEY); _npBootedFor = null; }
+  // 로그아웃 뒤 새로 열 때 아이폰 앱이 예전 스크롤 위치를 기억해 홈 위쪽이 회색으로 비어 보였음 → 맨 위로 올려 두고 나감(2026-12-29)
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; _scrollHomeToTop(); document.querySelectorAll('.scroll-body').forEach(el => { el.scrollTop = 0; }); } catch (e) {}
   await sb.auth.signOut(); _setAppBadge(0);
 }
 
@@ -3613,6 +3615,8 @@ async function enterAsGuest() {
   try { _yiTopRefresh(); } catch (e) {}
   document.getElementById('headerNotifBtn').style.display = 'none';
   applyRole('youth');
+  // 홈을 한 번 더 그리고 맨 위로 — 아이폰 앱에서 로그아웃 직후 홈 위쪽이 회색으로 비어 보이다가 탭을 옮겼다 오면 돌아왔음(2026-12-29)
+  if (!pendingRoutineId && !pendingPostId) { try { const hp = document.getElementById('page-routine'); if (hp && hp.classList.contains('active')) { hp.classList.remove('active'); void hp.offsetHeight; hp.classList.add('active'); renderRoutine(); _scrollHomeToTop(); } } catch (e) {} }
   // 공유 링크(?routine=번호)로 들어온 로그인 전 방문자도 그 루틴 상세를 바로 볼 수 있게(2026-12-02 요청, 보기만 — 신청은 로그인 뒤)
   if (pendingRoutineId) {
     const pid = pendingRoutineId; pendingRoutineId = null;
