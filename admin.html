@@ -4040,7 +4040,7 @@ function _applyColPin(n) {
   const lefts = []; let x = 0;
   for (let i = 0; i < _pinN && i < head.cells.length; i++) { lefts.push(x); x += head.cells[i].getBoundingClientRect().width; }
   Array.from(table.rows).forEach(tr => {
-    if (tr.classList.contains('empty-row')) return;
+    if (tr.classList.contains('empty-row') || tr.classList.contains('grp-head')) return;
     for (let i = 0; i < lefts.length; i++) {
       const c = tr.cells[i]; if (!c) continue;
       c.classList.add('pin'); if (i === lefts.length - 1) c.classList.add('pin-last');
@@ -4049,8 +4049,16 @@ function _applyColPin(n) {
   });
 }
 window.addEventListener('resize', () => { if (_pinN) _applyColPin(); });
+// 승인이 필요한 사람을 맨 위로 묶고 구분 줄을 넣음(2026-12-29) — 청소년: 서류 대기중, 끗짱: 가입 대기중
+function _pendingFirst(rows, isPending) {
+  const p = rows.filter(isPending); return { rows: p.concat(rows.filter(r => !isPending(r))), n: p.length };
+}
+function _groupHeadRow(text, cols, warn) {
+  return `<tr class="grp-head"><td colspan="${cols}" style="background:${warn ? '#FFF8E1' : '#f7f8fb'};color:${warn ? '#856404' : '#888'};font-size:12px;font-weight:700;padding:8px 12px;">${text}</td></tr>`;
+}
 function renderYouthTable() {
-  let rows = sortRows(_filteredYouth());
+  const _pf = _pendingFirst(sortRows(_filteredYouth()), r => r.verifyStatus === 'pending');
+  let rows = _pf.rows;
   document.getElementById('yCount').textContent = `${rows.length}명`;
   document.getElementById('tableHead').innerHTML = `<tr>
     <th style="width:24px;"><input type="checkbox" onchange="toggleSelectAll(this,'${currentTab}')"></th>
@@ -4070,8 +4078,8 @@ function renderYouthTable() {
     <th title="운영진 체험·테스트용 계정을 루틴 참여인원·완주율 통계에서 뺍니다">통계</th>
     <th>삭제</th>
   </tr>`;
-  document.getElementById('tableBody').innerHTML = rows.length ? rows.map(r => `
-    <tr>
+  document.getElementById('tableBody').innerHTML = rows.length ? rows.map((r, i) => `${_pf.n && i === 0 ? _groupHeadRow(`⏳ 서류 승인 대기 ${_pf.n}명 — 서류를 확인하고 승인·반려해 주세요`, 16, true) : ''}${_pf.n && i === _pf.n ? _groupHeadRow('나머지 청소년', 16, false) : ''}
+    <tr${r.verifyStatus === 'pending' ? ' style="background:#FFFCF0;"' : ''}>
       <td><input type="checkbox" data-id="${r.id}" onchange="toggleSelect('${r.id}',this)" ${selectedIds.has(r.id)?'checked':''}></td>
       <td>${_adminAvatarHtml(r)}</td>
       <td>${r.name}${_incompleteBadge(r)}</td>
@@ -4134,7 +4142,8 @@ async function toggleStatsExclude(id) {
 }
 
 function renderKkTable() {
-  let rows = sortRows(_filteredKk());
+  const _pf = _pendingFirst(sortRows(_filteredKk()), r => r.status === 'pending');
+  let rows = _pf.rows;
   document.getElementById('kCount').textContent = `${rows.length}명`;
   document.getElementById('tableHead').innerHTML = `<tr>
     <th style="width:24px;"><input type="checkbox" onchange="toggleSelectAll(this,'${currentTab}')"></th>
@@ -4149,8 +4158,8 @@ function renderKkTable() {
     <th title="학교밖센터 담당자 등은 끗짱으로 가입한 뒤 여기서 참관으로 지정합니다">역할</th>
     <th>삭제</th>
   </tr>`;
-  document.getElementById('tableBody').innerHTML = rows.length ? rows.map(r => `
-    <tr>
+  document.getElementById('tableBody').innerHTML = rows.length ? rows.map((r, i) => `${_pf.n && i === 0 ? _groupHeadRow(`⏳ 끗짱 가입 승인 대기 ${_pf.n}명`, 11, true) : ''}${_pf.n && i === _pf.n ? _groupHeadRow('나머지 끗짱', 11, false) : ''}
+    <tr${r.status === 'pending' ? ' style="background:#FFFCF0;"' : ''}>
       <td><input type="checkbox" data-id="${r.id}" onchange="toggleSelect('${r.id}',this)" ${selectedIds.has(r.id)?'checked':''}></td>
       <td>${_adminAvatarHtml(r)}</td>
       <td>${r.name}${_incompleteBadge(r)}</td>
