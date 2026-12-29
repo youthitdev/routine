@@ -8838,3 +8838,31 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 DROP TRIGGER IF EXISTS trg_participant_admin_cancel_notify ON routine_participants;
 CREATE TRIGGER trg_participant_admin_cancel_notify AFTER UPDATE OF status ON routine_participants
   FOR EACH ROW EXECUTE FUNCTION on_participant_admin_cancel_notify();
+
+-- ════════ 2026-12-29f: 정기 루틴은 기간이 겹치면 동시에 신청 불가(다른 타입끼리는 가능) ════════
+-- 본인이 신청(대기로 넣거나 바꿀 때)할 때, 이미 대기·승인된 다른 정기 루틴과 기간이 하루라도 겹치면 거부. 관리자 제외.
+-- 이미 들어와 있는 신청은 그대로 둠
+CREATE OR REPLACE FUNCTION guard_regular_overlap() RETURNS TRIGGER AS $$
+DECLARE r_type text; r_start date; r_end date; clash text;
+BEGIN
+  IF NEW.status <> 'pending' OR is_admin() THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status IS NOT DISTINCT FROM 'pending' THEN RETURN NEW; END IF;
+  SELECT routine_type, start_date, end_date INTO r_type, r_start, r_end FROM routines WHERE id = NEW.routine_id;
+  IF r_type IS DISTINCT FROM 'regular' OR r_start IS NULL OR r_end IS NULL THEN RETURN NEW; END IF;
+  SELECT ro.title INTO clash
+    FROM routine_participants rp JOIN routines ro ON ro.id = rp.routine_id
+   WHERE rp.user_id = NEW.user_id AND rp.routine_id <> NEW.routine_id
+     AND rp.status IN ('pending', 'approved')
+     AND ro.routine_type = 'regular' AND ro.status <> 'cancelled'
+     AND ro.start_date IS NOT NULL AND ro.end_date IS NOT NULL
+     AND ro.start_date <= r_end AND ro.end_date >= r_start
+   LIMIT 1;
+  IF clash IS NOT NULL THEN
+    RAISE EXCEPTION '같은 기간에 이미 「%」 루틴에 참여하고 있어요. 정기 루틴은 기간이 겹치면 하나만 할 수 있어요', clash;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_guard_regular_overlap ON routine_participants;
+CREATE TRIGGER trg_guard_regular_overlap BEFORE INSERT OR UPDATE OF status ON routine_participants
+  FOR EACH ROW EXECUTE FUNCTION guard_regular_overlap();

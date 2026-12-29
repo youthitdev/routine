@@ -5889,11 +5889,19 @@ function _applyAutoQs(r){
   });
   return out;
 }
+// 정기 루틴은 기간이 겹치면 동시에 신청 불가(다른 타입끼리는 가능, 마이그레이션 2026-12-29f) — 서버 guard_regular_overlap과 같은 기준
+function _regularOverlap(r) {
+  if (!r || r.isFree || !r.startDate || !r.endDate || !currentUser) return null;
+  return state.routines.find(o => o.id !== r.id && !o.isFree && o.status !== 'cancelled' && o.startDate && o.endDate
+    && o.startDate <= r.endDate && o.endDate >= r.startDate
+    && (o.applicants || []).some(a => a.userId === currentUser.id && (a.status === 'pending' || a.status === 'approved'))) || null;
+}
 function openApplyOverlay(id){
   if(!currentUser){alert('로그인이 필요해요.');return;}
   if(_isObserver()){alert('참관 계정은 루틴에 참여 신청할 수 없어요.');return;}
   const _rv=state.routines.find(x=>x.id===id);
   if(_rv && _verifyNeeded(_rv)){ openVerifyGuide(id); return; }
+  { const _cl = _regularOverlap(_rv); if(_cl){ alert(`같은 기간에 이미 「${_cl.title}」 루틴에 참여하고 있어요.\n정기 루틴은 기간이 겹치면 하나만 할 수 있어요.`); return; } }
   if(_icIsYouth() && _icHasPre[currentUser.id] !== true){
     _icHasPreCheck().then(has => {
       if(has === false){ _icAfterApply = id; openImpactPre('apply', '📝 루틴을 신청하려면 먼저 <b>시작 전 마음 체크</b>를 해 주세요. 1분이면 끝나요!'); }
