@@ -8751,3 +8751,90 @@ UPDATE profiles
    SET verify_required = true
  WHERE role = 'youth' AND verify_required = false
 RETURNING name, real_name, verify_status, exclude_from_stats;
+
+-- ════════ 2026-12-29e: 루틴 참여 취소(본인·관리자) — 취소한 루틴은 다시 신청 불가 ════════
+-- · 상태 'cancelled' 추가 + cancelled_at·cancelled_by('self'|'admin')
+-- · 본인 취소: cancel_my_participation(routine) — 대기 중이거나, 승인됐고 시작일 전(상시 루틴은 승인=시작이라 대기만)
+-- · 취소한 루틴은 본인이 다시 신청(대기로 변경) 못 함. 관리자는 다시 승인 가능
+-- · 기존 「관리자가 참여를 취소했어요」 거절 건은 관리자 취소로 옮김
+DO $$ DECLARE c text; BEGIN
+  FOR c IN SELECT conname FROM pg_constraint
+            WHERE conrelid = 'routine_participants'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) ILIKE '%status%'
+  LOOP EXECUTE format('ALTER TABLE routine_participants DROP CONSTRAINT %I', c); END LOOP;
+END $$;
+ALTER TABLE routine_participants ADD CONSTRAINT routine_participants_status_check
+  CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled'));
+ALTER TABLE routine_participants ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+ALTER TABLE routine_participants ADD COLUMN IF NOT EXISTS cancelled_by text CHECK (cancelled_by IN ('self', 'admin'));
+
+UPDATE routine_participants
+   SET status = 'cancelled', cancelled_by = 'admin', cancelled_at = COALESCE(cancelled_at, now())
+ WHERE status = 'rejected' AND reject_reason = '관리자가 참여를 취소했어요';
+
+-- 취소한 루틴 재신청 막기(관리자 제외)
+CREATE OR REPLACE FUNCTION guard_no_reapply_cancelled() RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD.status = 'cancelled' AND NEW.status IS DISTINCT FROM 'cancelled' AND NOT is_admin() THEN
+    RAISE EXCEPTION '취소한 루틴은 다시 신청할 수 없어요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_guard_no_reapply_cancelled ON routine_participants;
+CREATE TRIGGER trg_guard_no_reapply_cancelled BEFORE UPDATE OF status ON routine_participants
+  FOR EACH ROW EXECUTE FUNCTION guard_no_reapply_cancelled();
+
+-- 본인 취소
+CREATE OR REPLACE FUNCTION cancel_my_participation(p_routine bigint) RETURNS boolean AS $$
+DECLARE uid uuid := auth.uid(); st text; r_free boolean; r_start date; r_status text; r_title text; r_leader uuid; who text;
+  today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  IF uid IS NULL THEN RAISE EXCEPTION '로그인이 필요해요'; END IF;
+  SELECT status INTO st FROM routine_participants WHERE routine_id = p_routine AND user_id = uid;
+  IF st IS NULL OR st NOT IN ('pending', 'approved') THEN RAISE EXCEPTION '취소할 수 있는 신청이 없어요'; END IF;
+  SELECT is_free, start_date, status, title, led_by INTO r_free, r_start, r_status, r_title, r_leader FROM routines WHERE id = p_routine;
+  IF r_status IN ('done', 'cancelled') THEN RAISE EXCEPTION '끝났거나 폐강된 루틴이에요'; END IF;
+  IF st = 'approved' AND (COALESCE(r_free, false) OR r_start IS NULL OR r_start <= today) THEN
+    RAISE EXCEPTION '이미 시작한 루틴은 운영진에게 연락해 주세요';
+  END IF;
+  UPDATE routine_participants SET status = 'cancelled', cancelled_by = 'self', cancelled_at = now()
+   WHERE routine_id = p_routine AND user_id = uid;
+  SELECT name INTO who FROM profiles WHERE id = uid;
+  BEGIN
+    PERFORM notify_admins('🙅 루틴 참여 취소',
+      coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '" 참여를 취소했어요',
+      '/youthit-routine/?tab=routine', ARRAY[uid], '/routine/admin.html?tab=routine');
+    IF r_leader IS NOT NULL AND r_leader <> uid AND r_leader NOT IN (SELECT admin_user_ids()) THEN
+      PERFORM notify_push(r_leader, '🙅 루틴 참여 취소',
+        coalesce(who, '누군가') || '님이 "' || coalesce(r_title, '루틴') || '" 참여를 취소했어요',
+        '/youthit-routine/?routine=' || p_routine);
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING '참여 취소 알림 실패(무시): %', SQLERRM;
+  END;
+  RETURN true;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION cancel_my_participation(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION cancel_my_participation(bigint) TO authenticated;
+
+-- 관리자가 취소하면 본인에게 알림
+CREATE OR REPLACE FUNCTION on_participant_admin_cancel_notify() RETURNS TRIGGER AS $$
+DECLARE r_title text;
+BEGIN
+  IF NEW.status = 'cancelled' AND OLD.status IS DISTINCT FROM 'cancelled' AND NEW.cancelled_by = 'admin' THEN
+    SELECT title INTO r_title FROM routines WHERE id = NEW.routine_id;
+    BEGIN
+      PERFORM notify_push(NEW.user_id, '루틴 참여 안내',
+        '"' || coalesce(r_title, '루틴') || '" 참여가 운영진에 의해 취소됐어요. 궁금한 점은 운영진에게 물어봐 주세요.',
+        '/youthit-routine/?routine=' || NEW.routine_id);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '관리자 취소 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_participant_admin_cancel_notify ON routine_participants;
+CREATE TRIGGER trg_participant_admin_cancel_notify AFTER UPDATE OF status ON routine_participants
+  FOR EACH ROW EXECUTE FUNCTION on_participant_admin_cancel_notify();

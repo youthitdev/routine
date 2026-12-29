@@ -1210,7 +1210,7 @@ async function loadData() {
   document.getElementById('tableBody').innerHTML = '<tr class="empty-row"><td colspan="10">불러오는 중...</td></tr>';
   const [profRes, rpRes, routRes, certRes, roRes] = await Promise.all([
     sb.from('profiles').select('*'),
-    sb.from('routine_participants').select('routine_id,user_id,status,application_note'),
+    sb.from('routine_participants').select('routine_id,user_id,status,application_note,cancelled_by'),
     sb.from('routines').select('*'),
     sb.from('certifications').select('routine_id,user_id,created_at'),
     sb.from('routine_observers').select('routine_id,user_id'), // 마이그레이션 2026-10-15a 전이면 에러 → 빈 목록
@@ -1581,7 +1581,7 @@ async function deleteRoutineAdmin(id, title) {
 // 끗짱 모바일 앱에서만 가능했음. STATUS_LABEL/STATUS_CLASS(서류상태용)와 라벨이 겹치지
 // 않도록 여기선 직접 라벨링함
 let participantsModalRoutineId = null;
-const RP_STATUS_LABEL = { pending: '대기중', approved: '승인됨', rejected: '거절됨' };
+const RP_STATUS_LABEL = { pending: '대기중', approved: '승인됨', rejected: '거절됨', cancelled: '취소함' };
 function openRoutineParticipants(routineId) {
   participantsModalRoutineId = routineId;
   renderRoutineParticipants();
@@ -1613,9 +1613,10 @@ function renderRoutineParticipants() {
         ${p.status === 'approved' && (r.kickoffAt || r.closingAt) ? `<div style="font-size:11px;margin-top:3px;">${[['kickoffAt','kickoff','OT'],['closingAt','closing','공유회']].filter(([f]) => r[f]).map(([f, w, l]) => rawAttendance[p.routine_id + '_' + p.user_id + '_' + w] ? `<span style="color:#3B6D11;font-weight:600;margin-right:8px;">✓ ${l} 출석</span>` : `<span style="color:#bbb;margin-right:8px;">${l} 미출석</span>`).join('')}</div>` : ''}
         ${(rawAnswers[p.routine_id + '_' + p.user_id] || []).map(a => `<div style="font-size:11px;color:#555;margin-top:3px;line-height:1.5;"><span style="color:#2E33BC;font-weight:600;">Q.</span> ${_adminEsc(a.q)}<br><span style="color:#FF006C;font-weight:600;">A.</span> ${_adminEsc(a.a) || '<span style="color:#bbb;">(답 없음)</span>'}</div>`).join('')}
       </div>
-      <span class="pill" style="background:${p.status==='approved'?'#EAF3DE':p.status==='rejected'?'#f5f5f5':'#FFF3CD'};color:${p.status==='approved'?'#3B6D11':p.status==='rejected'?'#aaa':'#856404'};">${RP_STATUS_LABEL[p.status]||p.status}</span>
+      <span class="pill" style="background:${p.status==='approved'?'#EAF3DE':(p.status==='rejected'||p.status==='cancelled')?'#f5f5f5':'#FFF3CD'};color:${p.status==='approved'?'#3B6D11':(p.status==='rejected'||p.status==='cancelled')?'#aaa':'#856404'};">${p.status==='cancelled' ? (p.cancelled_by==='admin' ? '운영진 취소' : '본인 취소') : (RP_STATUS_LABEL[p.status]||p.status)}</span>
       ${p.status==='pending' ? `<button onclick="adminApproveApplicant('${p.user_id}')" style="padding:5px 10px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:11px;cursor:pointer;">승인</button><button onclick="adminRejectApplicant('${p.user_id}')" style="padding:5px 10px;background:#fff;color:#888;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;">거절</button>` : ''}
       ${p.status==='approved' ? `<button onclick="adminCancelParticipant('${p.user_id}')" style="padding:5px 10px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;">취소</button>` : ''}
+      ${p.status==='cancelled' ? `<button onclick="adminReapproveCancelled('${p.user_id}')" title="취소한 사람은 스스로 다시 신청할 수 없어요. 꼭 필요할 때만 관리자가 다시 승인" style="padding:5px 10px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">다시 승인</button>` : ''}
     </div>`;
   }).join('') : `<div style="padding:24px 0;text-align:center;font-size:12px;color:#aaa;">신청자가 없어요</div>`;
 }
@@ -1641,10 +1642,19 @@ async function adminRejectApplicant(userId) {
 // 루틴에서 받은 금액만 정확히 역산할 방법이 없어서 자동 환수는 하지 않음 — 필요하면
 // "수동 포인트 지급"에서 음수로 직접 조정
 async function adminCancelParticipant(userId) {
-  if (!confirm('이 참여자의 참여를 취소할까요?\n대기 상태가 아닌 "거절됨"으로 바뀌고 본인에게 안내 알림이 가요.\n이미 지급된 나다움 포인트가 있다면 "수동 포인트 지급"에서 별도로 조정해주세요.')) return;
-  const { data, error } = await sb.from('routine_participants').update({ status: 'rejected', reject_reason: '관리자가 참여를 취소했어요' }).eq('routine_id', participantsModalRoutineId).eq('user_id', userId).select('user_id');
-  if (error) { alert('취소 실패: ' + error.message); return; }
+  if (!confirm('이 참여자의 참여를 취소할까요?\n· 「운영진 취소」로 바뀌고 본인에게 안내 알림이 가요\n· 취소된 사람은 이 루틴에 스스로 다시 신청할 수 없어요(필요하면 「다시 승인」)\n· 이미 지급된 나다움 포인트가 있다면 「수동 포인트 지급」에서 별도로 조정해 주세요')) return;
+  const { data, error } = await sb.from('routine_participants').update({ status: 'cancelled', cancelled_by: 'admin', cancelled_at: new Date().toISOString(), reject_reason: '관리자가 참여를 취소했어요' }).eq('routine_id', participantsModalRoutineId).eq('user_id', userId).select('user_id');
+  if (error) { alert('취소 실패: ' + error.message + '\n(마이그레이션 2026-12-29e를 돌렸는지 확인해 주세요)'); return; }
   if (!data || data.length === 0) { alert('취소에 실패했어요. 새로고침 후 다시 시도해주세요.'); return; }
+  await loadData();
+  renderRoutineParticipants();
+}
+// 취소한 사람 다시 승인(관리자만, 2026-12-29e)
+async function adminReapproveCancelled(userId) {
+  if (!confirm('취소한 참여자를 다시 승인할까요?\n승인 알림이 본인에게 가요.')) return;
+  const { data, error } = await sb.from('routine_participants').update({ status: 'approved', approved_at: new Date().toISOString(), reject_reason: null, cancelled_by: null, cancelled_at: null }).eq('routine_id', participantsModalRoutineId).eq('user_id', userId).select('user_id');
+  if (error) { alert('다시 승인 실패: ' + error.message); return; }
+  if (!data || data.length === 0) { alert('다시 승인에 실패했어요. 새로고침 후 다시 시도해주세요.'); return; }
   await loadData();
   renderRoutineParticipants();
 }

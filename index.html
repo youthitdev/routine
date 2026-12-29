@@ -3086,6 +3086,10 @@ async function loadRoutines() {
     state.youth.rejectedRoutines = {};
     parts.filter(p => p.user_id === currentUser.id && p.status === 'rejected')
       .forEach(p => { state.youth.rejectedRoutines[p.routine_id] = p.reject_reason || ''; });
+    // 참여 취소(본인·관리자, 마이그레이션 2026-12-29e) — 취소한 루틴은 다시 신청 못 함
+    state.youth.cancelledRoutines = {};
+    parts.filter(p => p.user_id === currentUser.id && p.status === 'cancelled')
+      .forEach(p => { state.youth.cancelledRoutines[p.routine_id] = p.cancelled_by || 'self'; });
     setTimeout(() => { maybeAskImpactPre().catch(() => {}); }, 2500);   // 시작 전 마음 체크(2026-12-24d)
   }
   await _loadInterests();
@@ -5741,6 +5745,26 @@ function _openRoutineSmart(id) {
   const r = state.routines.find(x=>x.id===id);
   _shouldOpenFeed(r) ? openRoutineFeed(id) : openRoutineDetail(id);
 }
+// 청소년 본인 참여 취소(2026-12-29e): 대기 중이면 언제든, 승인됐으면 시작일 전까지(상시 루틴은 승인=시작이라 대기만)
+function _canSelfCancel(r, st) {
+  if (!r || !currentUser || state.currentRole !== 'youth') return false;
+  if (st === 'pending') return true;
+  if (r.isFree || !r.startDate) return false;
+  return _todayStr() < r.startDate;
+}
+function _selfCancelLinkHtml(r) {
+  return `<div style="text-align:center;margin-top:10px;"><span role="button" onclick="cancelMyParticipation(${r.id})" style="font-size:12px;color:#999;text-decoration:underline;cursor:pointer;padding:4px 8px;">참여 취소하기</span></div>`;
+}
+async function cancelMyParticipation(id) {
+  const r = state.routines.find(x => x.id === id); if (!r) return;
+  if (!confirm(`「${r.title}」 참여를 취소할까요?\n\n· 취소하면 이 루틴은 다시 신청할 수 없어요\n· 비는 자리에는 다른 친구가 참여할 수 있어요`)) return;
+  const { error } = await sb.rpc('cancel_my_participation', { p_routine: id });
+  if (error) { alert('취소하지 못했어요: ' + error.message); return; }
+  await loadRoutines();
+  renderRoutine();
+  openRoutineDetail(id);
+  alert('참여를 취소했어요.');
+}
 function openRoutineDetail(id) {
   const r=state.routines.find(x=>x.id===id);
   _setCertFloatingBtn(null); // 루틴 소개/신청 화면이라 "오늘 인증" 버튼과 무관 — 내 진행중 루틴은 openRoutineFeed로 감
@@ -5767,6 +5791,7 @@ function openRoutineDetail(id) {
   const isPending = (state.youth.pendingRoutines||[]).includes(r.id);
   const rejectReason = (state.youth.rejectedRoutines||{})[r.id];
   const isRejectedApp = !isPending && rejectReason !== undefined;
+  const cancelledBy = (state.youth.cancelledRoutines||{})[r.id];
   // 시작일이 아직 안 돼서 status가 'recruit'인 채로 남아있어도, 이미 승인된
   // 참여자라면 신청하기 버튼이 아니라 승인 완료 안내가 보여야 함
   const isApprovedMine = currentUser && (r.participants||[]).some(p=>p.userId===currentUser.id);
@@ -5787,7 +5812,9 @@ function openRoutineDetail(id) {
     ${isApprovedMine
       ? `<div style="width:100%;padding:14px;background:#EAF3DE;border-radius:12px;font-size:14px;color:#3B6D11;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;">
           <i class="ti ti-check" style="font-size:16px;"></i> 승인됐어요! 시작일부터 인증할 수 있어요
-        </div>`
+        </div>${_canSelfCancel(r,'approved')?_selfCancelLinkHtml(r):''}`
+      : cancelledBy
+      ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:13px;color:#888;text-align:center;line-height:1.6;">${cancelledBy==='admin'?'운영진이 참여를 취소한 루틴이에요':'참여를 취소한 루틴이에요'}<br>이 루틴은 다시 신청할 수 없어요</div>`
       : (needsDoc && currentUser)
       ? (state.youth.verifyStatus==='pending'
         ? `<div style="width:100%;padding:14px;background:#FFF8E1;border-radius:12px;font-size:13px;color:#856404;text-align:center;line-height:1.5;">⏳ 서류를 검토 중이에요<br>승인되면 알림으로 알려드려요. 그때 신청할 수 있어요</div>`
@@ -5796,7 +5823,7 @@ function openRoutineDetail(id) {
       : isPending
       ? `<div style="width:100%;padding:14px;background:#f5f5f7;border-radius:12px;font-size:14px;color:#888;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;">
           <i class="ti ti-clock" style="font-size:16px;color:#aaa;"></i> 승인 대기 중이에요
-        </div>`
+        </div>${_selfCancelLinkHtml(r)}`
       : isRejectedApp
       ? `<div style="width:100%;padding:14px;background:#FBEAF0;border-radius:12px;margin-bottom:10px;">
           <div style="font-size:13px;font-weight:600;color:#993556;margin-bottom:4px;">😥 이번 신청은 승인되지 않았어요</div>
@@ -8259,6 +8286,7 @@ function openKRoutineDetail(routineId) {
                   :`<span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#FFF3CD;color:#856404;">⏳ 대기중</span>`)
                 :a.status==='approved'?`<span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#EAF3DE;color:#3B6D11;">✓ 승인</span>
                   ${isAdmin?`<button onclick="cancelApproval(${routineId},'${a.userId}')" style="padding:6px 10px;background:#fff;color:#c00;border:0.5px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;">취소</button>`:''}`
+                :a.status==='cancelled'?`<span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#f5f5f5;color:#aaa;">취소함</span>`
                 :`<span style="font-size:11px;padding:3px 9px;border-radius:10px;background:#f5f5f5;color:#aaa;">✗ 거절</span>`}
               </div>
               ${a.note?`<div style="margin-top:8px;padding:8px 10px;background:rgba(0,0,0,0.03);border-radius:8px;font-size:12px;color:#555;line-height:1.5;white-space:pre-wrap;">💬 ${a.note}</div>`:''}
