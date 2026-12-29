@@ -716,6 +716,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div id="kkHint" style="display:none;font-size:11px;color:rgba(255,255,255,0.55);margin:-4px 0 10px;line-height:1.5;">끗짱은 관리자 승인 후 이용할 수 있어요.<br>학교밖센터 담당자 등 참관은 끗짱으로 가입하면 관리자가 참관으로 지정해 드려요.</div>
       <input type="text" id="signupName" class="auth-input" placeholder="닉네임 (앱에서 사용할 이름)">
       <input type="text" id="signupRealName" class="auth-input" placeholder="이름 (실명)">
+      <div class="rn-hint" id="signupRealNameHint" style="font-size:11.5px;color:rgba(255,255,255,0.7);margin:-4px 2px 10px;text-align:left;line-height:1.5;">리워드 받을 때 필요하니 실명으로 적어 주세요.</div>
       <div class="date-field-wrap" id="signupBirthWrap">
         <input type="date" id="signupBirth" class="auth-input" oninput="_toggleDateLabel(this)">
         <span class="date-label-overlay" id="signupBirthLabel">생년월일</span>
@@ -844,6 +845,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div id="cpKkHint" style="display:none;font-size:11px;color:rgba(255,255,255,0.55);margin:-4px 0 10px;line-height:1.5;">끗짱은 관리자 승인 후 이용할 수 있어요.<br>학교밖센터 담당자 등 참관은 끗짱으로 가입하면 관리자가 참관으로 지정해 드려요.</div>
       <input type="text" id="cpName" class="auth-input" placeholder="닉네임 (앱에서 사용할 이름)">
       <input type="text" id="cpRealName" class="auth-input" placeholder="이름 (실명)">
+      <div class="rn-hint" id="cpRealNameHint" style="font-size:11.5px;color:rgba(255,255,255,0.7);margin:-4px 2px 10px;text-align:left;line-height:1.5;">리워드 받을 때 필요하니 실명으로 적어 주세요.</div>
       <div class="date-field-wrap" id="cpBirthWrap">
         <input type="date" id="cpBirth" class="auth-input" oninput="_toggleDateLabel(this)">
         <span class="date-label-overlay" id="cpBirthLabel">생년월일</span>
@@ -2624,6 +2626,33 @@ async function submitNewPassword() {
   await loadProfileAndEnter();
 }
 
+// 실명 확인(2026-12-30) — 한글 2자 이상이 아니거나(자음·모음만, 숫자·이모지·영문 포함) 닉네임과 같으면 한 번 물어봄.
+// 막지는 않음(외국 이름·닉네임을 실명으로 쓰는 사람도 있음). doSignup·submitCompleteProfile 함께 사용
+function _realNameLooksOff(realName, nick) {
+  const r = (realName || '').replace(/\s/g, '');
+  return !/^[가-힣]{2,}$/.test(r) || r === (nick || '').replace(/\s/g, '');
+}
+function _confirmRealName(realName, nick) {
+  if (!_realNameLooksOff(realName, nick)) return Promise.resolve(true);
+  return new Promise(resolve => {
+    const bg = document.createElement('div');
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9600;display:flex;align-items:center;justify-content:center;padding:24px;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:16px;padding:22px 20px 16px;max-width:320px;width:100%;text-align:center;font-family:inherit;';
+    const t = document.createElement('div');
+    t.style.cssText = 'font-size:15px;font-weight:700;color:#111;line-height:1.5;margin-bottom:6px;';
+    t.textContent = '실명이 맞나요? 가입 후에는 바꿀 수 없어요';
+    const v = document.createElement('div');
+    v.style.cssText = 'font-size:14px;color:#2E33BC;font-weight:600;margin-bottom:16px;word-break:break-all;';
+    v.textContent = realName;
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;';
+    const mk = (label, primary, val) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.style.cssText = 'flex:1;padding:12px;border:none;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;' + (primary ? 'background:#2E33BC;color:#fff;' : 'background:#F0F1F5;color:#333;');
+      b.onclick = () => { bg.remove(); resolve(val); }; return b; };
+    row.append(mk('다시 적을게요', false, false), mk('맞아요', true, true));
+    box.append(t, v, row); bg.appendChild(box); document.body.appendChild(bg);
+  });
+}
 async function doSignup() {
   const name = document.getElementById('signupName').value.trim();
   const realName = document.getElementById('signupRealName').value.trim();
@@ -2651,6 +2680,7 @@ async function doSignup() {
   }
   if (pw.length < 6) return showAuthMsg('비밀번호는 6자 이상이어야 해요');
   if (isYouth && !schoolStatus) return showAuthMsg('재학 상태를 선택해주세요');
+  if (!(await _confirmRealName(realName, name))) return showAuthMsg('');
   showAuthMsg('가입 중...');
   const { error } = await sb.auth.signUp({
     email, password: pw,
@@ -2695,6 +2725,7 @@ function selectSignupRole(role) {
   document.getElementById('roleBtnKk').classList.toggle('active', role === 'kkutjjang');
   document.getElementById('signupYouthExtra').style.display = role === 'youth' ? '' : 'none';
   document.getElementById('kkHint').style.display = role === 'kkutjjang' ? '' : 'none';
+  document.getElementById('signupRealNameHint').style.display = role === 'youth' ? '' : 'none';
   // 9/21 현장행사 등 끗짱 가입은 빠르게 할 수 있도록, 청소년 미성년자 보호를 위해서만
   // 필요한 생년월일(만 14세 확인)·거주지역은 끗짱 가입 시 선택사항으로 뺌(QA 요청).
   // regionWrap/ageAgreeWrap은 원래 display:flex라서 ''로 되돌리면 각각 div/label의
@@ -2761,7 +2792,7 @@ async function signInWithApple() {
   const nm = ((r.familyName || '') + (r.givenName || '')).trim();
   if (nm) {
     sb.auth.updateUser({ data: { full_name: nm } }).catch(() => {});
-    ['cpRealName', 'cpName'].forEach(id => { const el = document.getElementById(id); if (el && !el.value) el.value = nm; });
+    ['cpRealName', 'cpName'].forEach(id => { const el = document.getElementById(id); if (el && !el.value) { el.value = nm; if (id === 'cpRealName') el.dataset.prefill = nm; } });
   }
 }
 let cpRole = 'youth';
@@ -2771,6 +2802,7 @@ function selectCpRole(role) {
   document.getElementById('cpRoleKk').classList.toggle('active', role === 'kkutjjang');
   document.getElementById('cpYouthExtra').style.display = role === 'youth' ? '' : 'none';
   document.getElementById('cpKkHint').style.display = role === 'kkutjjang' ? '' : 'none';
+  document.getElementById('cpRealNameHint').style.display = role === 'youth' ? '' : 'none';
   // signupBirthWrap/signupRegionWrap과 같은 이유(QA 요청) — 끗짱은 생년월일/거주지역 선택사항.
   // regionWrap/ageAgreeWrap은 원래 display:flex라서 'flex'로 명시해서 되돌림
   document.getElementById('cpBirthWrap').style.display = role === 'youth' ? '' : 'none';
@@ -2785,8 +2817,12 @@ function showCompleteProfile(profile) {
   const meta = currentUser?.user_metadata || {};
   const kakaoName = meta.name || meta.full_name || meta.preferred_username || '';
   document.getElementById('cpName').value = (profile.name && profile.name !== '익명') ? profile.name : kakaoName;
-  // 카카오 설정 이름이 실명인 경우가 많아 실명 칸도 같이 채워둠(수정 가능)
-  document.getElementById('cpRealName').value = kakaoName;
+  // 실명 칸: 카카오·구글은 비워 둠(받은 이름이 별명·영문인 경우가 많아 직접 적게, 2026-12-30). 애플은 지금처럼 받은 이름을 채워 둠.
+  // 채워 준 이름을 그대로 두면 실명 확인 질문을 하지 않도록 dataset.prefill에 기록
+  const _cpReal = document.getElementById('cpRealName');
+  const _prov = currentUser?.app_metadata?.provider || '';
+  _cpReal.value = _prov === 'apple' ? kakaoName : '';
+  _cpReal.dataset.prefill = _prov === 'apple' ? _cpReal.value : '';
   document.getElementById('cpEmail').value = profile.contact_email || currentUser?.email || '';
   // 카카오로 시작하기 전에 회원가입 탭에서 골라뒀던 청소년/끗짱 선택을 이어받음
   const savedRole = sessionStorage.getItem('hankkut_kakao_role');
@@ -2829,6 +2865,8 @@ async function submitCompleteProfile() {
     if (age < 14) return msg('만 14세 이상만 가입할 수 있어요');
   }
   if (isYouthCp && !schoolStatus) return msg('재학 상태를 선택해주세요');
+  const _pf = document.getElementById('cpRealName').dataset.prefill || '';
+  if (!(_pf && realName === _pf.trim()) && !(await _confirmRealName(realName, name))) return msg('');
   msg('저장 중...');
   const payload = {
     name, real_name: realName, birth_date: isYouthCp ? birthDate : null, phone, contact_email: contactEmail,
