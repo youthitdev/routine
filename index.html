@@ -1364,6 +1364,10 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
       <div id="certGuideBanner" style="display:none;background:#f5f5f7;border-radius:12px;padding:12px 14px;">
         <div style="font-size:12px;color:#888;margin-bottom:4px;">🎯 이렇게 인증해 주세요</div>
         <div style="font-size:13.5px;color:#111;line-height:1.6;white-space:pre-wrap;" id="certGuideText"></div>
+        <div id="certGuideEx" style="display:none;align-items:center;gap:10px;margin-top:10px;cursor:zoom-in;" onclick="openPhotoLightbox(document.getElementById('certGuideExImg').src)">
+          <img id="certGuideExImg" alt="인증 예시 사진" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex-shrink:0;">
+          <span style="font-size:12px;color:#888;">인증 예시 · 누르면 크게 보여요</span>
+        </div>
       </div>
       <div>
         <div class="field-label">오늘의 인증 사진 <span class="required">* 필수</span> <span style="font-size:11px;color:#888;font-weight:400;">최대 5장</span></div>
@@ -1581,6 +1585,20 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   </div>
 
   <!-- 리워드 교환 신청 (본인 확인 + 받을 번호) -->
+  <!-- 루틴 인증 안내(피드 맨 위 띠 → 이 창, 2026-12-29) — 루틴 등록 때 쓴 인증 방법 글 + 인증 예시 사진 -->
+  <div class="sheet-bg" id="certGuideSheetBg" onclick="closeSheet('certGuideSheetBg')">
+    <div class="sheet" onclick="event.stopPropagation()" style="max-height:85vh;overflow-y:auto;">
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:700;color:#111;margin-bottom:12px;">📌 이렇게 인증해 주세요</div>
+      <div id="cgsText" style="display:none;font-size:13.5px;color:#111;line-height:1.6;background:#f5f5f7;border-radius:12px;padding:12px 14px;white-space:pre-wrap;margin-bottom:10px;"></div>
+      <div id="cgsImgWrap" style="display:none;">
+        <div style="font-size:12px;color:#888;margin-bottom:6px;">인증 예시 <span style="color:#bbb;">· 누르면 크게 보여요</span></div>
+        <img id="cgsImg" alt="인증 예시 사진" style="width:100%;border-radius:12px;display:block;max-height:320px;object-fit:cover;cursor:zoom-in;" onclick="openPhotoLightbox(this.src)">
+      </div>
+      <button class="primary-btn" style="margin-top:14px;" onclick="closeSheet('certGuideSheetBg')">확인했어요</button>
+    </div>
+  </div>
+
   <div class="sheet-bg" id="redeemSheetBg" onclick="closeSheet('redeemSheetBg')">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="sheet-handle"></div>
@@ -4956,10 +4974,26 @@ async function openRoutineFeed(routineId) {
   const gridHtml = `<div id="feedSectionY" style="padding:12px 16px 16px;">${_feedSectionHtml(routineId, 'Y')}</div>`;
   const adminPeekHtml = (state.loginType==='both' && !isParticipant)
     ? `<div style="margin:12px 16px 0;padding:9px 12px;background:#f0f1fb;border-radius:10px;font-size:12px;color:#2E33BC;font-weight:600;">👀 관리자 보기 — 참여하지 않은 루틴이에요</div>` : '';
-  document.getElementById('feedOverlayBody').innerHTML = adminPeekHtml + completeActionsHtml + gridHtml;
+  // 피드 맨 위 「📌 인증 안내 보기」 한 줄 띠(2026-12-29) — 누르면 인증 방법·예시 사진 창. 끝난 루틴엔 안 보임
+  const hasGuide = !isDoneRoutine && (r.certGuide || r.exampleImageUrl);
+  const guideBarHtml = hasGuide ? `<div onclick="openCertGuideSheet(${r.id})" style="margin:10px 16px 0;display:flex;align-items:center;gap:8px;background:#F3F8EA;border:1px solid #D7EBB5;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;color:#3B6D11;cursor:pointer;">📌 인증 안내 보기<span style="margin-left:auto;color:#83A85A;">›</span></div>` : '';
+  document.getElementById('feedOverlayBody').innerHTML = adminPeekHtml + guideBarHtml + completeActionsHtml + gridHtml;
   const myR=state.routines.find(x=>x.id===routineId);
   _setCertFloatingBtn(myR);
   openOverlay('routineFeedOverlay');
+  // 참여 청소년이 그 루틴 피드에 처음 들어왔을 때 한 번만 안내 창을 자동으로 띄움
+  if (hasGuide && isParticipant && state.currentRole === 'youth') {
+    const _k = 'hk_cert_guide_seen_' + r.id;
+    let seen = false; try { seen = !!localStorage.getItem(_k); } catch (e) {}
+    if (!seen) { try { localStorage.setItem(_k, '1'); } catch (e) {} setTimeout(() => { if (currentFeedRoutineId === r.id) openCertGuideSheet(r.id); }, 350); }
+  }
+}
+function openCertGuideSheet(id) {
+  const r = state.routines.find(x => x.id === id); if (!r) return;
+  const t = document.getElementById('cgsText'), w = document.getElementById('cgsImgWrap');
+  t.textContent = r.certGuide || ''; t.style.display = r.certGuide ? '' : 'none';
+  if (r.exampleImageUrl) { document.getElementById('cgsImg').src = r.exampleImageUrl; w.style.display = ''; } else w.style.display = 'none';
+  openSheet('certGuideSheetBg');
 }
 function openCertFromFeed() {
   const r=state.routines.find(x=>x.id===currentFeedRoutineId);
@@ -6105,8 +6139,13 @@ function openCertForm(id,title) {
   document.getElementById('certFormTitle').textContent=title;
   const r=state.routines.find(x=>x.id===id);
   const guideBanner=document.getElementById('certGuideBanner');
-  if(r&&r.certGuide){ guideBanner.style.display=''; document.getElementById('certGuideText').textContent=r.certGuide; }
-  else guideBanner.style.display='none';
+  // 인증 방법 글 + 인증 예시 사진(2026-12-29: 사진도 여기서 보이게)
+  const _gText=document.getElementById('certGuideText'), _gEx=document.getElementById('certGuideEx');
+  if(r&&(r.certGuide||r.exampleImageUrl)){
+    guideBanner.style.display='';
+    _gText.textContent=r.certGuide||''; _gText.style.display=r.certGuide?'':'none';
+    if(r.exampleImageUrl){ document.getElementById('certGuideExImg').src=r.exampleImageUrl; _gEx.style.display='flex'; } else _gEx.style.display='none';
+  } else guideBanner.style.display='none';
   document.getElementById('certCameraOnlyNotice').style.display = (r&&r.cameraOnly) ? '' : 'none';
   renderCertPhotoGrid();
   document.getElementById('certMemo').value='';
