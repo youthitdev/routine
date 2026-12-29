@@ -2559,7 +2559,11 @@ function renderStatsView() {
   const recruitRoutines = routineRows.filter(r => r.status === 'recruit' && !r.archived);
 
   document.getElementById('kpiYouth').textContent = `${doneYouth.length}명`;
-  document.getElementById('kpiYouthSub').textContent = `서류승인 ${verifiedYouth}명` + (youthRows.length - doneYouth.length ? ` · 가입 미완료 ${youthRows.length - doneYouth.length}명 제외` : '');
+  // 학교밖청소년(대안학교 포함) 숫자를 바로 보이게(2026-12-29)
+  const oosYouth = doneYouth.filter(r => r.schoolStatus === 'out_of_school' || r.schoolStatus === 'alternative').length;
+  const enrolledYouth = doneYouth.filter(r => r.schoolStatus === 'enrolled').length;
+  document.getElementById('kpiYouthSub').innerHTML = `<div style="font-size:13px;font-weight:700;color:#2E33BC;margin-bottom:3px;">학교밖청소년 ${oosYouth}명 <span style="font-weight:500;color:#888;">· 재학 ${enrolledYouth}명</span></div>`
+    + `서류승인 ${verifiedYouth}명` + (youthRows.length - doneYouth.length ? ` · 가입 미완료 ${youthRows.length - doneYouth.length}명 제외` : '');
   document.getElementById('kpiKk').textContent = `${doneKk.length}명`;
   document.getElementById('kpiKkSub').textContent = `승인 ${approvedKk}명` + (kkRows.length - doneKk.length ? ` · 가입 미완료 ${kkRows.length - doneKk.length}명 제외` : '');
   document.getElementById('kpiActiveRoutine').textContent = `${activeRoutines.length}개`;
