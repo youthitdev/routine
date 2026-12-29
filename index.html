@@ -3196,7 +3196,7 @@ async function loadCertFeed() {
     _fetchAll(() => sb.from('cert_likes').select('cert_id,user_id').order('cert_id').order('user_id')),
     _fetchAll(() => sb.from('cert_reactions').select('cert_id,user_id,emoji').order('cert_id').order('user_id').order('emoji')).catch(() => ({ data: [] })),
     _fetchAll(() => sb.from('cert_comments').select('*').order('created_at', { ascending: true }).order('id')),
-    _fetchAll(() => sb.from('profiles').select('id,name').order('id')),
+    _fetchAll(() => sb.from('profiles_public').select('id,name').order('id')), // 남의 프로필 행은 못 읽음(2026-12-29h) → 공개 뷰
     _fetchAll(() => sb.from('cert_comment_likes').select('comment_id,user_id').order('comment_id').order('user_id')),
   ]);
   const certs = (certRes.data || []).filter(c => !_isBlocked(c.user_id)), likes = likeRes.data || [], comments = (commentRes.data || []).filter(cm => !_isBlocked(cm.user_id));
