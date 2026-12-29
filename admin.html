@@ -2334,7 +2334,7 @@ async function renderRoutineStatsDetail() {
       else {
         const st = k => { const v = S.map(x => +x[k]).filter(x => x > 0); return v.length ? { pct: Math.round(v.filter(x => x >= 4).length / v.length * 100), avg: (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) } : null; };
         const line = (lbl, k) => { const o = st(k); return o ? `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:12.5px;"><span>${lbl}</span><span><b>${o.avg}점</b> <span style="color:#888;">(긍정 ${o.pct}%)</span></span></div>` : ''; };
-        sv = `<div style="font-size:12.5px;margin-bottom:6px;">응답 <b>${S.length}명</b> <span style="color:#888;">(참여자 ${n}명 중 ${n ? Math.round(S.length / n * 100) : 0}%)</span></div>${line('만족도', 'satisfaction')}${line('흥미', 'interest')}${line('재참여 의향', 'rejoin')}<div style="font-size:11px;color:#999;margin-top:6px;">5점 만점 평균 · 4점 이상을 긍정으로 셈</div>`;
+        sv = `<div style="font-size:12.5px;margin-bottom:6px;">응답 <b>${S.length}명</b> <span style="color:#888;">(참여자 ${n}명 중 ${n ? Math.round(S.length / n * 100) : 0}%)</span></div>${line('만족도', 'satisfaction')}${line('재참여 의향', 'rejoin')}<div style="font-size:11px;color:#999;margin-top:6px;">5점 만점 평균 · 4점 이상을 긍정으로 셈</div>`;
       }
     }
     return `<div style="border:1px solid #e6e7f2;border-radius:12px;padding:16px;margin-top:14px;" data-rsd="${d.r.id}">
@@ -2730,7 +2730,7 @@ function buildResultReportHtml(r, members, certs, interactions, reviews, surveys
     pct: Math.round(surveys.filter(x => Number(x[k]) >= 4).length / Math.max(1, surveys.filter(x => x[k] != null).length) * 100),
     avg: (surveys.reduce((a, x) => a + Number(x[k] || 0), 0) / Math.max(1, surveys.filter(x => x[k] != null).length)).toFixed(1),
   } : null;
-  const svSat = svStat('satisfaction'), svInt = surveys.some(x => x.interest != null) ? svStat('interest') : null, svRej = svStat('rejoin');
+  const svSat = svStat('satisfaction'), svRej = svStat('rejoin');
   const svF = (v, w) => v === null || v === undefined ? `<span class="fld">${'&nbsp;'.repeat(w)}</span>` : `<b>${v}</b>`;
   const days = _routineDayCount(r.startDate, r.endDate);
   const goal = Math.max(1, Math.floor(days * (r.completionRatio || 67) / 100));
@@ -2794,8 +2794,7 @@ ${photoBox('')}
 <h2>4. 만족도 및 효과성 측정</h2>
 <div class="li">① 만족도 조사 참여 인원: ${svF(svN ? svN : null, 4)}명${svN ? ` (참여자 ${members.length}명 중 ${Math.round(svN / Math.max(1, members.length) * 100)}%)` : ''}</div>
 <div class="sub">- ${svF(svSat && svSat.pct, 4)}%가 ‘한끗루틴’ 참여에 만족한다고 응답: 평균 ${svF(svSat && svSat.avg, 3)}점</div>
-${svInt && svInt.avg != null ? `<div class="sub">- ${svF(svInt.pct, 4)}%가 루틴 내용이 재미있고 흥미로웠다고 응답: 평균 ${svF(svInt.avg, 3)}점</div>
-` : ''}<div class="sub">- ${svF(svRej && svRej.pct, 4)}%가 ‘한끗루틴’ 재참여를 희망한다고 응답: 평균 ${svF(svRej && svRej.avg, 3)}점</div>
+<div class="sub">- ${svF(svRej && svRej.pct, 4)}%가 ‘한끗루틴’ 재참여를 희망한다고 응답: 평균 ${svF(svRej && svRej.avg, 3)}점</div>
 ${svN ? '<div class="note">*5점 만점, 4점 이상을 긍정 응답으로 집계</div>' : ''}
 <div class="opin"><div class="h">참가자 후기·소감</div><div class="b${reviews.length ? '' : ' hint'}">${reviews.length ? reviews.map((t, i) => `<div style="margin:0 0 10px;">${_rrNum(i)} ${_rrEsc(t).replace(/\r?\n/g, '<br>')}</div>`).join('') : '❶ <br>❷ <br>❸ '}</div></div>
 <p style="text-align:center;margin-top:28px;font-size:12px;">본 보고서는 유스보이스와 협업 센터가 함께 만든 변화를 바탕으로 제작·제공되었습니다.</p>
@@ -4615,7 +4614,6 @@ let svData = null, svErr = null, svRoutine = 'all';
 let svFrom = '', svTo = '';
 const _svDay = t => t ? new Date(t).toLocaleDateString('sv-SE') : '';
 const _svInPeriod = x => { const d = _svDay(x.created_at); return (!svFrom || d >= svFrom) && (!svTo || d <= svTo); };
-const SV_INTEREST_LABEL = { 5: '매우 흥미로웠다', 4: '대체로 흥미로웠다', 3: '보통이다', 2: '별로 흥미롭지 않았다', 1: '전혀 흥미롭지 않았다' };
 async function loadSurveyData() {
   svErr = null;
   const [{ data: rows0, error }, icRes] = await Promise.all([
@@ -4784,12 +4782,11 @@ async function renderSurveyView(reload) {
       ${svFrom || svTo ? `<button onclick="svFrom='';svTo='';renderSurveyView()" style="border:1px solid #ddd;background:#fff;border-radius:8px;padding:5px 8px;font-size:12px;cursor:pointer;">전체 기간</button>` : ''}</span>`;
   const sel = `<select onchange="svRoutine=this.value==='all'?'all':Number(this.value);renderSurveyView()" style="padding:8px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
     <option value="all">전체 루틴 (${d.rows.filter(_svInPeriod).length}명)</option>${rids.map(id => { const r = d.routines[id]; const n = d.rows.filter(x => x.routine_id === id && _svInPeriod(x)).length; return `<option value="${id}"${svRoutine === id ? ' selected' : ''}>${_svEsc((r.emoji || '') + ' ' + r.title)} · 응답 ${n}/${d.approved[id] || 0}명</option>`; }).join('')}</select>`;
-  const dist = [5, 4, 3, 2, 1].map(v => { const n = list.filter(x => x.interest === v).length; return `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:3px 0;"><span style="width:130px;color:#555;">${SV_INTEREST_LABEL[v]}</span><div style="flex:1;background:#f0f1fb;border-radius:6px;height:10px;overflow:hidden;"><div style="width:${list.length ? n / list.length * 100 : 0}%;height:100%;background:#2E33BC;"></div></div><span style="width:34px;text-align:right;color:#888;">${n}명</span></div>`; }).join('');
   const kpi = (lab, val) => `<div class="chart-card" style="flex:1;min-width:140px;text-align:center;"><div style="font-size:12px;color:#888;">${lab}</div><div style="font-size:24px;font-weight:700;color:#111;margin-top:4px;">${val}</div></div>`;
   const rowsHtml = list.map(x => {
     const r = d.routines[x.routine_id] || {}, p = d.people[x.user_id] || {};
     return `<tr><td style="white-space:nowrap;">${_svEsc((x.created_at || '').slice(0, 10))}</td><td>${_svEsc((r.emoji || '') + ' ' + (r.title || ''))}</td><td style="white-space:nowrap;">${_svEsc(p.name || '')}<br><span style="color:#999;font-size:11px;">${_svEsc(p.real_name || '')}</span></td>
-      <td style="text-align:center;">${x.satisfaction}</td><td style="white-space:nowrap;">${_svEsc(x.interest == null ? '-' : (SV_INTEREST_LABEL[x.interest] || x.interest))}</td><td style="text-align:center;">${x.rejoin}</td>
+      <td style="text-align:center;">${x.satisfaction}</td><td style="text-align:center;">${x.rejoin}</td>
       <td style="min-width:200px;white-space:pre-wrap;">${_svEsc(x.feeling)}</td><td style="min-width:160px;white-space:pre-wrap;color:#555;">${_svEsc(x.suggestion || '')}</td><td style="min-width:140px;white-space:pre-wrap;color:#2E33BC;">${_svEsc(x.wish_routine || '')}</td><td style="min-width:160px;white-space:pre-wrap;color:#993556;">${_svEsc(x.letter)}</td>
       <td style="white-space:nowrap;"><button onclick="deleteSurveyRow(${Number(x.routine_id)},'${_svEsc(x.user_id)}')" style="border:1px solid #f0c4d0;background:#fff;color:#C0392B;border-radius:8px;padding:4px 8px;font-size:11.5px;cursor:pointer;font-family:inherit;">삭제</button></td></tr>`;
   }).join('');
@@ -4804,15 +4801,13 @@ async function renderSurveyView(reload) {
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
       ${kpi('응답', list.length + '명' + (svRoutine !== 'all' ? ` / ${d.approved[svRoutine] || 0}명` : ''))}
       ${kpi('만족도 평균 (5점)', _svAvg(list, 'satisfaction'))}
-      ${kpi('흥미 평균 (5점)', _svAvg(list, 'interest'))}
       ${kpi('재참여 의향 평균 (5점)', _svAvg(list, 'rejoin'))}
     </div>
     ${_icHtml(d)}
-    ${list.some(x => x.interest != null) ? `<div class="chart-card" style="margin-bottom:16px;"><h3>루틴 내용은 흥미로웠나요? <span style="font-size:11.5px;color:#999;font-weight:400;">(2026-12-24 이전 응답만)</span></h3>${dist}</div>` : ''}
     <div class="chart-card" style="overflow-x:auto;">
       <h3>응답 (${list.length})</h3>
       ${list.length ? `<table style="width:100%;border-collapse:collapse;font-size:12.5px;" class="sv-table">
-        <thead><tr style="text-align:left;color:#888;"><th>날짜</th><th>루틴</th><th>닉네임/실명</th><th>만족</th><th>흥미</th><th>재참여</th><th>느낀 점</th><th>건의</th><th>바라는 루틴</th><th>끗짱에게 한마디</th><th></th></tr></thead>
+        <thead><tr style="text-align:left;color:#888;"><th>날짜</th><th>루틴</th><th>닉네임/실명</th><th>만족</th><th>재참여</th><th>느낀 점</th><th>건의</th><th>바라는 루틴</th><th>끗짱에게 한마디</th><th></th></tr></thead>
         <tbody>${rowsHtml}</tbody></table>` : '<div style="padding:20px;text-align:center;color:#aaa;">아직 응답이 없어요</div>'}
     </div>`;
   el.querySelectorAll('.ic-table th, .ic-table td').forEach(c => { c.style.padding = '7px 6px'; c.style.borderBottom = '1px solid #f0f0f0'; });
@@ -4831,9 +4826,9 @@ function exportSurveyCSV() {
   if (!svData) return;
   const d = svData, list = (svRoutine === 'all' ? d.rows : d.rows.filter(x => x.routine_id === svRoutine)).filter(_svInPeriod);
   const label = (svRoutine === 'all' ? '만족도조사_전체' : '만족도조사_' + (d.routines[svRoutine]?.title || svRoutine)) + (svFrom || svTo ? `_${svFrom || '처음'}~${svTo || '오늘'}` : '');
-  _downloadCSV(label, ['제출일', '루틴', '루틴 기간', '닉네임', '실명', '만족도(1~5)', '흥미(1~5)', '흥미(보기)', '재참여 의향(1~5)', '느낀 점', '건의 사항', '바라는 루틴', '끗짱에게 한마디'],
+  _downloadCSV(label, ['제출일', '루틴', '루틴 기간', '닉네임', '실명', '만족도(1~5)', '재참여 의향(1~5)', '느낀 점', '건의 사항', '바라는 루틴', '끗짱에게 한마디'],
     list.map(x => { const r = d.routines[x.routine_id] || {}, p = d.people[x.user_id] || {};
-      return [(x.created_at || '').slice(0, 10), r.title || '', (r.start_date || '') + '~' + (r.end_date || ''), p.name || '', p.real_name || '', x.satisfaction, x.interest, SV_INTEREST_LABEL[x.interest] || '', x.rejoin, x.feeling, x.suggestion || '', x.wish_routine || '', x.letter]; }));
+      return [(x.created_at || '').slice(0, 10), r.title || '', (r.start_date || '') + '~' + (r.end_date || ''), p.name || '', p.real_name || '', x.satisfaction, x.rejoin, x.feeling, x.suggestion || '', x.wish_routine || '', x.letter]; }));
 }
 
 // 루틴 이름 글자 수 — 「7/15」, 15자 넘으면 빨간색(입력은 막지 않음) (2026-12-24 12→15자)
