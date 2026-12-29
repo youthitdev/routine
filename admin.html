@@ -1055,6 +1055,8 @@ const REGION_DATA = {
 let currentUser = null;
 let currentTab = 'youth';
 let youthRows = [], kkRows = [], obsRows = [], routineRows = [];
+// 통계에 잡는 청소년 = 지금 청소년 + 끗짱으로 졸업한 사람(졸업 전 참여분, 2026-12-29), 통계 제외 계정은 뺌
+let statYouthIds = new Set();
 let rewardRows = [], redemptionRows = [];
 let editingRewardId = null;
 let bannerRows = [];
@@ -1251,7 +1253,8 @@ async function loadData() {
     (routinesByUser[p.user_id] = routinesByUser[p.user_id] || []).push(routineTitleById[p.routine_id] || '');
   });
   // 루틴 참여인원은 청소년만 셈(끗짱 제외, QA). 알림 수신 대상 안내처럼 전원이 필요한 곳은 peopleAll을 씀
-  const youthIdSet = new Set(profiles.filter(p => p.role === 'youth' && !p.exclude_from_stats).map(p => p.id));
+  const youthIdSet = new Set(profiles.filter(p => (p.role === 'youth' || p.graduated_at) && !p.exclude_from_stats).map(p => p.id));
+  statYouthIds = youthIdSet;
   // 그 루틴의 담당 끗짱(led_by)은 계정 역할이 청소년이어도 자기 루틴 인원에서 뺌
   const ledByRoutine = {};
   routines.forEach(r => { ledByRoutine[r.id] = r.led_by; });
@@ -1319,7 +1322,7 @@ async function loadData() {
   kkRows = profiles.filter(p => p.role === 'kkutjjang').map(p => ({
     id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '', email: _email(p),
     sido: p.region_sido || '', sigugun: p.region_sigugun || '', avatarUrl: p.avatar_url || null,
-    status: p.kkutjjang_status || 'none', createdAt: p.created_at,
+    status: p.kkutjjang_status || 'none', createdAt: p.created_at, graduatedAt: p.graduated_at || null,
     incomplete: !(p.real_name && p.phone),
   }));
 
@@ -1328,7 +1331,7 @@ async function loadData() {
   (roRes.data || []).forEach(o => { (obsRoutineIds[o.user_id] = obsRoutineIds[o.user_id] || []).push(o.routine_id); });
   obsRows = profiles.filter(p => p.role === 'observer').map(p => ({
     id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '', email: _email(p), avatarUrl: p.avatar_url || null,
-    status: p.kkutjjang_status || 'none', createdAt: p.created_at,
+    status: p.kkutjjang_status || 'none', createdAt: p.created_at, graduatedAt: p.graduated_at || null,
     incomplete: !(p.real_name && p.phone),
     routineIds: obsRoutineIds[p.id] || [],
     routineTitles: (obsRoutineIds[p.id] || []).map(id => routineTitleById[id]).filter(Boolean),
@@ -2164,7 +2167,7 @@ function computeRoutineCompletion() {
   });
   // 참여인원·완주 인원·완주율은 청소년만 셈 — 끗짱이 섞이면 청소년 완주율이 왜곡됨(QA). 담당 끗짱(led_by)은
   // 계정 역할이 청소년이어도 자기 루틴에서는 제외
-  const youthIds = new Set(youthRows.filter(y => !y.excludeStats).map(y => y.id));
+  const youthIds = new Set(statYouthIds);
   return routineRows.filter(r => !r.archived && !r.isFree && (r.status === 'active' || r.status === 'done')).map(r => {
     const approvedUserIds = rawParticipants.filter(p => p.routine_id === r.id && p.status === 'approved' && youthIds.has(p.user_id) && p.user_id !== r.ledBy).map(p => p.user_id);
     const certGoal = Math.max(1, Math.floor(_routineDayCount(r.startDate, r.endDate) * (r.completionRatio || 67) / 100));
@@ -2272,7 +2275,7 @@ async function renderRoutineStatsDetail() {
   const box = document.getElementById('routineStatsDetail'); if (!box) return;
   const ids = _lastCompletionList.map(c => c.id).filter(id => statsSelectedRoutines.has(id));
   if (!ids.length) { box.innerHTML = ''; return; }
-  const youthIds = new Set(youthRows.filter(y => !y.excludeStats).map(y => y.id));
+  const youthIds = new Set(statYouthIds);
   const parts = ids.map(id => {
     const r = routineRows.find(x => x.id === id); if (!r) return null;
     const members = rawParticipants.filter(p => p.routine_id === id && p.status === 'approved' && youthIds.has(p.user_id) && p.user_id !== r.ledBy).map(p => p.user_id);
@@ -2621,7 +2624,7 @@ function _monitoringSection(id) {
   const r = routineRows.find(x => x.id === id);
   if (!r) return null;
 
-  const youthIdSet = new Set(youthRows.filter(y => !y.excludeStats).map(y => y.id));
+  const youthIdSet = new Set(statYouthIds);
   const members = rawParticipants.filter(p => p.routine_id === id && p.status === 'approved' && youthIdSet.has(p.user_id) && p.user_id !== r.ledBy);
   if (!members.length) return null;
 
@@ -2914,7 +2917,7 @@ async function openResultReport(routineId) {
   if (!w) { alert('팝업이 차단됐어요. 이 사이트의 팝업을 허용한 뒤 다시 눌러주세요.'); return; }
   w.document.write('<p style="font-family:sans-serif;padding:24px;">결과보고서를 만드는 중이에요...</p>');
   try {
-    const youthIds = new Set(youthRows.filter(y => !y.excludeStats).map(y => y.id));
+    const youthIds = new Set(statYouthIds);
     const members = rawParticipants.filter(p => p.routine_id === r.id && p.status === 'approved' && youthIds.has(p.user_id) && p.user_id !== r.ledBy)
       .map(p => { const pr = profileById[p.user_id] || {}; return { id: p.user_id, name: pr.name || '', realName: pr.realName || '' }; });
     const { data: certs, error } = await sb.from('certifications').select('id,user_id').eq('routine_id', r.id);
@@ -4084,10 +4087,32 @@ function renderYouthTable() {
       <td>${r.excludeStats
         ? `<button onclick="toggleStatsExclude('${r.id}')" style="padding:4px 9px;background:#FFF3CD;color:#856404;border:1px solid #f1dfa0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">통계 제외 중</button>`
         : `<button onclick="toggleStatsExclude('${r.id}')" style="padding:4px 9px;background:#fff;color:#888;border:1px solid #ddd;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">제외하기</button>`}</td>
-      <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
+      <td><div style="display:flex;gap:6px;"><button onclick="graduateYouthAdmin('${r.id}')" title="끗짱으로 졸업(역할 끗짱·승인, 졸업 전 참여는 통계에 청소년으로 남음)" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">🎓 졸업</button><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></div></td>
     </tr>`).join('') : `<tr class="empty-row"><td colspan="16">조건에 맞는 청소년이 없어요</td></tr>`;
   renderBulkBar();
   _applyColPin(5);
+}
+
+// 청소년 → 끗짱 「졸업」(마이그레이션 2026-12-29a). 자동 졸업: 일반 20살·학교밖/대안 25살이 되는 해(연 나이), 매일 00:10
+async function graduateYouthAdmin(id) {
+  const y = youthRows.find(r => r.id === id); if (!y) return;
+  const today = new Date().toLocaleDateString('sv-SE');
+  const busy = _gradBusyRoutines(id).filter(x => x.end >= today);
+  const msg = `「${y.name}」(${y.realName || '실명 없음'}) 계정을 끗짱으로 졸업시킬까요?\n\n`
+    + '· 역할이 끗짱(승인)으로 바뀌고 앱 알림이 가요\n· 졸업 전에 참여한 루틴은 통계에 청소년으로 그대로 남아요\n· 남은 나다움은 졸업 후 3개월 동안 상점에서 쓸 수 있어요\n· 되돌리기는 SQL로만 할 수 있어요'
+    + (busy.length ? `\n\n⚠️ 아직 진행 중이거나 시작 전인 루틴이 있어요:\n${busy.map(x => '· ' + x.title).join('\n')}\n(졸업하면 이 루틴에서 청소년으로 인증·설문을 이어가기 어려워요)` : '');
+  if (!confirm(msg)) return;
+  const { data, error } = await sb.rpc('admin_graduate_youth', { p_user: id });
+  if (error) { alert('졸업 처리 실패: ' + error.message + '\n(마이그레이션 2026-12-29a를 돌렸는지 확인해 주세요)'); return; }
+  if (!data) { alert('졸업 처리되지 않았어요. 이미 청소년이 아닌 계정일 수 있어요.'); return; }
+  await loadData();
+  alert(`「${y.name}」 계정이 끗짱으로 졸업했어요.`);
+}
+function _gradBusyRoutines(uid) {
+  return (rawParticipants || []).filter(p => p.user_id === uid && ['approved', 'pending'].includes(p.status)).map(p => {
+    const r = routineRows.find(x => x.id === p.routine_id) || {};
+    return { title: r.title || ('루틴 ' + p.routine_id), end: r.endDate || '9999-12-31', status: r.status };
+  }).filter(x => x.status !== 'cancelled');
 }
 
 // 운영진이 체험·테스트용으로 만든 청소년 역할 계정(예: 담당 끗짱의 별도 청소년 계정)을 루틴 참여인원·
@@ -4131,7 +4156,7 @@ function renderKkTable() {
       <td>${r.phone || '-'}</td>
       <td style="font-size:12px;">${r.email ? r.email.replace(/[<>&"]/g, '') : '-'}</td>
       <td>${r.sido ? `${r.sido} ${r.sigugun||''}` : '-'}</td>
-      <td><span class="pill ${STATUS_CLASS[r.status]||'pill-none'}">${STATUS_LABEL[r.status]||'-'}</span></td>
+      <td><span class="pill ${STATUS_CLASS[r.status]||'pill-none'}">${STATUS_LABEL[r.status]||'-'}</span>${r.graduatedAt ? `<div style="font-size:11px;color:#2E33BC;margin-top:4px;white-space:nowrap;">🎓 졸업 ${r.graduatedAt.replace(/-/g,'.')}</div>` : ''}</td>
       <td>${(r.createdAt||'').slice(0,10)}</td>
       <td><button onclick="convertRole('${r.id}','observer')" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">참관으로 지정</button></td>
       <td><button onclick="deleteUserAdmin('${r.id}')" style="padding:4px 9px;background:#fff;color:#c00;border:1px solid #f0c0c0;border-radius:8px;font-size:11px;cursor:pointer;white-space:nowrap;">삭제</button></td>
@@ -4648,8 +4673,8 @@ async function loadSurveyData() {
   const rpUids = [...new Set((rp.data || []).map(x => x.user_id))];
   const roleOf = {};
   if (rpUids.length) {
-    const { data: rr } = await sb.from('profiles').select('id,role,exclude_from_stats').in('id', rpUids);
-    (rr || []).forEach(p => roleOf[p.id] = p.exclude_from_stats ? 'excluded' : p.role);
+    const { data: rr } = await sb.from('profiles').select('id,role,exclude_from_stats,graduated_at').in('id', rpUids);
+    (rr || []).forEach(p => roleOf[p.id] = p.exclude_from_stats ? 'excluded' : (p.graduated_at ? 'youth' : p.role));
   }
   (rp.data || []).forEach(x => {
     const r = routines[x.routine_id];

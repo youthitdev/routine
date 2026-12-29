@@ -2411,3 +2411,12 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 서울시 「추워도 산책 루틴」(id 25, 12/9~12/23, 나다움 지급 꺼짐) 참여자 1명이 12/23 오후 5시쯤 인증·댓글이 안 올라갔다고 문의. 서버에 12/23 인증·댓글 없음, 같은 시각 12/23 17:04 `photo_upload` 「Failed to fetch」 오류 1건(네트워크 끊김) — 앱 코드 문제 아님으로 판단.
 - 처리: 리워드는 운영진이 인정(1번), 통계는 14회로 맞추려고 인증 1건 대리 등록(id 645, 12/23 17:09 KST, 사진 없음, 문구 「(운영진 대리 등록) …」). 알림 트리거 3개(milestone·fellow·admins)는 넣는 동안만 끄고 바로 켬. 사용자 실행 「Success」, 읽기 검증: 그 참여자 루틴 25 인증 13 → **14회**.
 - 같은 날 함께 고친 것: 설문 탭 「통계 제외 중」 계정 제외, 신고·차단 ⋯ 버튼이 안 보이던 문제(아이콘 글꼴에 ti-dots 없음 → 「⋯」 글자), 아이폰 앱 로그아웃 직후 홈 위쪽 회색 문제.
+
+## 최근 완료 (청소년 → 끗짱 「졸업」, 마이그레이션 2026-12-29a — 실행 완료)
+- 기준(연 나이): 일반 청소년은 20살, 학교밖·대안은 25살(24살까지 청소년)이 되는 해. `youth_grad_year(birth, school)`.
+- 자동: cron `hankkut-youth-graduation` 매일 00:10 KST → `run_youth_graduation()`, **2027-01-01부터** 동작. 참여(승인·대기) 루틴 끝 +7일(`_youth_busy_until`) 지나야 졸업. 통계 제외 계정은 자동 졸업 안 함.
+- 졸업(`_graduate_youth`): role 끗짱·kkutjjang_status approved·`profiles.graduated_at`, 「🎓 끗짱으로 졸업했어요!」 푸시(끗짱 승인 알림은 생략). 가드(guard_nadaeum_role·guard_kkutjjang_status)는 `app.graduation_trusted` 플래그로 통과. 관리자 수동: `admin_graduate_youth(uid)` — 청소년 목록 「🎓 졸업」 버튼, 끗짱 목록에 「🎓 졸업 날짜」.
+- 통계: 졸업한 사람도 졸업 전 참여분은 청소년으로 셈 — youth_ids·routine_people_count 뷰, report_youth_certs(졸업일 전 인증), report_active_parts·report_impact_stats·report_review_picks·build_daily_report·build_weekly_report, 관리자 `statYouthIds`·설문 탭.
+- 신청 가드: 졸업 나이가 되는 해에 시작하는 루틴은 청소년으로 신청 불가(guard_participant_apply).
+- 상점: 졸업 후 3개월까지(`guard_redemption_graduate`), 앱 끗짱 MY 「나다움 상점」 줄(남은 일수), 유스-잇 상점도 `gradShopOpen`.
+- 검증: graduated_at 컬럼 존재, admin_graduate_youth 존재(anon 거부), routine_people_count 정상. 1/1 실제 대상: 일반 2006·2008년생 각 1명, 학교밖 2002년생 1명(통계 제외 아닌 계정).

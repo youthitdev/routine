@@ -1197,6 +1197,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 
           <div id="adminKkutjjangSection"></div>
           <div id="adminVerifySection"></div>
+          <div id="kGradShop"></div>
 
           <div class="section-card">
             <div class="section-hd"><div class="section-hd-title">💌 받은 편지</div><span style="font-size:12px;color:#888;" id="kLetterCount"></span></div>
@@ -2465,6 +2466,7 @@ async function loadProfileAndEnter() {
   _commSeenSrv = ('comm_last_seen_at' in profile);
   _commSeenAt = profile.comm_last_seen_at ? (Date.parse(profile.comm_last_seen_at) || 0) : 0;
   state.youth.nadaeum = profile.nadaeum || 0;
+  state.youth.graduatedAt = profile.graduated_at || null; // 끗짱 졸업일(2026-12-29) — 졸업 후 3개월 상점
   state.youth.certDates = profile.cert_dates || [];
   state.youth.verifyStatus = profile.verify_status || 'none';
   state.youth.verifyRequired = !!profile.verify_required; // 2026-12-04 이후 가입한 청소년은 루틴 신청 전에 청소년 인증서류 필수(기존 가입자는 면제)
@@ -9118,7 +9120,24 @@ async function adminRejectKkutjjang(userId) {
 // ════════════════════════════════════════════════════════
 // 끗짱 MY
 // ════════════════════════════════════════════════════════
+// 졸업한 끗짱: 졸업 후 3개월 동안만 MY에 상점 줄(2026-12-29, 마이그레이션 2026-12-29a)
+function _kGradShopHtml() {
+  const g = state.youth && state.youth.graduatedAt; if (!g || !currentUser) return '';
+  const end = new Date(g + 'T00:00:00'); end.setMonth(end.getMonth() + 3);
+  const left = Math.floor((end.getTime() - new Date(_todayStr() + 'T00:00:00').getTime()) / 86400000);
+  if (left < 0) return '';
+  const endLabel = `${end.getFullYear()}.${String(end.getMonth()+1).padStart(2,'0')}.${String(end.getDate()).padStart(2,'0')}`;
+  return `<div onclick="openShop()" style="display:flex;align-items:center;gap:12px;background:#fff;border:1.5px solid #2E33BC;border-radius:16px;padding:14px;cursor:pointer;">
+    <div style="font-size:26px;line-height:1;">🎓</div>
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:14px;font-weight:700;color:#111;">나다움 상점 <span style="color:#2E33BC;">${state.youth.nadaeum||0}N</span></div>
+      <div style="font-size:12px;color:#888;margin-top:3px;line-height:1.5;">청소년 때 모은 나다움은 ${endLabel}까지 쓸 수 있어요 (${left}일 남음)</div>
+    </div>
+    <i class="ti ti-chevron-right" style="font-size:18px;color:#bbb;"></i>
+  </div>`;
+}
 function kRenderMy() {
+  try { const gs = document.getElementById('kGradShop'); if (gs) gs.innerHTML = _kGradShopHtml(); } catch (e) {}
   const s=kStats(), lv=getKLevel(s.routineCount);
   const kAvatarUrl = currentUser && state.avatarById && state.avatarById[currentUser.id];
   document.getElementById('kAvatar').innerHTML = kAvatarUrl ? `<img src="${kAvatarUrl}" onerror="_retryImgLoad(this)">` : state.kkutjjang.name[0];
