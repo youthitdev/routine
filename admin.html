@@ -1259,9 +1259,14 @@ async function loadData() {
   notifyPeople = profiles.map(p => ({ id: p.id, name: p.name || '', realName: p.real_name || '', email: _email(p), role: p.role }));
   const routineTitleById = {};
   routines.forEach(r => routineTitleById[r.id] = r.title);
-  const routinesByUser = {};
+  const routinesByUser = {}, routinesNowByUser = {}, routinesDoneByUser = {};
+  // 끝난 루틴(완료·취소·보관)은 참여 루틴 칸에서 「완료 N개」로 줄여 보임(2026-12-29). 필터·CSV는 전체(routinesByUser)
+  const _rtEnded = {}; routines.forEach(r => { _rtEnded[r.id] = r.status === 'done' || r.status === 'cancelled' || !!r.archived; });
   rps.filter(p => p.status === 'approved').forEach(p => {
-    (routinesByUser[p.user_id] = routinesByUser[p.user_id] || []).push(routineTitleById[p.routine_id] || '');
+    const t = routineTitleById[p.routine_id] || '';
+    (routinesByUser[p.user_id] = routinesByUser[p.user_id] || []).push(t);
+    const bucket = _rtEnded[p.routine_id] ? routinesDoneByUser : routinesNowByUser;
+    (bucket[p.user_id] = bucket[p.user_id] || []).push(t);
   });
   // 루틴 참여인원은 청소년만 셈(끗짱 제외, QA). 알림 수신 대상 안내처럼 전원이 필요한 곳은 peopleAll을 씀
   const youthIdSet = new Set(profiles.filter(p => (p.role === 'youth' || p.graduated_at) && !p.exclude_from_stats).map(p => p.id));
@@ -1328,7 +1333,7 @@ async function loadData() {
     verifyDocUrl: p.verify_doc_url || null, nadaeum: p.nadaeum || 0, avatarUrl: p.avatar_url || null, excludeStats: !!p.exclude_from_stats,
     // 카카오로 로그인만 하고 추가 정보 입력을 끝내지 않은 계정 — 앱의 「추가 정보 입력」 화면 조건과 같음(청소년은 실명·생년월일·휴대폰·거주 시/도)
     incomplete: !(p.real_name && p.birth_date && p.phone && p.region_sido),
-    routines: routinesByUser[p.id] || [], createdAt: p.created_at,
+    routines: routinesByUser[p.id] || [], routinesNow: routinesNowByUser[p.id] || [], routinesDone: routinesDoneByUser[p.id] || [], createdAt: p.created_at,
   }));
   kkRows = profiles.filter(p => p.role === 'kkutjjang').map(p => ({
     id: p.id, name: p.name, realName: p.real_name || '', phone: p.phone || '', email: _email(p),
@@ -4091,7 +4096,7 @@ function renderYouthTable() {
       <td>${SCHOOL_LABEL[r.schoolStatus] || '-'}</td>
       <td><span class="pill ${STATUS_CLASS[r.verifyStatus]||'pill-none'}">${STATUS_LABEL[r.verifyStatus]||'미제출'}</span></td>
       <td>${r.verifyDocUrl ? `<button onclick="viewVerifyDoc('${r.verifyDocUrl}')" style="padding:4px 9px;background:#fff;color:#2E33BC;border:1px solid #c7cbf5;border-radius:8px;font-size:11px;cursor:pointer;">서류 보기</button>${_vacBadge(r)}` : '-'}</td>
-      <td><div class="routine-tags">${r.routines.length?r.routines.map(t=>`<span class="routine-tag">${t}</span>`).join(''):'-'}</div></td>
+      <td><div class="routine-tags">${r.routinesNow.map(t=>`<span class="routine-tag">${t}</span>`).join('')}${r.routinesDone.length?`<span title="끝난 루틴: ${_adminEsc(r.routinesDone.join(', ')).replace(/"/g,'&quot;')}" style="display:inline-block;font-size:11px;color:#888;background:#f2f2f2;border-radius:6px;padding:2px 7px;cursor:help;white-space:nowrap;">완료 ${r.routinesDone.length}개</span>`:''}${!r.routinesNow.length && !r.routinesDone.length ? '-' : ''}</div></td>
       <td>${(r.nadaeum||0).toLocaleString()}N</td>
       <td>${(r.createdAt||'').slice(0,10)}</td>
       <td>${r.excludeStats
