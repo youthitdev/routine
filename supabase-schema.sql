@@ -8918,3 +8918,37 @@ CREATE TRIGGER trg_verify_doc_ai_check AFTER UPDATE OF verify_doc_url, verify_st
 DROP POLICY IF EXISTS "profiles_select" ON profiles;
 CREATE POLICY "profiles_select" ON profiles FOR SELECT
   USING (id = auth.uid() OR is_admin());
+
+-- ════════ 2026-12-29i: 가입 미완료 계정 30일 뒤 자동 삭제(서류만 미제출은 대상 아님) ════════
+-- · 매일 오전 10시(KST): 가입 23일째 미완료 계정에 안내 알림(알림을 켠 사람만 받음) → Edge Function cleanup-incomplete 호출
+-- · 삭제는 Edge Function이(처리방침 시행일 2027-01-06 전에는 지우지 않음). 활동 기록·담당 루틴 있으면 건너뜀
+CREATE OR REPLACE FUNCTION run_incomplete_cleanup() RETURNS void AS $$
+DECLARE u record; sr_key text;
+BEGIN
+  FOR u IN
+    SELECT id, created_at FROM profiles
+    WHERE ((role = 'youth' AND NOT (coalesce(real_name,'') <> '' AND birth_date IS NOT NULL AND coalesce(phone,'') <> '' AND coalesce(region_sido,'') <> ''))
+        OR (role = 'kkutjjang' AND NOT (coalesce(real_name,'') <> '' AND coalesce(phone,'') <> '')))
+      AND (created_at AT TIME ZONE 'Asia/Seoul')::date = (now() AT TIME ZONE 'Asia/Seoul')::date - 23
+  LOOP
+    BEGIN
+      PERFORM notify_push(u.id, '가입을 마무리해 주세요',
+        '추가 정보를 입력하지 않으면 7일 뒤 계정이 자동으로 삭제돼요.', '/youthit-routine/');
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '가입 미완료 안내 실패(무시): %', SQLERRM;
+    END;
+  END LOOP;
+
+  SELECT decrypted_secret INTO sr_key FROM vault.decrypted_secrets WHERE name = 'sr_key_for_push';
+  IF sr_key IS NULL THEN RETURN; END IF;
+  PERFORM net.http_post(
+    url := 'https://ynqvhsffoesjzefitafv.supabase.co/functions/v1/cleanup-incomplete',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || sr_key),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 120000
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION run_incomplete_cleanup() FROM PUBLIC, anon, authenticated;
+SELECT cron.unschedule('hankkut-incomplete-cleanup') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'hankkut-incomplete-cleanup');
+SELECT cron.schedule('hankkut-incomplete-cleanup', '0 1 * * *', 'SELECT run_incomplete_cleanup()');

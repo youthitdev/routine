@@ -790,6 +790,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <p><b>4. 개인정보의 보유 및 이용 기간</b><br>
         이용자의 개인정보는 원칙적으로 회원 탈퇴 시 또는 목적이 달성된 후 지체 없이 파기합니다. 다만 아래의 정보는 정해진 기간에 따라 처리합니다.<br>
         · 청소년 확인 서류 파일: 서류 심사(승인 또는 반려)가 끝난 날로부터 30일 이내 파기. 심사 결과(승인 여부와 재학 상태)만 남깁니다.<br>
+        · 가입을 마치지 않은 계정: 로그인 후 추가 정보 입력을 가입일로부터 30일 안에 마치지 않으면 계정과 정보를 삭제합니다(삭제 7일 전 알림을 켠 경우 안내). 확인 서류만 내지 않은 계정은 삭제하지 않습니다.<br>
         · 소비자의 불만 또는 분쟁처리에 관한 기록: 3년 (전자상거래법)<br>
         · 웹사이트/앱 방문 기록(로그): 3개월 (통신비밀보호법)</p>
         <p><b>5. 개인정보의 파기 절차 및 방법</b><br>
@@ -834,7 +835,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   <!-- 카카오 등 소셜 최초 로그인 후 추가 정보 입력 화면 -->
   <div class="splash" id="completeProfileScreen" style="display:none;">
     <div style="font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;">거의 다 왔어요! 👋</div>
-    <div style="font-size:13px;color:rgba(255,255,255,0.75);margin-bottom:20px;text-align:center;line-height:1.5;">한끗루틴 이용에 필요한 기본정보를<br>입력해주세요 (최초 1회)</div>
+    <div style="font-size:13px;color:rgba(255,255,255,0.75);margin-bottom:20px;text-align:center;line-height:1.5;">한끗루틴 이용에 필요한 기본정보를<br>입력해주세요 (최초 1회)<div id="cpDeleteNote" style="display:none;margin-top:8px;font-size:11.5px;color:#FFE08A;"></div></div>
     <div class="auth-form" style="display:flex;">
       <div class="role-row">
         <button class="role-btn active" id="cpRoleYouth" onclick="selectCpRole('youth')">🌱 청소년</button>
@@ -2773,6 +2774,17 @@ function showCompleteProfile(profile) {
   const savedRole = sessionStorage.getItem('hankkut_kakao_role');
   sessionStorage.removeItem('hankkut_kakao_role');
   selectCpRole(profile.role === 'kkutjjang' || savedRole === 'kkutjjang' ? 'kkutjjang' : 'youth');
+  // 가입 미완료 계정은 가입 30일 뒤 자동 삭제(2027-01-06부터, 마이그레이션 2026-12-29i) — 삭제 예정일 안내. 참관 계정은 대상 아님
+  const _del = document.getElementById('cpDeleteNote');
+  if (_del) {
+    if (profile.created_at && profile.role !== 'observer') {
+      const d = new Date(new Date(profile.created_at).getTime() + 30 * 86400000);
+      const start = new Date('2027-01-06T00:00:00+09:00');
+      const due = d < start ? start : d;
+      _del.textContent = `${due.getMonth() + 1}월 ${due.getDate()}일까지 입력하지 않으면 계정이 자동으로 삭제돼요`;
+      _del.style.display = '';
+    } else _del.style.display = 'none';
+  }
   document.getElementById('completeProfileScreen').style.display = 'flex';
 }
 async function submitCompleteProfile() {
