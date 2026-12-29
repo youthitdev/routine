@@ -2228,7 +2228,7 @@ const _valLabels = {
 };
 function renderRegionChart() {
   const counts = {};
-  youthRows.filter(r => !r.incomplete).forEach(r => { const key = r.sido || '미입력'; counts[key] = (counts[key] || 0) + 1; });
+  youthRows.filter(r => !r.incomplete && !r.excludeStats).forEach(r => { const key = r.sido || '미입력'; counts[key] = (counts[key] || 0) + 1; });
   const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   toggleChartEmpty('chartRegion', entries.length === 0);
   if (!entries.length) return;
@@ -2242,7 +2242,7 @@ function renderRegionChart() {
 }
 function renderSchoolChart() {
   const counts = { out_of_school: 0, enrolled: 0, alternative: 0, none: 0 };
-  youthRows.filter(r => !r.incomplete).forEach(r => { const k = r.schoolStatus || 'none'; counts[k] = (counts[k] || 0) + 1; });
+  youthRows.filter(r => !r.incomplete && !r.excludeStats).forEach(r => { const k = r.schoolStatus || 'none'; counts[k] = (counts[k] || 0) + 1; });
   const labels = ['학교 밖 청소년', '재학 중', '대안학교', '미입력'];
   const data = [counts.out_of_school, counts.enrolled, counts.alternative, counts.none];
   toggleChartEmpty('chartSchool', data.reduce((a, b) => a + b, 0) === 0);
@@ -2582,7 +2582,9 @@ function _impSave() {
   }, 'image/png');
 }
 function renderStatsView() {
-  const doneYouth = youthRows.filter(r => !r.incomplete), doneKk = kkRows.filter(r => !r.incomplete);
+  // 통계 제외(운영진 체험 계정)는 모든 통계에서 뺌(2026-12-29)
+  const doneYouth = youthRows.filter(r => !r.incomplete && !r.excludeStats), doneKk = kkRows.filter(r => !r.incomplete && !r.excludeStats);
+  const exclYouth = youthRows.filter(r => !r.incomplete && r.excludeStats).length;
   const incompleteCnt = (youthRows.length - doneYouth.length) + (kkRows.length - doneKk.length);
   const verifiedYouth = doneYouth.filter(r => r.verifyStatus === 'approved').length;
   const approvedKk = doneKk.filter(r => r.status === 'approved').length;
@@ -2595,7 +2597,7 @@ function renderStatsView() {
   const oosYouth = doneYouth.filter(r => r.schoolStatus === 'out_of_school' || r.schoolStatus === 'alternative').length;
   const enrolledYouth = doneYouth.filter(r => r.schoolStatus === 'enrolled').length;
   document.getElementById('kpiYouthSub').innerHTML = `<div style="font-size:13px;font-weight:700;color:#2E33BC;margin-bottom:3px;">학교밖청소년 ${oosYouth}명 <span style="font-weight:500;color:#888;">· 재학 ${enrolledYouth}명</span></div>`
-    + `서류승인 ${verifiedYouth}명` + (youthRows.length - doneYouth.length ? ` · 가입 미완료 ${youthRows.length - doneYouth.length}명 제외` : '');
+    + `서류승인 ${verifiedYouth}명` + (() => { const inc = youthRows.filter(r => r.incomplete).length, ex = [inc ? `가입 미완료 ${inc}명` : '', exclYouth ? `통계 제외 ${exclYouth}명` : ''].filter(Boolean); return ex.length ? ` · ${ex.join('·')} 제외` : ''; })();
   // 2027년 학교밖청소년 가입 목표(누적, 대안학교 포함, 가입 완료 기준, 통계 제외 계정 뺌) — 2026-12-29
   try {
     const GOAL = 500;
