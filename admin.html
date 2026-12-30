@@ -3477,7 +3477,8 @@ async function renderCenterView() {
     <td><input value="${_rrEsc(c.name)}" style="${inp}width:100%;min-width:180px;" onchange="saveCenter(${c.id},'name',this.value)">${c.auto_added ? '<div style="font-size:11px;color:#888;margin-top:2px;">루틴에서 자동 등록</div>' : ''}</td>
     <td><input value="${_rrEsc(c.link_url || '')}" placeholder="https://" style="${inp}width:100%;min-width:180px;" onchange="saveCenter(${c.id},'link_url',this.value)"></td>
     <td><input type="number" value="${c.sort_order}" style="${inp}width:70px;" onchange="saveCenter(${c.id},'sort_order',this.value)"></td>
-    <td style="text-align:center;white-space:nowrap;">${c.visible ? `한끗루틴 ${cnt[c.id] || 0}회` : '-'}</td>
+    <td style="text-align:center;"><input type="number" min="0" value="${c.extra_count || 0}" style="${inp}width:70px;" onchange="saveCenter(${c.id},'extra_count',this.value)"></td>
+    <td style="text-align:center;white-space:nowrap;">${c.visible ? `${cnt[c.id] || 0}회` : '-'}</td>
     <td style="text-align:center;"><label style="cursor:pointer;white-space:nowrap;"><input type="checkbox" ${c.visible ? 'checked' : ''} onchange="saveCenter(${c.id},'visible',this.checked)"> 보이기</label></td>
     <td style="text-align:center;"><button class="btn-sm" onclick="deleteCenter(${c.id})" style="padding:5px 10px;border:1px solid #e0b4b4;background:#fff;color:#c0392b;border-radius:8px;cursor:pointer;">삭제</button></td></tr>`).join('');
   el.innerHTML = `<div class="chart-card" style="margin-bottom:16px;">
@@ -3489,8 +3490,8 @@ async function renderCenterView() {
       <input id="ctOrder" type="number" value="0" placeholder="순서" style="${inp}width:80px;">
       <button onclick="addCenter()" style="padding:8px 16px;border:0;border-radius:8px;background:#2E33BC;color:#fff;font-weight:700;cursor:pointer;">추가</button>
     </div></div>
-  <div class="chart-card"><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;">센터 이름</th><th style="text-align:left;">홈페이지</th><th>순서</th><th>함께한 루틴</th><th>보이기</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6" style="text-align:center;color:#999;padding:20px;">등록된 센터가 없어요</td></tr>'}</tbody></table>
-  <div style="font-size:11.5px;color:#999;margin-top:8px;">순서: 작은 숫자가 먼저 나와요. 같으면 함께한 루틴이 많은 센터가 먼저예요.</div></div>`;
+  <div class="chart-card"><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;">센터 이름</th><th style="text-align:left;">홈페이지</th><th>순서</th><th title="앱이 생기기 전에 함께한 횟수">앱 이전 횟수</th><th>화면 숫자</th><th>보이기</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7" style="text-align:center;color:#999;padding:20px;">등록된 센터가 없어요</td></tr>'}</tbody></table>
+  <div style="font-size:11.5px;color:#999;margin-top:8px;">순서: 작은 숫자가 먼저 나와요. 같으면 화면 숫자가 큰 센터가 먼저예요.<br>화면 숫자 = 앱 이전 횟수(앱이 생기기 전에 함께한 횟수) + 앱에 등록된 루틴 수. 루틴이 생기면 저절로 올라가요.</div></div>`;
 }
 function _ctLink(v) { v = (v || '').trim(); if (!v) return null; return /^https?:\/\//i.test(v) ? v : 'https://' + v; }
 async function addCenter() {
@@ -3505,6 +3506,7 @@ async function saveCenter(id, field, val) {
   if (field === 'name') { val = String(val).trim(); if (!val) return renderCenterView(); patch.name = val; }
   else if (field === 'link_url') patch.link_url = _ctLink(val);
   else if (field === 'sort_order') patch.sort_order = +val || 0;
+  else if (field === 'extra_count') patch.extra_count = Math.max(0, parseInt(val, 10) || 0);
   else patch[field] = val;
   const { error } = await sb.from('youth_centers').update(patch).eq('id', id);
   if (error) alert('저장하지 못했어요: ' + error.message);

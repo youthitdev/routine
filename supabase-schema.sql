@@ -9054,3 +9054,24 @@ INSERT INTO youth_centers (name, auto_added)
 SELECT DISTINCT n, true FROM routines r, routine_org_names(r.partner_org, r.sponsor_org) n
 WHERE NOT coalesce(r.archived, false) AND n ~ '(센터|청소년)'
 ON CONFLICT (name) DO NOTHING;
+
+-- =====================================================
+-- [마이그레이션 2026-12-30d] 센터 「앱 이전 횟수」 — 화면 숫자 = 앱 이전 횟수 + 앱 루틴 수. 센터 5곳 추가
+ALTER TABLE youth_centers ADD COLUMN IF NOT EXISTS extra_count int NOT NULL DEFAULT 0;
+
+CREATE OR REPLACE VIEW youth_centers_public AS
+  SELECT c.id, c.name, c.link_url, c.sort_order,
+    (c.extra_count + (SELECT count(*) FROM routines r
+      WHERE NOT coalesce(r.archived, false) AND r.status <> 'cancelled'
+        AND c.name IN (SELECT routine_org_names(r.partner_org, r.sponsor_org))))::int AS routine_count
+  FROM youth_centers c
+  WHERE c.visible;
+GRANT SELECT ON youth_centers_public TO anon, authenticated;
+
+INSERT INTO youth_centers (name, extra_count) VALUES
+  ('송파구학교밖청소년지원센터', 6),
+  ('성북구학교밖청소년지원센터', 2),
+  ('해운대구학교밖청소년지원센터', 1),
+  ('이화정청소년창작센터', 1),
+  ('광주동구학교밖청소년지원센터', 3)
+ON CONFLICT (name) DO UPDATE SET extra_count = EXCLUDED.extra_count;
