@@ -9099,3 +9099,104 @@ CREATE OR REPLACE VIEW youth_centers_public AS
   FROM youth_centers c
   WHERE c.visible;
 GRANT SELECT ON youth_centers_public TO anon, authenticated;
+
+-- =====================================================
+-- [마이그레이션 2026-12-30f] 센터 협업 문의 + 공개 효과 숫자
+-- ① 협업 문의: 누구나(로그인 없이) 보낼 수 있고, 관리자만 보고 고침. 들어오면 관리자에게 앱 알림
+CREATE TABLE IF NOT EXISTS partner_inquiries (
+  id            bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  center_name   text NOT NULL CHECK (char_length(btrim(center_name)) BETWEEN 2 AND 100),
+  contact_name  text NOT NULL CHECK (char_length(btrim(contact_name)) BETWEEN 1 AND 50),
+  phone         text NOT NULL CHECK (char_length(btrim(phone)) BETWEEN 8 AND 30),
+  email         text CHECK (email IS NULL OR char_length(email) <= 120),
+  start_week    text NOT NULL CHECK (char_length(btrim(start_week)) BETWEEN 2 AND 60),
+  headcount     int  NOT NULL CHECK (headcount BETWEEN 5 AND 10),
+  routine_times text NOT NULL CHECK (char_length(routine_times) <= 30),
+  recruit_by    text NOT NULL CHECK (recruit_by IN ('center', 'youthvoice')),
+  topic         text CHECK (topic IS NULL OR char_length(topic) <= 300),
+  topic_consult boolean NOT NULL DEFAULT false,
+  budget        text CHECK (budget IS NULL OR char_length(budget) <= 60),
+  message       text CHECK (message IS NULL OR char_length(message) <= 2000),
+  status        text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'talking', 'confirmed', 'hold')),
+  admin_memo    text,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE partner_inquiries ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS pi_insert ON partner_inquiries;
+CREATE POLICY pi_insert ON partner_inquiries FOR INSERT TO anon, authenticated
+  WITH CHECK (status = 'new' AND admin_memo IS NULL);
+DROP POLICY IF EXISTS pi_admin ON partner_inquiries;
+CREATE POLICY pi_admin ON partner_inquiries FOR ALL USING (is_admin()) WITH CHECK (is_admin());
+GRANT INSERT ON partner_inquiries TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION notify_partner_inquiry() RETURNS trigger AS $$
+BEGIN
+  PERFORM notify_admins('📮 새 협업 문의', NEW.center_name || ' · ' || NEW.headcount || '명 · ' || NEW.start_week, '/routine/admin.html');
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_notify_partner_inquiry ON partner_inquiries;
+CREATE TRIGGER trg_notify_partner_inquiry AFTER INSERT ON partner_inquiries
+  FOR EACH ROW EXECUTE FUNCTION notify_partner_inquiry();
+
+-- ② 이전(베이크) 수치 — 관리자가 직접 입력하는 한 줄
+CREATE TABLE IF NOT EXISTS impact_baseline (
+  id             int PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  people         int     NOT NULL DEFAULT 0,   -- 이전 참여 인원(연인원)
+  satisfaction   numeric NOT NULL DEFAULT 0,   -- 만족도 평균(5점 만점)
+  completion_pct numeric NOT NULL DEFAULT 0,   -- 완주율(%)
+  rejoin_pct     numeric NOT NULL DEFAULT 0,   -- 재참여 희망(%)
+  talk_avg       numeric NOT NULL DEFAULT 0,   -- 1인 평균 소통 횟수
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO impact_baseline (id) VALUES (1) ON CONFLICT DO NOTHING;
+ALTER TABLE impact_baseline ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS ib_admin ON impact_baseline;
+CREATE POLICY ib_admin ON impact_baseline FOR ALL USING (is_admin()) WITH CHECK (is_admin());
+
+-- ③ 공개 효과 숫자 — 개인 정보 없이 합계만. 앱 수치와 베이크 수치를 인원으로 가중 평균
+--   만족도·재참여: 청소년 만족도 조사(4·5점 = 재참여 희망)
+--   완주율: 끝난 루틴(상시 제외)의 참여 청소년 중 완주 기준을 넘긴 비율
+--   1인 평균 소통: 끝난 루틴 인증에 달린 좋아요+댓글 ÷ 참여 청소년 수
+CREATE OR REPLACE FUNCTION public_impact_summary() RETURNS jsonb AS $$
+DECLARE
+  b impact_baseline;
+  st jsonb := report_impact_stats('2020-01-01', (now() AT TIME ZONE 'Asia/Seoul')::date)->'total';
+  sv_n int; sv_sat numeric; sv_rej numeric;
+  fin_n int := (st->>'ended_pairs')::int;
+  done_n int := (st->>'completed_pairs')::int;
+  tk_n int; tk_sum bigint;
+BEGIN
+  SELECT * INTO b FROM impact_baseline WHERE id = 1;
+  SELECT count(*), avg(s.satisfaction), avg((s.rejoin >= 4)::int) * 100
+    INTO sv_n, sv_sat, sv_rej
+    FROM routine_surveys s JOIN profiles pr ON pr.id = s.user_id
+   WHERE (pr.role = 'youth' OR pr.graduated_at IS NOT NULL) AND NOT pr.exclude_from_stats
+     AND s.user_id NOT IN (SELECT admin_user_ids());
+  WITH ended AS (
+    SELECT id, led_by FROM routines
+     WHERE status <> 'cancelled' AND NOT coalesce(is_free, false)
+       AND end_date <= (now() AT TIME ZONE 'Asia/Seoul')::date
+  ), pairs AS (
+    SELECT rp.routine_id FROM routine_participants rp
+      JOIN ended e ON e.id = rp.routine_id
+      JOIN profiles pr ON pr.id = rp.user_id AND (pr.role = 'youth' OR pr.graduated_at IS NOT NULL) AND NOT pr.exclude_from_stats
+     WHERE rp.status = 'approved' AND rp.user_id IS DISTINCT FROM e.led_by
+       AND rp.user_id NOT IN (SELECT admin_user_ids())
+  )
+  SELECT (SELECT count(*) FROM pairs),
+         (SELECT count(*) FROM cert_likes l JOIN certifications c ON c.id = l.cert_id WHERE c.routine_id IN (SELECT id FROM ended))
+       + (SELECT count(*) FROM cert_comments m JOIN certifications c ON c.id = m.cert_id WHERE c.routine_id IN (SELECT id FROM ended))
+    INTO tk_n, tk_sum;
+  RETURN jsonb_build_object(
+    'satisfaction', round(((coalesce(sv_sat, 0) * sv_n + b.satisfaction * b.people) / NULLIF(sv_n + b.people, 0))::numeric, 1),
+    'rejoin_pct',   round(((coalesce(sv_rej, 0) * sv_n + b.rejoin_pct * b.people) / NULLIF(sv_n + b.people, 0))::numeric),
+    'completion_pct', round(((done_n * 100.0 + b.completion_pct * b.people) / NULLIF(fin_n + b.people, 0))::numeric),
+    'talk_avg',     round(((tk_sum + b.talk_avg * b.people) / NULLIF(tk_n + b.people, 0))::numeric, 1),
+    'app', jsonb_build_object('survey_n', sv_n, 'satisfaction', round(sv_sat, 1), 'rejoin_pct', round(sv_rej),
+                              'ended_pairs', fin_n, 'completed_pairs', done_n, 'talk_people', tk_n, 'talk_sum', tk_sum)
+  );
+END;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
+GRANT EXECUTE ON FUNCTION public_impact_summary() TO anon, authenticated;

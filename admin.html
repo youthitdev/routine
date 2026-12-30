@@ -201,6 +201,7 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
     <button data-grp="promo" class="tab-btn" id="tabBannerBtn" onclick="switchTab('banner')">📢 배너</button>
     <button data-grp="promo" class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 푸시 알림</button>
     <button data-grp="promo" class="tab-btn" id="tabCenterBtn" onclick="switchTab('centers')">🏫 센터</button>
+    <button data-grp="promo" class="tab-btn" id="tabPartnerBtn" onclick="switchTab('partner')">📮 협업 문의</button>
     <button data-grp="reward" class="tab-btn" id="tabRewardBtn" onclick="switchTab('reward')">🎁 리워드</button>
     <button data-grp="ops" class="tab-btn" id="tabStatsBtn" onclick="switchTab('stats')">📊 통계</button>
     <button data-grp="ops" class="tab-btn" id="tabReportBtn" onclick="switchTab('reports')">🚨 신고<span id="reportOpenCount" style="display:none;margin-left:4px;background:#c0392b;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;"></span></button>
@@ -677,6 +678,7 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
 
   <div id="noticeView" style="display:none;"></div>
   <div id="centerView" style="display:none;"></div>
+  <div id="partnerView" style="display:none;"></div>
   <div id="errorView" style="display:none;"></div>
   <div id="reportView" style="display:none;"></div>
   <div id="gatherView" style="display:none;"></div>
@@ -1364,7 +1366,7 @@ async function loadData() {
 }
 
 // 관리 탭 묶음(2026-12-21) — 13칸을 5묶음으로. 묶음을 누르면 그 묶음에서 마지막으로 본 칸(없으면 첫 칸)을 엶
-const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["notice", "banner", "notify", "centers"], "reward": ["reward"], "ops": ["stats", "reports", "errors", "card"]};
+const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["notice", "banner", "notify", "centers", "partner"], "reward": ["reward"], "ops": ["stats", "reports", "errors", "card"]};
 const _admLastInGroup = {};
 function _admGroupOf(tab) { return Object.keys(_ADM_GROUPS).find(g => _ADM_GROUPS[g].includes(tab)) || 'routine'; }
 function switchGroup(g) { switchTab(_admLastInGroup[g] || _ADM_GROUPS[g][0]); }
@@ -1401,13 +1403,15 @@ function switchTab(tab) {
   document.getElementById('obsFilters').style.display = tab === 'observer' ? 'flex' : 'none';
   document.getElementById('routineFilters').style.display = tab === 'routine' ? 'flex' : 'none';
   document.getElementById('routineCreateView').style.display = tab === 'routine' ? 'block' : 'none';
-  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'card' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors' || tab === 'reports' || tab === 'gather' || tab === 'survey' || tab === 'centers') ? 'none' : 'block';
+  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'card' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors' || tab === 'reports' || tab === 'gather' || tab === 'survey' || tab === 'centers' || tab === 'partner') ? 'none' : 'block';
   document.getElementById('statsView').style.display = tab === 'stats' ? 'block' : 'none';
   document.getElementById('notifyView').style.display = tab === 'notify' ? 'block' : 'none';
   document.getElementById('rewardView').style.display = tab === 'reward' ? 'block' : 'none';
   document.getElementById('bannerView').style.display = tab === 'banner' ? 'block' : 'none';
   document.getElementById('tabCenterBtn').classList.toggle('active', tab === 'centers');
   document.getElementById('centerView').style.display = tab === 'centers' ? 'block' : 'none';
+  document.getElementById('tabPartnerBtn').classList.toggle('active', tab === 'partner');
+  document.getElementById('partnerView').style.display = tab === 'partner' ? 'block' : 'none';
   document.getElementById('noticeView').style.display = tab === 'notice' ? 'block' : 'none';
   document.getElementById('errorView').style.display = tab === 'errors' ? 'block' : 'none';
   document.getElementById('bulkBar').style.display = 'none';
@@ -1417,6 +1421,7 @@ function switchTab(tab) {
   else if (tab === 'reward') renderRewardView();
   else if (tab === 'banner') renderBannerView();
   else if (tab === 'centers') renderCenterView();
+  else if (tab === 'partner') renderPartnerView();
   else if (tab === 'notice') renderNoticeView();
   else if (tab === 'errors') renderErrorView(true);
   else if (tab === 'card') { _impInit(); if (document.getElementById('impBody').style.display === 'none') _impToggle(); }
@@ -3521,6 +3526,70 @@ async function deleteCenter(id) {
   const { error } = await sb.from('youth_centers').delete().eq('id', id);
   if (error) alert('삭제하지 못했어요: ' + error.message);
   renderCenterView();
+}
+// ===== 센터 협업 문의 + 공개 효과 숫자(2026-12-30, 마이그레이션 2026-12-30f) =====
+// 유스-잇 협업 페이지(#partner)에서 로그인 없이 보낸 문의가 쌓임. 들어오면 관리자 앱 알림
+const _PI_ST = { new: ['새 문의', '#E8453C'], talking: ['상담 중', '#F59E0B'], confirmed: ['진행 확정', '#16A34A'], hold: ['보류', '#999'] };
+async function renderPartnerView() {
+  const el = document.getElementById('partnerView');
+  el.innerHTML = '<div class="chart-card">불러오는 중...</div>';
+  const [a, b, c] = await Promise.all([
+    sb.from('partner_inquiries').select('*').order('created_at', { ascending: false }),
+    sb.from('impact_baseline').select('*').eq('id', 1).maybeSingle(),
+    sb.rpc('public_impact_summary'),
+  ]);
+  if (a.error) { el.innerHTML = `<div class="chart-card">불러오지 못했어요: ${_rrEsc(a.error.message)}</div>`; return; }
+  const bl = b.data || {}, sm = c.data || {}, ap = sm.app || {};
+  const inp = 'padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;';
+  const f = (k, label, unit, appV) => `<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#555;min-width:140px;">${label}
+    <span><input type="number" step="0.1" min="0" value="${bl[k] ?? 0}" style="${inp}width:90px;" onchange="saveBaseline('${k}',this.value)"> ${unit}</span>
+    <span style="color:#999;font-size:11px;">${appV}</span></label>`;
+  const q = a.data || [];
+  const nNew = q.filter(x => x.status === 'new').length;
+  const card = x => {
+    const st = _PI_ST[x.status] || _PI_ST.new, d = new Date(x.created_at);
+    const line = (k, v) => v ? `<div><span style="color:#888;display:inline-block;width:92px;">${k}</span>${_rrEsc(v)}</div>` : '';
+    return `<div class="chart-card" style="margin-bottom:12px;border-left:4px solid ${st[1]};">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <b style="font-size:15px;">${_rrEsc(x.center_name)}</b>
+        <span style="font-size:12px;color:#888;">${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</span>
+        <select onchange="savePartner(${x.id},'status',this.value)" style="${inp}margin-left:auto;color:${st[1]};font-weight:700;">${Object.entries(_PI_ST).map(([k, v]) => `<option value="${k}" ${k === x.status ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+      </div>
+      <div style="font-size:13px;line-height:1.8;">
+        ${line('담당자', x.contact_name)}${line('연락처', x.phone)}${line('이메일', x.email)}
+        ${line('희망 시기', x.start_week)}${line('참여 인원', x.headcount + '명')}${line('루틴 횟수', x.routine_times)}
+        ${line('모집', x.recruit_by === 'youthvoice' ? '유스보이스가 모집 (250만 원)' : '센터가 직접 모집 (165만 원)')}
+        ${line('희망 주제', [x.topic, x.topic_consult ? '유스보이스와 상의' : ''].filter(Boolean).join(' · '))}
+        ${line('예산', x.budget)}
+        ${x.message ? `<div style="margin-top:6px;background:#f5f5f7;border-radius:8px;padding:8px 10px;white-space:pre-wrap;">${_rrEsc(x.message)}</div>` : ''}
+      </div>
+      <textarea placeholder="관리자 메모 (관리자만 보여요)" rows="2" style="${inp}width:100%;margin-top:8px;box-sizing:border-box;font-family:inherit;" onchange="savePartner(${x.id},'admin_memo',this.value)">${_rrEsc(x.admin_memo || '')}</textarea>
+    </div>`;
+  };
+  el.innerHTML = `<div class="chart-card" style="margin-bottom:16px;">
+    <h3>📊 협업 페이지 효과 숫자</h3>
+    <div style="font-size:12px;color:#888;line-height:1.6;margin-bottom:10px;">유스-잇 협업 페이지에 보이는 숫자예요. 앱 수치는 저절로 계산되고, 앱 이전(베이크) 수치를 넣으면 참여 인원으로 가중 평균해서 합쳐요.</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
+      ${f('people', '이전 참여 인원', '명', '가중 평균에 쓰여요')}
+      ${f('satisfaction', '이전 만족도', '/5', `앱: ${ap.satisfaction ?? '-'}점 (${ap.survey_n || 0}명 응답)`)}
+      ${f('completion_pct', '이전 완주율', '%', `앱: ${ap.ended_pairs ? Math.round(ap.completed_pairs / ap.ended_pairs * 100) : '-'}% (${ap.completed_pairs || 0}/${ap.ended_pairs || 0}명)`)}
+      ${f('rejoin_pct', '이전 재참여 희망', '%', `앱: ${ap.rejoin_pct ?? '-'}%`)}
+      ${f('talk_avg', '이전 1인 평균 소통', '회', `앱: ${ap.talk_people ? (ap.talk_sum / ap.talk_people).toFixed(1) : '-'}회`)}
+    </div>
+    <div style="margin-top:12px;padding:10px 12px;background:#EEF0FF;border-radius:10px;font-size:13px;">화면에 보이는 숫자 → 만족도 <b>${sm.satisfaction ?? '-'}점</b> · 완주율 <b>${sm.completion_pct ?? '-'}%</b> · 재참여 희망 <b>${sm.rejoin_pct ?? '-'}%</b> · 1인 평균 소통 <b>${sm.talk_avg ?? '-'}회</b></div>
+  </div>
+  <div style="font-size:14px;font-weight:700;margin:4px 2px 10px;">📮 협업 문의 ${q.length}건${nNew ? ` · <span style="color:#E8453C;">새 문의 ${nNew}건</span>` : ''}</div>
+  ${q.map(card).join('') || '<div class="chart-card" style="text-align:center;color:#999;">아직 들어온 문의가 없어요. 유스-잇 「협업 문의하기」에서 보내면 여기에 쌓여요.</div>'}`;
+}
+async function saveBaseline(k, v) {
+  const { error } = await sb.from('impact_baseline').update({ [k]: Math.max(0, Number(v) || 0), updated_at: new Date().toISOString() }).eq('id', 1);
+  if (error) alert('저장하지 못했어요: ' + error.message);
+  renderPartnerView();
+}
+async function savePartner(id, k, v) {
+  const { error } = await sb.from('partner_inquiries').update({ [k]: k === 'admin_memo' ? (v.trim() || null) : v }).eq('id', id);
+  if (error) alert('저장하지 못했어요: ' + error.message);
+  if (k === 'status') renderPartnerView();
 }
 async function renderBannerView() {
   const { data } = await sb.from('banners').select('*').order('sort_order', { ascending: true });
