@@ -383,7 +383,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 #homeMyBox { display: none; }
 /* 함께하는 청소년 센터(2026-12-30) — 앱·모바일: 배너 아래 한 줄로 옆으로 흐름 / PC: 오른쪽 칸 흰 상자에 세로 5개, 위로 흐름. 다 들어가면 멈춤 */
 #homeCenters { margin: 10px 0 4px; }
-#homeCenters .hc-h { display: flex; align-items: center; margin: 0 2px 6px; font-size: 13px; font-weight: 700; color: #111; }
+#homeCenters .hc-h { display: flex; align-items: center; gap: 4px; margin: 0 2px 6px; font-size: 13px; font-weight: 700; color: #111; cursor: pointer; background: none; border: 0; padding: 0; font-family: inherit; text-align: left; }
+#homeCenters .hc-h .hc-more { margin-left: auto; font-size: 11.5px; font-weight: 500; color: #999; }
 #homeCenters .hc-win { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent); mask-image: linear-gradient(90deg, #000 90%, transparent); }
 #homeCenters .hc-track { display: flex; gap: 8px; width: max-content; }
 #homeCenters .hc-track.roll { animation: hcX var(--dur, 30s) linear infinite; }
@@ -1609,6 +1610,16 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 
   <!-- 리워드 교환 신청 (본인 확인 + 받을 번호) -->
   <!-- 루틴 인증 안내(피드 맨 위 띠 → 이 창, 2026-12-29) — 루틴 등록 때 쓴 인증 방법 글 + 인증 예시 사진 -->
+  <!-- 함께하는 청소년 센터 전체 목록(횟수 많은 순, 2026-12-30) -->
+  <div class="sheet-bg" id="centersSheetBg" onclick="closeSheet('centersSheetBg')">
+    <div class="sheet" onclick="event.stopPropagation()" style="max-height:85vh;overflow-y:auto;">
+      <div class="sheet-handle"></div>
+      <div style="font-size:16px;font-weight:700;color:#111;margin-bottom:4px;">🤝 함께하는 청소년 센터</div>
+      <div style="font-size:12px;color:#888;margin-bottom:12px;">한끗루틴을 함께한 횟수가 많은 순서예요.</div>
+      <div id="centersSheetList"></div>
+      <button class="sheet-btn" onclick="closeSheet('centersSheetBg')" style="width:100%;margin-top:14px;padding:13px;border:none;border-radius:12px;background:#f0f1f5;color:#333;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">닫기</button>
+    </div>
+  </div>
   <div class="sheet-bg" id="certGuideSheetBg" onclick="closeSheet('certGuideSheetBg')">
     <div class="sheet" onclick="event.stopPropagation()" style="max-height:85vh;overflow-y:auto;">
       <div class="sheet-handle"></div>
@@ -3424,7 +3435,7 @@ function renderCenters() {
   const one = list.map(item).join('');
   el.className = pc ? 'pc' : '';
   el.style.display = '';
-  el.innerHTML = `<div class="hc-h">함께하는 청소년 센터</div><div class="hc-win"><div class="hc-track">${one}</div></div>`;
+  el.innerHTML = `<button type="button" class="hc-h" onclick="openCentersSheet()" style="width:100%">🤝 함께하는 청소년 센터<span class="hc-more">전체 ${list.length} ›</span></button><div class="hc-win"><div class="hc-track">${one}</div></div>`;
   const win = el.querySelector('.hc-win'), tr = el.querySelector('.hc-track');
   win.style.setProperty('--rows', Math.min(5, list.length));
   // 흘러갈지: PC는 5개 넘을 때, 앱은 한 줄 폭을 넘칠 때 — 같은 목록을 두 번 이어 붙여 끊김 없이
@@ -3439,6 +3450,17 @@ function renderCenters() {
   tr.classList.toggle('roll', roll);
 }
 let _centersRT; window.addEventListener('resize', () => { clearTimeout(_centersRT); _centersRT = setTimeout(renderCenters, 200); });
+function openCentersSheet() {
+  const list = [...(_centers || [])].sort((a, b) => (b.routine_count - a.routine_count) || a.name.localeCompare(b.name, 'ko'));
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  document.getElementById('centersSheetList').innerHTML = list.map((c, i) => {
+    const link = /^https?:\/\//i.test(c.link_url || '');
+    const inner = `<span style="width:22px;flex-shrink:0;font-size:13px;font-weight:700;color:${i < 3 ? '#2E33BC' : '#aaa'};">${i + 1}</span><span style="flex:1;font-size:14px;font-weight:600;color:#111;line-height:1.4;word-break:keep-all;">${esc(c.name)}${link ? ' <span style="color:#bbb;font-weight:400;">↗</span>' : ''}</span>${c.routine_count ? `<span style="flex-shrink:0;background:#EEF0FF;color:#3B3FC9;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;">${c.routine_count}회</span>` : ''}`;
+    const st = `display:flex;align-items:center;gap:8px;padding:12px 2px;border-top:${i ? '1px solid #F2F3F7' : '0'};text-decoration:none;`;
+    return link ? `<a href="${esc(c.link_url)}" target="_blank" rel="noopener" style="${st}">${inner}</a>` : `<div style="${st}">${inner}</div>`;
+  }).join('');
+  openSheet('centersSheetBg');
+}
 async function loadBanners() {
   loadCenters();
   // 보일 곳(show_on)이 한끗루틴·둘 다인 배너만(2026-12-16d). 칸이 아직 없으면 예전처럼 전부
