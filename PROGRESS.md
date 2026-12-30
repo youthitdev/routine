@@ -2458,3 +2458,11 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - (2026-12-30) storage 정책 `cert_photos_select_review`: 숨김 아닌 후기 글(posts.type='review')의 photo_url과 같은 파일만 누구나 읽기. 인증·댓글·편지 사진은 그대로 로그인 필요(cert_photos_select_all).
 - 유스-잇 loadReviews: 로그인 안 해도 후기 사진 서명 주소를 받아 보여 줌(youthit 커밋).
 - 검증: anon으로 후기 사진 서명·다운로드 200, 같은 사람 폴더 목록에는 후기 사진만 보임.
+
+## 최근 완료 (함께하는 청소년 센터, 마이그레이션 2026-12-30c — 실행 완료)
+- (2026-12-30) 표 `youth_centers`(name UNIQUE, link_url, sort_order, visible, auto_added) — 관리자만. 공개 뷰 `youth_centers_public`(보이기 켠 센터 + routine_count: 파트너·후원 기관 이름이 같은 루틴 수, 보관·취소 제외).
+- 자동 등록: 트리거 `trg_auto_add_youth_centers` — 루틴 파트너·후원 기관 중 이름에 「센터」·「청소년」이 들어가면 추가(있으면 그대로). 처음 실행 때 기존 루틴에서 채움(태안군 2회, 서울시 1회).
+- admin.html: 홍보 → 🏫 센터 탭(renderCenterView·addCenter·saveCenter·deleteCenter).
+- index.html: #homeCenters(배너 아래) — 앱·모바일은 한 줄 옆으로, PC는 오른쪽 칸 세로 5개 위로 흐름. 다 들어가면 멈춤, 올리면 멈춤.
+- 유스-잇 홈: 「프로그램 더 보기」 아래 섹션 — PC 5개·모바일 2개쯤, 옆으로 흐름. 표시는 「🌱 한끗루틴 N회」(0회면 숫자 없음).
+- 검증: anon으로 공개 뷰 2곳 확인, 원 표는 빈 결과(RLS). 미리보기에서 예시 7곳으로 네 화면 확인.

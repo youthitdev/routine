@@ -9003,3 +9003,54 @@ CREATE POLICY "cert_photos_select_review" ON storage.objects FOR SELECT USING (
       AND p.photo_url = 'https://ynqvhsffoesjzefitafv.supabase.co/storage/v1/object/public/cert-photos/' || storage.objects.name
   )
 );
+
+-- =====================================================
+-- [마이그레이션 2026-12-30c] 함께하는 청소년 센터 — 관리자 등록 + 루틴 파트너·후원 기관 중 센터 자동 등록 + 함께한 루틴 수
+CREATE TABLE IF NOT EXISTS youth_centers (
+  id          bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  name        text NOT NULL UNIQUE,
+  link_url    text,
+  sort_order  int NOT NULL DEFAULT 0,
+  visible     boolean NOT NULL DEFAULT true,
+  auto_added  boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE youth_centers ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "youth_centers_admin" ON youth_centers;
+CREATE POLICY "youth_centers_admin" ON youth_centers FOR ALL USING (is_admin()) WITH CHECK (is_admin());
+
+-- 루틴의 파트너·후원 기관 칸을 기관 이름 목록으로 쪼갬(쉼표·슬래시·가운뎃점으로 여러 곳 적은 경우)
+CREATE OR REPLACE FUNCTION routine_org_names(p_partner text, p_sponsor text) RETURNS SETOF text AS $$
+  SELECT DISTINCT btrim(x) FROM regexp_split_to_table(coalesce(p_partner, '') || ',' || coalesce(p_sponsor, ''), '[,/·]') x
+  WHERE btrim(x) <> '';
+$$ LANGUAGE sql IMMUTABLE;
+
+-- 누구나 보는 목록: 보이기 켠 센터 + 함께한 루틴 수(보관·취소 루틴 제외)
+CREATE OR REPLACE VIEW youth_centers_public AS
+  SELECT c.id, c.name, c.link_url, c.sort_order,
+    (SELECT count(*) FROM routines r
+      WHERE NOT coalesce(r.archived, false) AND r.status <> 'cancelled'
+        AND c.name IN (SELECT routine_org_names(r.partner_org, r.sponsor_org)))::int AS routine_count
+  FROM youth_centers c
+  WHERE c.visible;
+GRANT SELECT ON youth_centers_public TO anon, authenticated;
+
+-- 자동 등록: 루틴을 만들거나 파트너·후원 기관을 바꿀 때, 이름에 「센터」나 「청소년」이 들어간 기관을 센터 목록에 추가(이미 있으면 그대로 — 숨긴 센터도 다시 켜지지 않음)
+CREATE OR REPLACE FUNCTION auto_add_youth_centers() RETURNS trigger AS $$
+BEGIN
+  INSERT INTO youth_centers (name, auto_added)
+  SELECT n, true FROM routine_org_names(NEW.partner_org, NEW.sponsor_org) n
+  WHERE n ~ '(센터|청소년)'
+  ON CONFLICT (name) DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP TRIGGER IF EXISTS trg_auto_add_youth_centers ON routines;
+CREATE TRIGGER trg_auto_add_youth_centers AFTER INSERT OR UPDATE OF partner_org, sponsor_org ON routines
+  FOR EACH ROW EXECUTE FUNCTION auto_add_youth_centers();
+
+-- 지금 있는 루틴에서 한 번 채우기
+INSERT INTO youth_centers (name, auto_added)
+SELECT DISTINCT n, true FROM routines r, routine_org_names(r.partner_org, r.sponsor_org) n
+WHERE NOT coalesce(r.archived, false) AND n ~ '(센터|청소년)'
+ON CONFLICT (name) DO NOTHING;

@@ -381,6 +381,26 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { @view-transition { navigation: auto; } }
 .nav-brand, .nav-tools { display: none; }
 #homeMyBox { display: none; }
+/* 함께하는 청소년 센터(2026-12-30) — 앱·모바일: 배너 아래 한 줄로 옆으로 흐름 / PC: 오른쪽 칸 흰 상자에 세로 5개, 위로 흐름. 다 들어가면 멈춤 */
+#homeCenters { margin: 10px 0 4px; }
+#homeCenters .hc-h { display: flex; align-items: center; margin: 0 2px 6px; font-size: 13px; font-weight: 700; color: #111; }
+#homeCenters .hc-win { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent); mask-image: linear-gradient(90deg, #000 90%, transparent); }
+#homeCenters .hc-track { display: flex; gap: 8px; width: max-content; }
+#homeCenters .hc-track.roll { animation: hcX var(--dur, 30s) linear infinite; }
+#homeCenters .hc-win:hover .hc-track, #homeCenters .hc-win:active .hc-track { animation-play-state: paused; }
+@keyframes hcX { to { transform: translateX(calc(-1 * var(--shift, 0px))); } }
+@keyframes hcY { to { transform: translateY(calc(-1 * var(--shift, 0px))); } }
+#homeCenters .hc-it { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #ECEDF3; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 600; color: #222; text-decoration: none; white-space: nowrap; }
+#homeCenters .hc-n { background: #EEF0FF; color: #3B3FC9; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+#homeCenters.pc { margin-top: 16px; background: #fff; border: 1px solid #ECEDF3; border-radius: 16px; padding: 14px 14px 8px; }
+#homeCenters.pc .hc-h { font-size: 14px; margin: 0 0 6px; }
+#homeCenters.pc .hc-win { height: calc(var(--rows, 5) * 46px); -webkit-mask-image: none; mask-image: none; }
+#homeCenters.pc .hc-track { flex-direction: column; gap: 0; width: auto; }
+#homeCenters.pc .hc-track.roll { animation-name: hcY; }
+#homeCenters.pc .hc-it { height: 46px; box-sizing: border-box; border: 0; border-top: 1px solid #F2F3F7; border-radius: 0; padding: 0 2px; white-space: normal; font-size: 12.5px; line-height: 1.35; }
+#homeCenters.pc .hc-it:first-child { border-top: 0; }
+#homeCenters.pc .hc-it .hc-nm { flex: 1; word-break: keep-all; }
+@media (prefers-reduced-motion: reduce) { #homeCenters .hc-track.roll { animation: none; } #homeCenters .hc-win { overflow: auto; } }
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { #homeMyBox { display: block; } #homeMyBox:empty { display: none; } }
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) {
   body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
@@ -947,6 +967,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <!-- 홍보 배너 (관리자 등록, 없으면 숨김) -->
           <div id="homeNoticeArea" style="display:none;"></div>
           <div id="homeBannerArea" style="display:none;"></div>
+          <div id="homeCenters" style="display:none;"></div>
           <div id="homeFinishArea"></div>
           <div id="installBannerArea"></div>
           <div id="pushNudgeArea" style="margin-top:10px;"></div>
@@ -3381,7 +3402,45 @@ function openNotices() {
 }
 
 // 홈 화면 홍보 배너 (관리자 등록, 루틴 홍보/공지/외부 링크 등 자유롭게)
+// 함께하는 청소년 센터(2026-12-30, 마이그레이션 2026-12-30c) — 관리자 「센터」 탭 등록 + 루틴 파트너·후원 기관 중 센터 자동 등록. 숫자 = 함께한 한끗루틴 수
+let _centers = null;
+async function loadCenters() {
+  const { data, error } = await sb.from('youth_centers_public').select('name,link_url,sort_order,routine_count');
+  if (error) return;
+  _centers = (data || []).sort((a, b) => (a.sort_order - b.sort_order) || (b.routine_count - a.routine_count) || a.name.localeCompare(b.name, 'ko'));
+  renderCenters();
+}
+function renderCenters() {
+  const el = document.getElementById('homeCenters');
+  if (!el) return;
+  const list = _centers || [];
+  if (!list.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const pc = window.matchMedia(_PC_MQ).matches;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const item = c => {
+    const inner = `<span class="hc-nm">${esc(c.name)}</span>${c.routine_count ? `<span class="hc-n">한끗루틴 ${c.routine_count}회</span>` : ''}`;
+    return /^https?:\/\//i.test(c.link_url || '') ? `<a class="hc-it" href="${esc(c.link_url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="hc-it">${inner}</div>`;
+  };
+  const one = list.map(item).join('');
+  el.className = pc ? 'pc' : '';
+  el.style.display = '';
+  el.innerHTML = `<div class="hc-h">함께하는 청소년 센터</div><div class="hc-win"><div class="hc-track">${one}</div></div>`;
+  const win = el.querySelector('.hc-win'), tr = el.querySelector('.hc-track');
+  win.style.setProperty('--rows', Math.min(5, list.length));
+  // 흘러갈지: PC는 5개 넘을 때, 앱은 한 줄 폭을 넘칠 때 — 같은 목록을 두 번 이어 붙여 끊김 없이
+  const span = pc ? list.length * 46 : tr.scrollWidth + 8;
+  const roll = pc ? list.length > 5 : (win.clientWidth ? tr.scrollWidth > win.clientWidth : list.length > 2);   // 탭이 가려져 폭을 못 재면 개수로
+  if (roll) {
+    tr.innerHTML = one + one;
+    [...tr.children].slice(list.length).forEach(a => { a.setAttribute('aria-hidden', 'true'); a.setAttribute('tabindex', '-1'); });
+    tr.style.setProperty('--shift', span + 'px');
+    tr.style.setProperty('--dur', (list.length * 4) + 's');
+  }
+  tr.classList.toggle('roll', roll);
+}
+let _centersRT; window.addEventListener('resize', () => { clearTimeout(_centersRT); _centersRT = setTimeout(renderCenters, 200); });
 async function loadBanners() {
+  loadCenters();
   // 보일 곳(show_on)이 한끗루틴·둘 다인 배너만(2026-12-16d). 칸이 아직 없으면 예전처럼 전부
   let { data, error } = await sb.from('banners').select('*').eq('active', true).in('show_on', ['routine', 'both']).order('sort_order', { ascending: true }).limit(10);
   if (error) ({ data } = await sb.from('banners').select('*').eq('active', true).order('sort_order', { ascending: true }).limit(10));
