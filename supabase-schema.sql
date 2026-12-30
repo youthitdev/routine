@@ -9075,3 +9075,27 @@ INSERT INTO youth_centers (name, extra_count) VALUES
   ('이화정청소년창작센터', 1),
   ('광주동구학교밖청소년지원센터', 3)
 ON CONFLICT (name) DO UPDATE SET extra_count = EXCLUDED.extra_count;
+
+-- =====================================================
+-- [마이그레이션 2026-12-30e] 센터 청소년 참여 연인원 — 앱 이전 청소년 수(관리자 입력) + 앱에서 센 청소년 수(자동)
+-- 자동: 그 센터가 파트너·후원인 루틴(보관·취소 제외)에 참여 승인된 청소년. 끗짱(담당)·참관·통계 제외 계정은 빼고,
+--       졸업한 사람은 졸업 전에 참여한 것만 청소년으로 셈. 같은 청소년이 여러 루틴에 참여하면 그만큼 셈(연인원)
+ALTER TABLE youth_centers ADD COLUMN IF NOT EXISTS extra_youth int NOT NULL DEFAULT 0;
+
+CREATE OR REPLACE VIEW youth_centers_public AS
+  SELECT c.id, c.name, c.link_url, c.sort_order,
+    (c.extra_count + (SELECT count(*) FROM routines r
+      WHERE NOT coalesce(r.archived, false) AND r.status <> 'cancelled'
+        AND c.name IN (SELECT routine_org_names(r.partner_org, r.sponsor_org))))::int AS routine_count,
+    (c.extra_youth + (SELECT count(*) FROM routine_participants p
+      JOIN routines r ON r.id = p.routine_id
+      JOIN profiles pr ON pr.id = p.user_id
+      WHERE p.status = 'approved'
+        AND NOT coalesce(r.archived, false) AND r.status <> 'cancelled'
+        AND p.user_id IS DISTINCT FROM r.led_by
+        AND NOT coalesce(pr.exclude_from_stats, false)
+        AND (pr.role = 'youth' OR (pr.graduated_at IS NOT NULL AND coalesce(p.approved_at::date, r.start_date) < pr.graduated_at))
+        AND c.name IN (SELECT routine_org_names(r.partner_org, r.sponsor_org))))::int AS youth_count
+  FROM youth_centers c
+  WHERE c.visible;
+GRANT SELECT ON youth_centers_public TO anon, authenticated;
