@@ -8992,3 +8992,14 @@ DROP POLICY IF EXISTS "report_photos_admin" ON storage.objects;
 CREATE POLICY "report_photos_admin" ON storage.objects FOR ALL
   USING (bucket_id = 'report-photos' AND is_admin())
   WITH CHECK (bucket_id = 'report-photos' AND is_admin());
+
+-- =====================================================
+-- [마이그레이션 2026-12-30b] 커뮤니티 후기 사진은 로그인 없이도 보기 — 숨김 아닌 후기 글(posts.type='review')에 붙은 사진만. 인증·댓글 등 다른 사진은 그대로 로그인한 사람만
+DROP POLICY IF EXISTS "cert_photos_select_review" ON storage.objects;
+CREATE POLICY "cert_photos_select_review" ON storage.objects FOR SELECT USING (
+  bucket_id = 'cert-photos' AND EXISTS (
+    SELECT 1 FROM posts p
+    WHERE p.type = 'review' AND p.hidden = false
+      AND p.photo_url = 'https://ynqvhsffoesjzefitafv.supabase.co/storage/v1/object/public/cert-photos/' || storage.objects.name
+  )
+);
