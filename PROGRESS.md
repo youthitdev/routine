@@ -2446,3 +2446,10 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - (2026-12-29h, 실행 완료) **profiles는 본인 행과 관리자만 읽기** — 로그인한 누구나 다른 사람의 실명·연락처·생년월일을 읽을 수 있던 문제 수정. 다른 사람 이름·사진은 profiles_public·profile_avatars·youth_ids 뷰로만(인증 피드 이름 목록도 profiles_public으로 바꿈). 정책 참조·invoker 함수 점검 결과 깨지는 곳 없음(admin_user_emails는 관리자 전용). 되돌리기: 이전 정책 `auth.uid() IS NOT NULL AND (NOT is_observer() OR id = auth.uid())`.
 - (2026-12-29i, 실행·배포 완료) **가입 미완료 계정 30일 뒤 자동 삭제** — 청소년(실명·생년월일·휴대폰·지역 중 빈 칸)·끗짱(실명·휴대폰 중 빈 칸)이 가입 30일 지나면 삭제. 서류만 미제출·참관·관리자·활동 기록(신청·인증·담당 루틴) 있는 계정은 제외. cron `hankkut-incomplete-cleanup` 매일 10:00 KST → 23일째 앱 알림(구독자만) + Edge Function `cleanup-incomplete`(2027-01-06 전엔 안 지움, 관리자 JWT 호출은 dry_run 목록만). admin_delete_log에 `auto:incomplete-30d`로 기록. 추가 정보 입력 화면에 삭제 예정일 문구, 처리방침 4.에 한 줄 추가(1/6 시행본). 확인 필요: 1/6 첫 실행 결과.
 - (2026-12-29j·k, 실행 완료) **유스-잇에 참여 대상 「전체」 루틴도 보이기** — routines_public에서 eligibility='out_of_school' 조건 제거(「유스-잇에 보이기」 체크만 기준) + eligibility 칸 추가. 유스-잇 카드 제목 아래 「학교밖청소년」(파랑)/「청소년 누구나」(노랑) 칩.
+
+## 최근 완료 (결과보고서 서버 저장, 마이그레이션 2026-12-30a — 실행 완료)
+- (2026-12-30) 관리자 결과보고서에서 고친 글·넣은 사진을 서버에 자동 저장 → 관리자 누구나 다시 열면 그대로 보임.
+- 표 `result_reports`(routine_id PK, html, updated_at, updated_by, updated_by_email) — RLS 관리자만. 사진은 비공개 버킷 `report-photos/<루틴id>/` — 관리자만.
+- admin.html: `_rrMount`(저장본 있으면 #doc에 덮어씀, 1.5초 뒤 자동 저장, 상단 「✅ 저장됨 날짜 · 누구」), `addPhotos`(긴 변 1600px JPEG로 줄여 업로드, <img data-path>로 저장하고 열 때 서명 URL 새로 받음), `resetReport`(「↺ 처음 내용으로」: 저장본·사진 삭제 후 새로 만듦), Word 저장 때 서명 URL 사진을 data URL로 바꿔 넣음.
+- 동시에 둘이 고치면 마지막 저장만 남음. 저장 뒤 들어온 만족도·후기는 자동 반영 안 됨(처음 내용으로 되돌리면 반영).
+- 검증: anon으로 표·버킷 조회 → 빈 결과(RLS). 관리자 화면 실제 저장은 사용자 확인 필요.

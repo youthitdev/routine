@@ -8970,3 +8970,25 @@ CREATE OR REPLACE VIEW routines_public AS
    WHERE r.show_on_youthit
      AND NOT coalesce(r.archived, false);
 GRANT SELECT ON routines_public TO anon, authenticated;
+
+-- =====================================================
+-- [마이그레이션 2026-12-30a] 결과보고서 서버 저장 — 관리자가 고친 내용·사진을 저장해 다른 관리자도 같은 내용을 보게
+CREATE TABLE IF NOT EXISTS result_reports (
+  routine_id       bigint PRIMARY KEY REFERENCES routines(id) ON DELETE CASCADE,
+  html             text NOT NULL,
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  updated_by       uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  updated_by_email text
+);
+ALTER TABLE result_reports ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "result_reports_admin" ON result_reports;
+CREATE POLICY "result_reports_admin" ON result_reports FOR ALL USING (is_admin()) WITH CHECK (is_admin());
+
+-- 보고서 사진: 비공개 버킷, 관리자만 올리기·보기·지우기
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('report-photos', 'report-photos', false)
+ON CONFLICT (id) DO NOTHING;
+DROP POLICY IF EXISTS "report_photos_admin" ON storage.objects;
+CREATE POLICY "report_photos_admin" ON storage.objects FOR ALL
+  USING (bucket_id = 'report-photos' AND is_admin())
+  WITH CHECK (bucket_id = 'report-photos' AND is_admin());

@@ -2810,7 +2810,7 @@ th,td { border:1px solid #444; padding:6px 8px; } th { background:#e3e3e3; } .c 
 .hint { background:#FFF8E1; } .fill, .fld { background:#FFF8E1; }
 @media print { body { background:#fff; } .bar,.noprint { display:none !important; } #doc { margin:0; padding:0; width:auto; } .fill,.fld,.hint { background:none !important; } .pbox { border:0; padding:0; } .pbox:not(:has(img)) { display:none; } tr, .pbox { page-break-inside:avoid; } }
 </style></head><body>
-<div class="bar noprint"><button onclick="window.print()">🖨 인쇄 / PDF로 저장</button><button onclick="saveWord()">📄 Word로 저장</button><span>노란 칸(리워드 지급)과 사진은 직접 입력하세요. 다 채운 뒤 Word로 저장하면 고친 내용·사진까지 담겨요. 만족도는 앱 만족도 조사 응답으로 자동 집계했고, 후기·소감은 참가자 후기 글과 만족도 조사 「끗짱에게 한마디」에서 가져왔어요(작성자 이름은 싣지 않아요). 문서 어디든 눌러서 고칠 수 있어요. 입력한 내용은 저장되지 않으니 입력한 뒤 바로 인쇄·저장해 주세요.</span></div>
+<div class="bar noprint"><button onclick="window.print()">🖨 인쇄 / PDF로 저장</button><button onclick="saveWord()">📄 Word로 저장</button><button onclick="resetReport()" title="저장된 내용(고친 글·사진)을 지우고 앱 데이터로 새로 만들어요">↺ 처음 내용으로</button><b id="rrSave" style="flex-shrink:0;white-space:nowrap;font-weight:700;"></b><span>노란 칸(리워드 지급)과 사진은 직접 입력하세요. 다 채운 뒤 Word로 저장하면 고친 내용·사진까지 담겨요. 만족도는 앱 만족도 조사 응답으로 자동 집계했고, 후기·소감은 참가자 후기 글과 만족도 조사 「끗짱에게 한마디」에서 가져왔어요(작성자 이름은 싣지 않아요). 문서 어디든 눌러서 고칠 수 있어요. 고친 내용과 사진은 서버에 자동 저장돼서 관리자 누구나 다시 열면 그대로 보여요.</span></div>
 <div id="doc" contenteditable="true">
 <h1>2026 유스보이스 한끗루틴${org}<br>${monthTxt}활동 결과보고</h1>
 <div class="date">${_rrEsc(ym)}</div>
@@ -2841,6 +2841,15 @@ async function _rrSaveWord(w, title) {
   const src = w.document.getElementById('doc');
   const srcImgs = [...src.querySelectorAll('.pimgs img')];
   const doc = src.cloneNode(true);
+  // 서버에 저장된 사진(서명 URL)은 내려받아 data URL로 바꿔 Word에 넣음(2026-12-30)
+  await Promise.all([...doc.querySelectorAll('img')].map(async im => {
+    const u = im.getAttribute('src') || '';
+    if (!u || /^data:/.test(u)) return;
+    try {
+      const b = await (await fetch(u)).blob();
+      im.setAttribute('src', await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }));
+    } catch (e) {}
+  }));
   doc.querySelectorAll('.noprint, input').forEach(e => e.remove());
   doc.querySelectorAll('.pbox').forEach(b => { if (!b.querySelector('img')) b.remove(); });
   const X = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -2983,6 +2992,88 @@ async function _rrSaveWord(w, title) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   return blob;
 }
+// ===== 결과보고서 서버 저장(2026-12-30, 마이그레이션 2026-12-30a) =====
+// 문서(#doc) 내용은 result_reports.html에, 사진은 비공개 버킷 report-photos/<루틴id>/에 저장. 관리자만 읽고 씀.
+// 사진은 <img data-path="경로">로 저장하고(서명 URL은 저장 안 함) 열 때 서명 URL을 새로 받아 붙임.
+function _rrStamp(iso, who) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}${who ? ' · ' + who.split('@')[0] : ''}`;
+}
+async function _rrSignImgs(root) {
+  const imgs = [...root.querySelectorAll('img[data-path]')];
+  if (!imgs.length) return;
+  const { data } = await sb.storage.from('report-photos').createSignedUrls(imgs.map(i => i.getAttribute('data-path')), 86400);
+  (data || []).forEach((d, i) => { if (d && d.signedUrl) imgs[i].src = d.signedUrl; });
+}
+// 사진을 긴 변 1600px JPEG로 줄임(업로드 용량·Word 크기 줄이기)
+function _rrShrink(w, file) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? ok(b) : no(new Error('사진 변환 실패')), 'image/jpeg', 0.85);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('사진을 읽지 못했어요')); };
+    im.src = url;
+  });
+}
+async function _rrMount(w, r, freshHtml, saved) {
+  w.document.open(); w.document.write(freshHtml); w.document.close();
+  const doc = w.document.getElementById('doc'), st = w.document.getElementById('rrSave');
+  const show = (t) => { if (st) st.textContent = t; };
+  if (saved && saved.html) { doc.innerHTML = saved.html; await _rrSignImgs(doc); show('✅ 저장됨 ' + _rrStamp(saved.updated_at, saved.updated_by_email)); }
+  else show('');
+  let timer = null, busy = false, again = false;
+  const save = async () => {
+    timer = null;
+    if (busy) { again = true; return; }
+    busy = true; show('저장 중...');
+    const c = doc.cloneNode(true);
+    c.querySelectorAll('img[data-path]').forEach(i => i.removeAttribute('src'));
+    c.querySelectorAll('img:not([data-path])').forEach(i => { if (/^blob:/.test(i.getAttribute('src') || '')) i.remove(); });
+    const now = new Date().toISOString();
+    const { error } = await sb.from('result_reports').upsert({ routine_id: r.id, html: c.innerHTML, updated_at: now, updated_by: currentUser?.id || null, updated_by_email: currentUser?.email || null });
+    busy = false;
+    show(error ? '⚠️ 저장 실패: ' + error.message : '✅ 저장됨 ' + _rrStamp(now, currentUser?.email));
+    if (again) { again = false; save(); }
+  };
+  const later = () => { show('저장 대기...'); clearTimeout(timer); timer = setTimeout(save, 1500); };
+  doc.addEventListener('input', later);
+  w.onbeforeunload = (e) => { if (timer || busy) { e.preventDefault(); e.returnValue = ''; } };
+  w.saveWord = function () { _rrSaveWord(w, r.title).catch(e => w.alert('Word 파일을 만들지 못했어요: ' + (e && e.message ? e.message : e))); };
+  // 사진 추가 — 줄여서 report-photos에 올리고 그 칸에 넣은 뒤 저장
+  w.addPhotos = async function (input) {
+    const box = input.closest('.pbox').querySelector('.pimgs');
+    const files = Array.from(input.files); input.value = '';
+    for (const f of files) {
+      const im = w.document.createElement('img'); im.style.opacity = '0.4'; im.src = URL.createObjectURL(f); box.appendChild(im);
+      show('사진 올리는 중...');
+      try {
+        const b = await _rrShrink(w, f);
+        const path = `${r.id}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const { error } = await sb.storage.from('report-photos').upload(path, b, { contentType: 'image/jpeg' });
+        if (error) throw error;
+        im.setAttribute('data-path', path);
+        await _rrSignImgs(box); im.style.opacity = '';
+      } catch (e) { im.remove(); w.alert('사진을 올리지 못했어요: ' + (e && e.message ? e.message : e)); }
+    }
+    later();
+  };
+  // 처음 내용으로 — 저장된 보고서와 사진을 지우고 앱 데이터로 새로 만든 문서를 보여 줌
+  w.resetReport = async function () {
+    if (!w.confirm('저장된 내용(고친 글·넣은 사진)을 지우고 앱 데이터로 새로 만들까요?\n다른 관리자가 고친 내용도 함께 지워지고 되돌릴 수 없어요.')) return;
+    clearTimeout(timer); timer = null;
+    const { error } = await sb.from('result_reports').delete().eq('routine_id', r.id);
+    if (error) return w.alert('지우지 못했어요: ' + error.message);
+    const { data: files } = await sb.storage.from('report-photos').list(String(r.id), { limit: 1000 });
+    if (files && files.length) await sb.storage.from('report-photos').remove(files.map(f => `${r.id}/${f.name}`));
+    w.onbeforeunload = null;
+    await _rrMount(w, r, freshHtml, null);
+  };
+}
 async function openResultReport(routineId) {
   const r = routineRows.find(x => x.id === routineId); if (!r) return;
   // 팝업 차단을 피하려고 클릭 직후 먼저 창을 열고, 데이터를 모은 뒤 내용을 채움
@@ -3016,19 +3107,10 @@ async function openResultReport(routineId) {
     // 소감 = 예전 「느낀 점」 + 지금 「끗짱에게 한마디」(2026-12-24 설문 개편)
     surveys.forEach(x => [x.feeling, x.letter].forEach(v => { const t = (v || '').trim(); if (t && !reviews.includes(t)) reviews.push(t); }));
     const html = buildResultReportHtml(r, members, list.filter(c => memberIds.has(c.user_id)), interactions, reviews, surveys);
-    w.document.open(); w.document.write(html); w.document.close();
-    // Word로 저장 — 지금 화면의 문서(고친 내용·넣은 사진 포함)를 .docx로 내려받음
-    w.saveWord = function () { _rrSaveWord(w, r.title).catch(e => w.alert('Word 파일을 만들지 못했어요: ' + (e && e.message ? e.message : e))); };
-    // 사진 추가(문서 안 인라인 핸들러가 부름) — 이미지를 읽어 그 칸에 넣음
-    w.addPhotos = function (input) {
-      const box = input.closest('.pbox').querySelector('.pimgs');
-      Array.from(input.files).forEach(f => {
-        const fr = new w.FileReader();
-        fr.onload = () => { const im = w.document.createElement('img'); im.src = fr.result; box.appendChild(im); };
-        fr.readAsDataURL(f);
-      });
-      input.value = '';
-    };
+    // 서버에 저장된 보고서가 있으면 그 내용(고친 글·사진)으로 보여 줌(2026-12-30, 마이그레이션 2026-12-30a)
+    const { data: saved, error: svErr } = await sb.from('result_reports').select('html,updated_at,updated_by_email').eq('routine_id', r.id).maybeSingle();
+    if (svErr) throw svErr;
+    await _rrMount(w, r, html, saved);
   } catch (e) {
     w.document.open(); w.document.write('<p style="font-family:sans-serif;padding:24px;">결과보고서를 만들지 못했어요: ' + _rrEsc(e && e.message ? e.message : e) + '</p>'); w.document.close();
   }
