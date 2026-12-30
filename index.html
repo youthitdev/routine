@@ -3418,7 +3418,7 @@ function renderCenters() {
   const pc = window.matchMedia(_PC_MQ).matches;
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const item = c => {
-    const inner = `<span class="hc-nm">${esc(c.name)}</span>${c.routine_count ? `<span class="hc-n">한끗루틴 ${c.routine_count}회</span>` : ''}`;
+    const inner = `<span class="hc-nm">${esc(c.name)}</span>${c.routine_count ? `<span class="hc-n">${c.routine_count}회</span>` : ''}`;
     return /^https?:\/\//i.test(c.link_url || '') ? `<a class="hc-it" href="${esc(c.link_url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="hc-it">${inner}</div>`;
   };
   const one = list.map(item).join('');
