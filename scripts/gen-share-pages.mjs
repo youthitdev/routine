@@ -16,7 +16,8 @@ const SB_URL = (html.match(/const SB_URL = '([^']+)'/) || [])[1];
 const SB_KEY = (html.match(/const SB_KEY = '([^']+)'/) || [])[1];
 if (!SB_URL || !SB_KEY) throw new Error('index.html에서 SB_URL/SB_KEY를 찾지 못했어요');
 
-const res = await fetch(`${SB_URL}/rest/v1/routines?select=*&order=id.asc`, {
+// 비로그인(anon)은 routines의 정해진 칸만 읽을 수 있어서(2026-12-11~) select=*는 401 — 쓰는 칸만 골라 읽음
+const res = await fetch(`${SB_URL}/rest/v1/routines?select=id,title,emoji,description,start_date,end_date,partner_org,recruit_end_date,status,archived,cover_image_url&order=id.asc`, {
   headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
 });
 if (!res.ok) throw new Error(`루틴 목록을 읽지 못했어요: ${res.status} ${await res.text()}`);
