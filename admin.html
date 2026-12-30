@@ -2754,11 +2754,16 @@ function _rrDT(iso) {
 // 순수 함수: 데이터 → 보고서 HTML (표시용 문서 전체). certs/participants는 호출부에서 모아서 넘김
 function _rrNum(i) { // ❶~❿, ⓫~⓴, 그 뒤는 (21)
   if (i < 10) return String.fromCharCode(0x2776 + i);
-  if (i < 20) return String.fromCharCode(0x246B + i - 10);
+  if (i < 20) return String.fromCharCode(0x24EB + i - 10);
   return `(${i + 1})`;
 }
-function buildResultReportHtml(r, members, certs, interactions, reviews, surveys) {
+// 후기·한마디 칸(번호 매김, 비었으면 노란 입력칸) — 결과보고서에서 「참가자 후기·소감」·「끗짱에게 한마디」 따로(2026-12-30)
+function _rrOpin(title, list) {
+  return `<div class="opin"><div class="h">${title}</div><div class="b${list.length ? '' : ' hint'}">${list.length ? list.map((t, i) => `<div style="margin:0 0 10px;">${_rrNum(i)} ${_rrEsc(t).replace(/\r?\n/g, '<br>')}</div>`).join('') : '❶ <br>❷ <br>❸ '}</div></div>`;
+}
+function buildResultReportHtml(r, members, certs, interactions, reviews, surveys, letters) {
   reviews = reviews || [];
+  letters = letters || [];
   // 만족도 조사(routine_surveys) 자동 집계 — 4·5점을 「그렇다」로 봄, 평균은 5점 만점 소수 한 자리(2026-12-22)
   surveys = surveys || [];
   const svN = surveys.length;
@@ -2832,7 +2837,8 @@ ${photoBox('')}
 <div class="sub">- ${svF(svSat && svSat.pct, 4)}%가 ‘한끗루틴’ 참여에 만족한다고 응답: 평균 ${svF(svSat && svSat.avg, 3)}점</div>
 <div class="sub">- ${svF(svRej && svRej.pct, 4)}%가 ‘한끗루틴’ 재참여를 희망한다고 응답: 평균 ${svF(svRej && svRej.avg, 3)}점</div>
 ${svN ? '<div class="note">*5점 만점, 4점 이상을 긍정 응답으로 집계</div>' : ''}
-<div class="opin"><div class="h">참가자 후기·소감</div><div class="b${reviews.length ? '' : ' hint'}">${reviews.length ? reviews.map((t, i) => `<div style="margin:0 0 10px;">${_rrNum(i)} ${_rrEsc(t).replace(/\r?\n/g, '<br>')}</div>`).join('') : '❶ <br>❷ <br>❸ '}</div></div>
+${_rrOpin('참가자 후기·소감', reviews)}
+${_rrOpin('끗짱에게 한마디', letters)}
 <p style="text-align:center;margin-top:28px;font-size:12px;">본 보고서는 유스보이스와 협업 센터가 함께 만든 변화를 바탕으로 제작·제공되었습니다.</p>
 </div></body></html>`;
 }
@@ -3104,9 +3110,13 @@ async function openResultReport(routineId) {
     // 만족도 조사 응답 — 점수 집계 + 「느낀 점」은 후기 뒤에 소감으로 이어 붙임(이름은 싣지 않음)
     const { data: svRows } = await sb.from('routine_surveys').select('user_id,satisfaction,interest,rejoin,feeling,letter,created_at').eq('routine_id', r.id).order('created_at', { ascending: true });
     const surveys = (svRows || []).filter(x => memberIds.has(x.user_id));
-    // 소감 = 예전 「느낀 점」 + 지금 「끗짱에게 한마디」(2026-12-24 설문 개편)
-    surveys.forEach(x => [x.feeling, x.letter].forEach(v => { const t = (v || '').trim(); if (t && !reviews.includes(t)) reviews.push(t); }));
-    const html = buildResultReportHtml(r, members, list.filter(c => memberIds.has(c.user_id)), interactions, reviews, surveys);
+    // 후기·소감 = 커뮤니티 후기 글 + 예전 설문 「느낀 점」 / 끗짱에게 한마디 = 지금 설문 「끗짱에게 한마디」(2026-12-24 설문 개편) — 칸을 나눔(2026-12-30)
+    const letters = [];
+    surveys.forEach(x => {
+      const f = (x.feeling || '').trim(); if (f && !reviews.includes(f)) reviews.push(f);
+      const l = (x.letter || '').trim(); if (l && !letters.includes(l) && !reviews.includes(l)) letters.push(l);
+    });
+    const html = buildResultReportHtml(r, members, list.filter(c => memberIds.has(c.user_id)), interactions, reviews, surveys, letters);
     // 서버에 저장된 보고서가 있으면 그 내용(고친 글·사진)으로 보여 줌(2026-12-30, 마이그레이션 2026-12-30a)
     const { data: saved, error: svErr } = await sb.from('result_reports').select('html,updated_at,updated_by_email').eq('routine_id', r.id).maybeSingle();
     if (svErr) throw svErr;
