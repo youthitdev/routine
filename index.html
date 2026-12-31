@@ -735,7 +735,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <button class="role-btn" id="roleBtnKk" onclick="selectSignupRole('kkutjjang')">💪 끗짱</button>
       </div>
       <div id="kkHint" style="display:none;font-size:11px;color:rgba(255,255,255,0.55);margin:-4px 0 10px;line-height:1.5;">끗짱은 관리자 승인 후 이용할 수 있어요.<br>학교밖센터 담당자 등 참관은 끗짱으로 가입하면 관리자가 참관으로 지정해 드려요.</div>
-      <input type="text" id="signupName" class="auth-input" placeholder="닉네임 (앱에서 사용할 이름)">
+      <input type="text" id="signupName" class="auth-input" placeholder="닉네임 (앱에서 사용할 이름, 10자까지)" maxlength="10">
       <input type="text" id="signupRealName" class="auth-input" placeholder="이름 (실명)">
       <div class="rn-hint" id="signupRealNameHint" style="font-size:11.5px;color:rgba(255,255,255,0.7);margin:-4px 2px 10px;text-align:left;line-height:1.5;">리워드 받을 때 필요하니 실명으로 적어 주세요.</div>
       <div class="date-field-wrap" id="signupBirthWrap">
@@ -864,7 +864,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <button class="role-btn" id="cpRoleKk" onclick="selectCpRole('kkutjjang')">💪 끗짱</button>
       </div>
       <div id="cpKkHint" style="display:none;font-size:11px;color:rgba(255,255,255,0.55);margin:-4px 0 10px;line-height:1.5;">끗짱은 관리자 승인 후 이용할 수 있어요.<br>학교밖센터 담당자 등 참관은 끗짱으로 가입하면 관리자가 참관으로 지정해 드려요.</div>
-      <input type="text" id="cpName" class="auth-input" placeholder="닉네임 (앱에서 사용할 이름)">
+      <input type="text" id="cpName" class="auth-input" placeholder="닉네임 (앱에서 사용할 이름, 10자까지)" maxlength="10">
       <input type="text" id="cpRealName" class="auth-input" placeholder="이름 (실명)">
       <div class="rn-hint" id="cpRealNameHint" style="font-size:11.5px;color:rgba(255,255,255,0.7);margin:-4px 2px 10px;text-align:left;line-height:1.5;">리워드 받을 때 필요하니 실명으로 적어 주세요.</div>
       <div class="date-field-wrap" id="cpBirthWrap">
@@ -2669,6 +2669,16 @@ function _realNameLooksOff(realName, nick) {
   const r = (realName || '').replace(/\s/g, '');
   return !/^[가-힣]{2,}$/.test(r) || r === (nick || '').replace(/\s/g, '');
 }
+// 닉네임 중복 막기(2026-12-31b) — 띄어쓰기·영문 대소문자는 무시하고 비교, 자기 자신은 뺌. 최종 판단은 서버(trg_guard_nickname_unique)
+const NICK_MAX = 10;
+const NICK_TAKEN_MSG = '이미 다른 사람이 쓰고 있는 닉네임이에요. 다른 닉네임을 적어 주세요.';
+function _nickKey(s) { return String(s || '').replace(/\s/g, '').toLowerCase(); }
+function _isNickTakenErr(err) { return /이미 다른 사람이 쓰고 있는 닉네임/.test((err && err.message) || ''); }
+// true=사용 가능, false=사용 중, null=확인 못 함(그때는 서버가 저장할 때 다시 막음)
+async function _nickAvailable(name) {
+  try { const { data, error } = await sb.rpc('nickname_available', { p_name: name }); return error ? null : data === true; }
+  catch (e) { return null; }
+}
 function _confirmRealName(realName, nick) {
   if (!_realNameLooksOff(realName, nick)) return Promise.resolve(true);
   return new Promise(resolve => {
@@ -2708,6 +2718,7 @@ async function doSignup() {
   // 필수 — 끗짱(성인, 기관을 통해 이미 확인된 사람)은 현장 가입 편의를 위해 선택사항으로
   // 뺌(QA 요청: 9/21 행사에서 끗짱 가입이 번거롭지 않아야 함)
   if (!name || !realName || !email || !pw || !phone) return showAuthMsg('모든 항목을 입력해주세요');
+  if (name.length > NICK_MAX) return showAuthMsg(`닉네임은 ${NICK_MAX}자까지 적을 수 있어요`);
   if (isYouth && (!birthDate || !sido || !sigugun)) return showAuthMsg('모든 항목을 입력해주세요');
   if (!agreePrivacy || (isYouth && !agreeAge)) return showAuthMsg('필수 동의 항목에 체크해주세요');
   if (isYouth) {
@@ -2717,6 +2728,7 @@ async function doSignup() {
   }
   if (pw.length < 6) return showAuthMsg('비밀번호는 6자 이상이어야 해요');
   if (isYouth && !schoolStatus) return showAuthMsg('재학 상태를 선택해주세요');
+  if ((await _nickAvailable(name)) === false) return showAuthMsg(NICK_TAKEN_MSG);
   if (!(await _confirmRealName(realName, name))) return showAuthMsg('');
   showAuthMsg('가입 중...');
   const { error } = await sb.auth.signUp({
@@ -2728,7 +2740,8 @@ async function doSignup() {
       marketing_agreed: agreeMarketing,
     } }
   });
-  if (error) showAuthMsg('⚠️ ' + error.message);
+  // 같은 닉네임으로 동시에 가입하면 서버가 한 명만 받음 → 가입 실패가 닉네임 때문이면 안내 문구로
+  if (error) showAuthMsg(_isNickTakenErr(error) || (/database error/i.test(error.message) && (await _nickAvailable(name)) === false) ? NICK_TAKEN_MSG : '⚠️ ' + error.message);
   else { sessionStorage.setItem('hankkut_just_signed_up', '1'); sessionStorage.setItem('hk_impact_required', '1'); showAuthMsg('✅ 가입 완료! 자동 로그인 중...'); }
 }
 
@@ -2894,6 +2907,7 @@ async function submitCompleteProfile() {
   const isYouthCp = cpRole === 'youth';
   // doSignup()과 동일한 이유(QA 요청) — 끗짱은 생년월일/거주지역/만14세 동의가 선택사항
   if (!name || !realName || !phone || !contactEmail) return msg('모든 항목을 입력해주세요');
+  if (name.length > NICK_MAX) return msg(`닉네임은 ${NICK_MAX}자까지 적을 수 있어요`);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) return msg('이메일 주소를 확인해주세요');
   if (isYouthCp && (!birthDate || !sido || !sigugun)) return msg('모든 항목을 입력해주세요');
   if (!agreePrivacy || (isYouthCp && !agreeAge)) return msg('필수 동의 항목에 체크해주세요');
@@ -2902,6 +2916,8 @@ async function submitCompleteProfile() {
     if (age < 14) return msg('만 14세 이상만 가입할 수 있어요');
   }
   if (isYouthCp && !schoolStatus) return msg('재학 상태를 선택해주세요');
+  // 카카오·애플·구글에서 받아온 닉네임이 이미 쓰이고 있으면 여기서 바꾸게 함
+  if ((await _nickAvailable(name)) === false) return msg(NICK_TAKEN_MSG);
   const _pf = document.getElementById('cpRealName').dataset.prefill || '';
   if (!(_pf && realName === _pf.trim()) && !(await _confirmRealName(realName, name))) return msg('');
   msg('저장 중...');
@@ -2917,7 +2933,7 @@ async function submitCompleteProfile() {
   // (email 가입 폴백과 동일한 예외 — 서버 guard_kkutjjang_status 트리거에도 동일 조건 있음)
   if (cpRole === 'kkutjjang') payload.kkutjjang_status = (ADMINS.includes(currentUser.email) || _todayStr() === '2026-09-21') ? 'approved' : 'pending';
   const { error } = await sb.from('profiles').update(payload).eq('id', currentUser.id);
-  if (error) return msg('⚠️ 저장 실패: ' + error.message);
+  if (error) return msg(_isNickTakenErr(error) ? NICK_TAKEN_MSG : '⚠️ 저장 실패: ' + error.message);
   sessionStorage.setItem('hankkut_just_signed_up', '1');
   sessionStorage.setItem('hk_impact_required', '1');   // 가입 직후 시작 전 마음 체크 필수
   document.getElementById('completeProfileScreen').style.display = 'none';
@@ -7876,19 +7892,23 @@ async function saveProfile() {
   if(isYouth) payload.school_status = schoolStatus||null;
   // 닉네임은 청소년만 나다움 100N으로 바꿈(2026-12-24, 서버 change_nickname이 차감·기록)
   const p = _profileState();
+  // 닉네임을 바꿀 때만 겹치는지 먼저 확인(청소년은 100N 묻기 전에) — 닉네임 그대로면 확인 안 함
+  if (nickname !== (p.name || '') && _nickKey(nickname) !== _nickKey(p.name) && (await _nickAvailable(nickname)) === false) {
+    if(btn){btn.disabled=false;btn.textContent='저장하기';} alert(NICK_TAKEN_MSG); return;
+  }
   if (isYouth && nickname !== (p.name || '')) {
     const bal = state.youth.nadaeum || 0;
     if (bal < NICK_COST) { if(btn){btn.disabled=false;btn.textContent='저장하기';} alert(`닉네임을 바꾸려면 나다움 ${NICK_COST}N이 필요해요. (지금 ${bal}N)`); return; }
     if (!confirm(`닉네임을 「${nickname}」(으)로 바꿀까요?\n나다움 ${NICK_COST}N이 차감돼요. (지금 ${bal}N → ${bal - NICK_COST}N)`)) { if(btn){btn.disabled=false;btn.textContent='저장하기';} return; }
     const { data: left, error: nErr } = await sb.rpc('change_nickname', { p_name: nickname });
-    if (nErr) { if(btn){btn.disabled=false;btn.textContent='저장하기';} alert('닉네임을 바꾸지 못했어요: ' + nErr.message); return; }
+    if (nErr) { if(btn){btn.disabled=false;btn.textContent='저장하기';} alert(_isNickTakenErr(nErr) ? NICK_TAKEN_MSG : '닉네임을 바꾸지 못했어요: ' + nErr.message); return; }
     state.youth.nadaeum = typeof left === 'number' ? left : bal - NICK_COST;
     try { renderNadaeum(); } catch (e) {}
   }
   if (isYouth) delete payload.name;
   const { error } = await sb.from('profiles').update(payload).eq('id', currentUser.id);
   if(btn){btn.disabled=false;btn.textContent='저장하기';}
-  if(error){alert('저장 실패: '+error.message);return;}
+  if(error){alert(_isNickTakenErr(error) ? NICK_TAKEN_MSG : '저장 실패: '+error.message);return;}
   p.name=nickname; p.birthDate=birth||null; p.phone=phone||''; p.regionSido=sido||''; p.regionSigugun=sigugun||''; p.affiliation=affiliation||'';
   if(isYouth) p.schoolStatus=schoolStatus||null;
   save();

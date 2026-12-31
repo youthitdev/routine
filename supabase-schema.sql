@@ -9232,3 +9232,75 @@ DROP POLICY IF EXISTS "home_popups_admin_delete" ON home_popups;
 CREATE POLICY "home_popups_admin_delete" ON home_popups FOR DELETE USING (is_admin());
 GRANT SELECT ON home_popups TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON home_popups TO authenticated;
+
+-- (2026-12-31 실행 완료 — 실행 때 겹치는 닉네임 3개·6명, 그대로 둠. 시험 SQL 6개 항목 통과)
+-- ════════ 2026-12-31b: 닉네임 중복 막기
+-- · 비교 기준: 띄어쓰기·영문 대소문자 무시(nick_key), 자기 자신은 뺌
+-- · 추가 정보를 아직 안 낸 계정(real_name 비어 있음 = 카카오·애플·구글 첫 로그인 직후)은 "사용 중"으로 안 침, 그 계정 자체도 검사 안 함
+-- · 이미 겹쳐 있는 닉네임은 그대로 둠: 닉네임(비교 기준)이 바뀌거나 추가 정보를 처음 낼 때만 검사 → 다른 정보만 저장하면 안 막힘
+-- · 동시에 같은 닉네임으로 저장해도 잠금(pg_advisory_xact_lock)으로 한 명만 됨
+CREATE OR REPLACE FUNCTION nick_key(t text) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$ SELECT lower(regexp_replace(coalesce(t, ''), '\s', '', 'g')) $$;
+
+CREATE INDEX IF NOT EXISTS profiles_nick_key_idx ON profiles (nick_key(name)) WHERE real_name IS NOT NULL;
+
+-- 가입 전 확인: "사용 가능(true) / 사용 중(false)"만 돌려줌. 다른 회원 정보는 안 내보냄
+CREATE OR REPLACE FUNCTION nickname_available(p_name text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT nick_key(p_name) <> '' AND NOT EXISTS (
+    SELECT 1 FROM profiles
+    WHERE real_name IS NOT NULL AND nick_key(name) = nick_key(p_name) AND id IS DISTINCT FROM auth.uid())
+$$;
+REVOKE EXECUTE ON FUNCTION nickname_available(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION nickname_available(text) TO anon, authenticated;
+
+-- 서버에서 막기: 가입(INSERT)·추가 정보 입력·닉네임 변경 모두 여기를 지남
+CREATE OR REPLACE FUNCTION guard_nickname_unique() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE k text;
+BEGIN
+  IF NEW.real_name IS NULL THEN RETURN NEW; END IF;
+  k := nick_key(NEW.name);
+  IF TG_OP = 'UPDATE' AND OLD.real_name IS NOT NULL AND k = nick_key(OLD.name) THEN RETURN NEW; END IF;
+  IF k = '' OR char_length(btrim(NEW.name)) > 10 THEN RAISE EXCEPTION '닉네임은 1~10자로 적어 주세요'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('nick:' || k));
+  IF EXISTS (SELECT 1 FROM profiles WHERE id <> NEW.id AND real_name IS NOT NULL AND nick_key(name) = k) THEN
+    RAISE EXCEPTION '이미 다른 사람이 쓰고 있는 닉네임이에요. 다른 닉네임을 적어 주세요.' USING ERRCODE = '23505';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_guard_nickname_unique ON profiles;
+CREATE TRIGGER trg_guard_nickname_unique BEFORE INSERT OR UPDATE OF name, real_name ON profiles
+  FOR EACH ROW EXECUTE FUNCTION guard_nickname_unique();
+
+-- 청소년 닉네임 변경: 겹치는지 먼저 확인하고, 겹치면 100N 차감 없이 멈춤
+CREATE OR REPLACE FUNCTION change_nickname(p_name text) RETURNS int AS $$
+DECLARE uid uuid := auth.uid(); nm text := btrim(coalesce(p_name, '')); bal int; cur text; rl text;
+BEGIN
+  IF uid IS NULL THEN RAISE EXCEPTION '로그인이 필요해요'; END IF;
+  IF length(nm) < 1 OR length(nm) > 10 THEN RAISE EXCEPTION '닉네임은 1~10자로 적어 주세요'; END IF;
+  SELECT nadaeum, name, role INTO bal, cur, rl FROM profiles WHERE id = uid FOR UPDATE;
+  IF nm = cur THEN RETURN bal; END IF;
+  IF nick_key(nm) <> nick_key(cur) AND NOT nickname_available(nm) THEN
+    RAISE EXCEPTION '이미 다른 사람이 쓰고 있는 닉네임이에요. 다른 닉네임을 적어 주세요.' USING ERRCODE = '23505';
+  END IF;
+  IF rl IS DISTINCT FROM 'youth' THEN
+    UPDATE profiles SET name = nm WHERE id = uid;
+    RETURN bal;
+  END IF;
+  IF coalesce(bal, 0) < 100 THEN RAISE EXCEPTION '나다움이 부족해요 (닉네임 변경 100N)'; END IF;
+  PERFORM _mark_nadaeum_trusted();
+  PERFORM set_config('app.nick_paid', 'true', true);
+  UPDATE profiles SET name = nm, nadaeum = nadaeum - 100 WHERE id = uid;
+  PERFORM set_config('app.nick_paid', 'false', true);
+  INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (uid, -100, '닉네임 변경');
+  RETURN bal - 100;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+REVOKE EXECUTE ON FUNCTION change_nickname(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION change_nickname(text) TO authenticated;
+
+-- 확인: 지금 겹치는 닉네임(추가 정보를 낸 계정 기준)
+SELECT count(*) AS 겹치는_닉네임_수, coalesce(sum(n), 0) AS 겹치는_사람_수
+FROM (SELECT nick_key(name), count(*) AS n FROM profiles WHERE real_name IS NOT NULL GROUP BY 1 HAVING count(*) > 1) d;
