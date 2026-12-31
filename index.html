@@ -113,9 +113,9 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 /* 아래로 스크롤하면 작아지고, 위로 올리면 돌아옴(인스타 참고, _navMiniScroll) */
 /* 천천히·부드럽게(2026-12-31 요청: 너무 빨리 바뀜) */
 .nav { transition: max-width .7s cubic-bezier(.4,0,.2,1), border-radius .7s cubic-bezier(.4,0,.2,1), background-color .7s cubic-bezier(.4,0,.2,1); }
-.nav.nav-mini { max-width: 250px; border-radius: 22px; background: rgba(255,255,255,0.88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.nav.nav-mini .nav-item { padding: 10px 0; }
-.nav.nav-mini .nav-item i { font-size: 20px; }
+.nav.nav-mini { max-width: 290px; border-radius: 24px;   /* 인스타 정도: 폭 약 80%, 높이 약 85% */ background: rgba(255,255,255,0.88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.nav.nav-mini .nav-item { padding: 12px 0; }
+.nav.nav-mini .nav-item i { font-size: 21px; }
 .nav-item span { font-size: 10px; color: #888; }
 .nav-item i { font-size: 22px; color: #888; }
 .nav-item.active i, .nav-item.active span { color: #2E33BC; }
