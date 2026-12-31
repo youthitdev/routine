@@ -428,6 +428,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   #yiTop .yi-av { width: 38px; height: 38px; border-radius: 50%; background: #FFC93C; color: #1F2440; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
   #yiTop .yi-tools { display: flex; align-items: center; gap: 8px; }
   #yiTop .yi-btn { display: inline-flex; align-items: center; justify-content: center; padding: 7px 16px; border-radius: 12px; background: #5B66EA; color: #fff; border: 0; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px rgba(91,102,234,.28); }
+  #yiTop .yi-donate { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; border: 1.5px solid #86CC00; color: #4C7A00; background: #fff; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   #yiTop .yi-btn.ghost { background: #fff; color: #1F2440; border: 1px solid #E6E9F4; box-shadow: none; }
   #yiTop .yi-role { font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 8px; background: #EEF7DD; color: #4F7A14; }
   /* 시작 화면(파란 2초)은 PC에선 생략 — 유스-잇에서 넘어올 때 끊김 없이 */
@@ -1007,6 +1008,15 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <div style="font-size:32px;margin-bottom:12px;">🔍</div>
           <div style="font-size:14px;color:#888;">검색 결과가 없어요</div>
         </div>
+        <!-- 후원 안내(2026-12-31) — 로그인 안 한 방문자(공유 링크로 들어온 부모님·기관 담당자 등)에게만, 홈 맨 아래 -->
+        <div id="homeDonate" style="display:none;padding:8px 16px 20px;">
+          <div style="background:linear-gradient(135deg,#F3FBE4,#E6F7C8);border-radius:18px;padding:18px;display:flex;gap:14px;align-items:center;">
+            <div style="font-size:34px;line-height:1;">💚</div>
+            <div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:700;color:#1E2A0A;margin-bottom:4px;">청소년의 작은 습관을 응원해 주세요</div>
+            <div style="font-size:12px;color:#55623F;line-height:1.5;">후원은 유스보이스 후원 페이지에서<br>할 수 있어요.</div></div>
+          </div>
+          <button type="button" onclick="openDonate()" style="width:100%;margin-top:8px;padding:13px;border:none;border-radius:14px;background:#86CC00;color:#fff;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;">후원하기 ↗</button>
+        </div>
       </div>
 
       <!-- 인증 -->
@@ -1262,7 +1272,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
             <div class="menu-item install-menu-item" onclick="openInstallGuide()"><div class="menu-left"><div class="menu-icon" style="background:#f0f1fb;"><i class="ti ti-device-mobile" style="font-size:15px;color:#2E33BC;"></i></div>홈 화면에 앱 설치하기</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item" onclick="openSheet('accountSheetBg')"><div class="menu-left"><div class="menu-icon" style="background:#EAF3DE;"><i class="ti ti-lock" style="font-size:15px;color:#3B6D11;"></i></div>계정 설정</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
             <div class="menu-item" onclick="openOverlay('inquiryOverlay')"><div class="menu-left"><div class="menu-icon" style="background:#FBEAF0;"><i class="ti ti-help" style="font-size:15px;color:#993556;"></i></div>문의하기</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
-            <div class="menu-item" onclick="window.open('https://secure.donus.org/youthvoice/pay/step1_direct?dontype=25&period=pledge','_blank')"><div class="menu-left"><div class="menu-icon" style="background:#FFF3CD;"><i class="ti ti-heart" style="font-size:15px;color:#856404;"></i></div>후원하기</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
+            <div class="menu-item" onclick="openDonate()"><div class="menu-left"><div class="menu-icon" style="background:#FFF3CD;"><i class="ti ti-heart" style="font-size:15px;color:#856404;"></i></div>후원하기</div><i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;"></i></div>
           </div>
           <div id="kSwitchRoleArea"></div>
           <button style="width:100%;padding:13px;background:none;border:0.5px solid #eee;border-radius:12px;color:#aaa;font-size:13px;cursor:pointer;margin-top:4px;" onclick="doLogout()"><i class="ti ti-logout" style="font-size:13px;"></i> 로그아웃</button>
@@ -3001,12 +3011,14 @@ function loadState() {
 const PII_FIELDS = ['realName', 'birthDate', 'phone'];
 // PC 위쪽 유스-잇 메뉴의 오른쪽(내 이름 / 로그인) — 프로필이 바뀔 때마다(persistState) 다시 그림
 function _yiTopRefresh() {
+  try { _renderHomeDonate(); } catch (e) {}
   const el = document.getElementById('yiMe'); if (!el) return;
   el.className = 'yi-tools';
-  if (!currentUser) { el.innerHTML = '<button class="yi-btn ghost" type="button" onclick="_guestGoLogin()">로그인</button><button class="yi-btn" type="button" onclick="_guestGoLogin();showAuthTab(\'signup\')">가입하기</button>'; return; }
+  const donate = '<button class="yi-donate" type="button" onclick="openDonate()">💚 후원하기</button>';   // 유스-잇 위쪽 메뉴와 같게(2026-12-31)
+  if (!currentUser) { el.innerHTML = donate + '<button class="yi-btn ghost" type="button" onclick="_guestGoLogin()">로그인</button><button class="yi-btn" type="button" onclick="_guestGoLogin();showAuthTab(\'signup\')">가입하기</button>'; return; }
   const name = ((typeof _profileState === 'function' && _profileState()) || {}).name || '나';
   const role = { kkutjjang: '끗짱', observer: '참관' }[state.loginType === 'observer' ? 'observer' : state.currentRole];
-  el.innerHTML = `<a class="yi-me" href="/#profile"><span>${_escHtml(name)}님</span>${role ? `<span class="yi-role">${role}</span>` : ''}<span class="yi-av">${_escHtml(name.charAt(0))}</span></a>`;
+  el.innerHTML = donate + `<a class="yi-me" href="/#profile"><span>${_escHtml(name)}님</span>${role ? `<span class="yi-role">${role}</span>` : ''}<span class="yi-av">${_escHtml(name.charAt(0))}</span></a>`;
 }
 function persistState() {
   try { _yiTopRefresh(); } catch (e) {}
@@ -4344,7 +4356,11 @@ function toggleLike(id) {
 // ════════════════════════════════════════════════════════
 let searchOpen=false, currentFilterType='all';
 
+const DONATE_URL = 'https://secure.donus.org/youthvoice/pay/step1_direct?dontype=25&period=pledge';
+function openDonate() { window.open(DONATE_URL, '_blank'); }
+function _renderHomeDonate() { const el = document.getElementById('homeDonate'); if (el) el.style.display = currentUser ? 'none' : ''; }
 function renderRoutine() {
+  _renderHomeDonate();
   renderRoutineBanners();
   _renderHomeFinish();
   searchOpen=false; currentFilterType='all';
