@@ -3349,6 +3349,8 @@ let ntTimer = null, ntIdx = 0, ntCount = 0;
 let ntOpenIds = new Set();
 const _noticeSeen = () => { try { return Number(localStorage.getItem('hkr-notice-seen')) || 0; } catch(e) { return 0; } };
 async function loadNotices() {
+  // 2026-12-31: 홈 공지 줄을 없앤 뒤(12-24) 공지가 보이는 곳이 없어 관리자 「공지」 탭과 함께 불러오기도 멈춤. 다시 쓰려면 아래 return을 지우기
+  state.notices = []; return;
   if (!currentUser) { state.notices = []; return; }
   // 관리자는 RLS상 지난·예약 공지도 다 내려오므로, 홈에는 지금 보이는 것만 남김
   const nowIso = new Date().toISOString();

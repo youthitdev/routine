@@ -197,7 +197,6 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
     <button data-grp="people" class="tab-btn" id="tabYouthBtn" onclick="switchTab('youth')">청소년</button>
     <button data-grp="people" class="tab-btn" id="tabKkBtn" onclick="switchTab('kkutjjang')">끗짱</button>
     <button data-grp="people" class="tab-btn" id="tabObsBtn" onclick="switchTab('observer')">참관</button>
-    <button data-grp="promo" class="tab-btn" id="tabNoticeBtn" onclick="switchTab('notice')">📣 공지</button>
     <button data-grp="promo" class="tab-btn" id="tabBannerBtn" onclick="switchTab('banner')">📢 배너</button>
     <button data-grp="promo" class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 푸시 알림</button>
     <button data-grp="promo" class="tab-btn" id="tabCenterBtn" onclick="switchTab('centers')">🏫 센터</button>
@@ -1366,7 +1365,7 @@ async function loadData() {
 }
 
 // 관리 탭 묶음(2026-12-21) — 13칸을 5묶음으로. 묶음을 누르면 그 묶음에서 마지막으로 본 칸(없으면 첫 칸)을 엶
-const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["notice", "banner", "notify", "centers", "partner"], "reward": ["reward"], "ops": ["stats", "reports", "errors", "card"]};
+const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["banner", "notify", "centers", "partner"], "reward": ["reward"], "ops": ["stats", "reports", "errors", "card"]};
 const _admLastInGroup = {};
 function _admGroupOf(tab) { return Object.keys(_ADM_GROUPS).find(g => _ADM_GROUPS[g].includes(tab)) || 'routine'; }
 function switchGroup(g) { switchTab(_admLastInGroup[g] || _ADM_GROUPS[g][0]); }
@@ -1388,7 +1387,6 @@ function switchTab(tab) {
   document.getElementById('tabNotifyBtn').classList.toggle('active', tab === 'notify');
   document.getElementById('tabRewardBtn').classList.toggle('active', tab === 'reward');
   document.getElementById('tabBannerBtn').classList.toggle('active', tab === 'banner');
-  document.getElementById('tabNoticeBtn').classList.toggle('active', tab === 'notice');
   document.getElementById('tabErrBtn').classList.toggle('active', tab === 'errors');
   document.getElementById('tabCardBtn').classList.toggle('active', tab === 'card');
   document.getElementById('cardView').style.display = tab === 'card' ? 'block' : 'none';
