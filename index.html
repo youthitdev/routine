@@ -2413,6 +2413,8 @@ function populateSigugunSelect(sidoId, sigugunId){
 
 var isRecoveryFlow = /type=recovery/.test(location.hash);
 // 공유된 루틴 링크(?routine=ID)로 들어온 경우 로그인 후 해당 루틴 상세를 바로 열기 위해 기억해둠
+// 회원가입 바로가기 주소(?signup, 2026-12-31) — 인스타·카톡 홍보용. 로그인 안 한 사람만 가입 화면을 바로 엶
+var pendingSignup = /[?&]signup(=|&|$)/.test(location.search);
 var pendingRoutineId = (function(){ const m = location.search.match(/routine=(\d+)/); return m ? parseInt(m[1]) : null; })();
 // 푸시 알림 클릭(?tab=my 등)으로 들어온 경우 로그인 후 해당 탭으로 바로 이동하기 위해 기억해둠
 var pendingTab = (function(){ const m = location.search.match(/tab=(\w+)/); return m ? m[1] : null; })();
@@ -3720,7 +3722,8 @@ function _maybeShowHomePopup(tries) {
     const home = document.getElementById('page-routine');
     const main = document.getElementById('mainContent');
     const ip = document.getElementById('installPromptScreen');
-    const busy = !home || !home.classList.contains('active') || !main || main.style.display === 'none'
+    const sp = document.getElementById('splashScreen');
+    const busy = !home || !home.classList.contains('active') || !main || main.style.display === 'none' || (sp && !sp.classList.contains('hide'))
       || document.querySelector('.overlay.open, .sheet-bg.open, .success-scr.open, .complete-scr.open')
       || (ip && ip.style.display !== 'none');
     if (busy) { if (tries < 15) _maybeShowHomePopup(tries + 1); return; }
@@ -3869,6 +3872,7 @@ async function enterAsGuest() {
   applyRole('youth');
   // 홈을 한 번 더 그리고 맨 위로 — 아이폰 앱에서 로그아웃 직후 홈 위쪽이 회색으로 비어 보이다가 탭을 옮겼다 오면 돌아왔음(2026-12-29)
   if (!pendingRoutineId && !pendingPostId) { try { const hp = document.getElementById('page-routine'); if (hp && hp.classList.contains('active')) { hp.classList.remove('active'); void hp.offsetHeight; hp.classList.add('active'); renderRoutine(); _scrollHomeToTop(); } } catch (e) {} }
+  if (pendingSignup) { pendingSignup = false; _guestGoLogin(); showAuthTab('signup'); }
   // 공유 링크(?routine=번호)로 들어온 로그인 전 방문자도 그 루틴 상세를 바로 볼 수 있게(2026-12-02 요청, 보기만 — 신청은 로그인 뒤)
   if (pendingRoutineId) {
     const pid = pendingRoutineId; pendingRoutineId = null;
