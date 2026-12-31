@@ -3473,6 +3473,7 @@ async function loadBanners() {
   if (error) ({ data } = await sb.from('banners').select('*').eq('active', true).order('sort_order', { ascending: true }).limit(10));
   // 회원가입 배너(link_url='signup')는 로그인 안 한 사람에게만, 가입 이벤트 기간에만(2026-12-18)
   state.banners = (data || []).filter(b => b.link_url !== 'signup' || (!currentUser && _signupEventOn()));
+  loadHomePopups();
 }
 // 편지는 letters 테이블 실데이터 연결 — RLS(letters_select)가 보낸 사람 본인 또는
 // 그 루틴의 담당 끗짱/관리자에게만 자동으로 스코핑해줌
@@ -3682,6 +3683,97 @@ function openHomeBanner() {
     return;
   }
   window.open(b.link_url, '_blank');
+}
+
+// ── 홈 팝업(2026-12-31a, 관리자 「📣 팝업」) ─────────────────────────
+// 이미지 한 장(image) 또는 사진+글(card). 조건에 맞는 것 중 노출순서가 가장 앞선 하나만 띄움.
+// 「오늘 하루 안 보기」= 그날 안 뜸(localStorage), 「닫기」= 이번에 앱을 켜 둔 동안 안 뜸(sessionStorage)
+let _homePopupShown = false;
+async function loadHomePopups() {
+  try {
+    const { data, error } = await sb.from('home_popups').select('*').eq('active', true).order('sort_order', { ascending: true }).order('id', { ascending: false });
+    if (error) return;
+    state.popups = data || [];
+    if (!_homePopupShown) _maybeShowHomePopup(0);
+  } catch (e) {}
+}
+function _homePopupPick() {
+  const today = _todayStr();
+  const role = !currentUser ? 'guest' : (state.loginType === 'both' ? 'admin' : state.loginType);
+  return (state.popups || []).find(p => {
+    if (p.start_date && p.start_date > today) return false;
+    if (p.end_date && p.end_date < today) return false;
+    if (p.audience === 'guest' && currentUser) return false;
+    if (p.audience === 'member' && !currentUser) return false;
+    if ((p.audience === 'youth' || p.audience === 'kkutjjang') && role !== p.audience && role !== 'admin') return false;
+    if (p.link_url === 'signup' && currentUser) return false;
+    try { if (localStorage.getItem('hk_popup_hide_' + p.id) === today) return false; } catch (e) {}
+    try { if (sessionStorage.getItem('hk_popup_closed_' + p.id)) return false; } catch (e) {}
+    return true;
+  });
+}
+// 홈(루틴 목록)이 보이고 다른 창(시트·상세·축하 화면·홈 화면 추가 안내)이 없을 때만 — 아니면 조금 뒤 다시 봄
+function _maybeShowHomePopup(tries) {
+  setTimeout(() => {
+    if (_homePopupShown) return;
+    const p = _homePopupPick(); if (!p) return;
+    const home = document.getElementById('page-routine');
+    const main = document.getElementById('mainContent');
+    const ip = document.getElementById('installPromptScreen');
+    const busy = !home || !home.classList.contains('active') || !main || main.style.display === 'none'
+      || document.querySelector('.overlay.open, .sheet-bg.open, .success-scr.open, .complete-scr.open')
+      || (ip && ip.style.display !== 'none');
+    if (busy) { if (tries < 15) _maybeShowHomePopup(tries + 1); return; }
+    _homePopupShown = true;
+    _showHomePopup(p);
+  }, tries ? 2000 : 1200);
+}
+function _homePopupHtml(p) {
+  const e = _escHtml, clickable = !!p.link_url;
+  if (p.mode === 'image') {
+    return `<img src="${e(p.image_url || '')}" alt="${e(p.title || '팝업')}" ${clickable ? 'onclick="_homePopupGo()"' : ''} style="display:block;width:100%;max-height:68vh;object-fit:cover;cursor:${clickable ? 'pointer' : 'default'};">`;
+  }
+  let img = p.image_url;
+  if (!img && p.link_url && p.link_url.startsWith('routine:')) { const r = (state.routines || []).find(x => x.id === parseInt(p.link_url.slice(8))); if (r) img = r.coverImageUrl; }
+  const bg = img ? `background:#222 url('${e(img)}') center/cover;` : 'background:linear-gradient(160deg,#2E33BC,#5B5FD6);';
+  return `<div ${clickable ? 'onclick="_homePopupGo()"' : ''} style="position:relative;aspect-ratio:4/5;max-height:68vh;${bg}cursor:${clickable ? 'pointer' : 'default'};">
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.78));"></div>
+    <div style="position:absolute;left:0;right:0;bottom:0;padding:22px 20px;color:#fff;">
+      ${p.badge ? `<div style="font-size:13px;font-weight:700;color:#C6F432;margin-bottom:6px;">${e(p.badge)}</div>` : ''}
+      ${p.title ? `<div style="font-size:22px;font-weight:800;line-height:1.3;margin-bottom:6px;white-space:pre-line;word-break:keep-all;">${e(p.title)}</div>` : ''}
+      ${p.body ? `<div style="font-size:13.5px;opacity:.92;line-height:1.5;white-space:pre-line;word-break:keep-all;">${e(p.body)}</div>` : ''}
+      ${p.btn_text && clickable ? `<div style="margin-top:14px;background:#86CC00;color:#fff;text-align:center;font-weight:800;font-size:15px;padding:13px;border-radius:12px;">${e(p.btn_text)}</div>` : ''}
+    </div></div>`;
+}
+let _homePopupCur = null;
+function _showHomePopup(p) {
+  _homePopupCur = p;
+  let el = document.getElementById('homePopupBg');
+  if (!el) { el = document.createElement('div'); el.id = 'homePopupBg'; document.body.appendChild(el); }
+  el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:900;display:flex;align-items:center;justify-content:center;padding:0 28px;';
+  el.innerHTML = `<div style="width:100%;max-width:340px;border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.35);">
+    ${_homePopupHtml(p)}
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <button onclick="_closeHomePopup(true)" style="background:none;border:none;padding:15px 20px;font-size:14px;color:#666;cursor:pointer;font-family:inherit;">오늘 하루 안 보기</button>
+      <button onclick="_closeHomePopup(false)" style="background:none;border:none;padding:15px 20px;font-size:14px;font-weight:700;color:#222;cursor:pointer;font-family:inherit;">닫기</button>
+    </div></div>`;
+}
+function _closeHomePopup(today) {
+  const p = _homePopupCur;
+  if (p) {
+    try { if (today) localStorage.setItem('hk_popup_hide_' + p.id, _todayStr()); } catch (e) {}
+    try { sessionStorage.setItem('hk_popup_closed_' + p.id, '1'); } catch (e) {}
+  }
+  const el = document.getElementById('homePopupBg'); if (el) el.remove();
+}
+function _homePopupGo() {
+  const p = _homePopupCur; if (!p || !p.link_url) return;
+  _closeHomePopup(false);
+  const l = p.link_url;
+  if (l === 'shop') { if (_goRecord('shop')) return; if (!currentUser) { _guestGoLogin(); return; } openShop(); return; }
+  if (l === 'signup') { if (currentUser) return; _guestGoLogin(); showAuthTab('signup'); return; }
+  if (l.startsWith('routine:')) { const rid = parseInt(l.slice(8)); if ((state.routines || []).some(r => r.id === rid)) openRoutineDetail(rid); return; }
+  window.open(l, '_blank');
 }
 
 // ════════════════════════════════════════════════════════

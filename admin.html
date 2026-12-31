@@ -198,6 +198,7 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
     <button data-grp="people" class="tab-btn" id="tabKkBtn" onclick="switchTab('kkutjjang')">끗짱</button>
     <button data-grp="people" class="tab-btn" id="tabObsBtn" onclick="switchTab('observer')">참관</button>
     <button data-grp="promo" class="tab-btn" id="tabBannerBtn" onclick="switchTab('banner')">📢 배너</button>
+    <button data-grp="promo" class="tab-btn" id="tabPopupBtn" onclick="switchTab('popup')">📣 팝업</button>
     <button data-grp="promo" class="tab-btn" id="tabNotifyBtn" onclick="switchTab('notify')">🔔 푸시 알림</button>
     <button data-grp="promo" class="tab-btn" id="tabCenterBtn" onclick="switchTab('centers')">🏫 센터</button>
     <button data-grp="promo" class="tab-btn" id="tabPartnerBtn" onclick="switchTab('partner')">📮 협업 문의</button>
@@ -683,6 +684,68 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
   <div id="gatherView" style="display:none;"></div>
   <div id="surveyView" style="display:none;"></div>
 
+  <div id="popupView" style="display:none;">
+    <div class="chart-card" style="margin-bottom:16px;">
+      <h3 id="ppFormTitle">📣 팝업 등록</h3>
+      <div style="font-size:12px;color:#888;line-height:1.6;margin-bottom:10px;">한끗루틴 홈에 들어오면 가운데에 떠요(웹·앱 모두). 조건에 맞는 팝업이 여럿이면 노출순서가 가장 앞선 <b>하나만</b> 떠요. 아래에 「오늘 하루 안 보기」·「닫기」가 붙어요. 팝업 내용은 배너에는 따로 올리지 않아요.</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:#888;font-weight:600;">방식:</span>
+        <button type="button" class="pp-mode" data-m="image" onclick="setPopupMode('image')">🖼️ 이미지 한 장</button>
+        <button type="button" class="pp-mode" data-m="card" onclick="setPopupMode('card')">📝 사진 + 글</button>
+        <span id="ppModeNote" style="font-size:11.5px;color:#888;"></span>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+        <div style="flex:1;min-width:280px;">
+          <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;flex-wrap:wrap;">
+            <input type="url" id="ppImage" oninput="_ppPreview()" placeholder="이미지 주소 (아래 버튼으로 올리면 자동 입력)" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;flex:1;min-width:180px;">
+            <input type="file" id="ppImageFile" accept="image/*" style="display:none;" onchange="handlePopupImageUpload(event)">
+            <button type="button" onclick="document.getElementById('ppImageFile').click()" style="padding:9px 14px;background:#fff;color:#2E33BC;border:1px solid #2E33BC;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">🖼️ 이미지 업로드</button>
+          </div>
+          <div id="ppImageHint" style="font-size:11.5px;color:#888;margin:-2px 0 10px;"></div>
+          <div id="ppCardFields">
+            <input type="text" id="ppBadge" oninput="_ppPreview()" maxlength="30" placeholder="윗줄 작은 글씨 (선택, 예: 1월 루틴 모집 · 1/11 마감)" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;width:100%;box-sizing:border-box;margin-bottom:8px;">
+            <textarea id="ppTitle" rows="2" oninput="_ppPreview()" maxlength="40" placeholder="제목 (예: 💪 이불 탈출 오운완! 루틴) — Enter로 줄바꿈" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;width:100%;box-sizing:border-box;margin-bottom:8px;resize:vertical;"></textarea>
+            <textarea id="ppBody" rows="3" oninput="_ppPreview()" maxlength="80" placeholder="설명 (선택, 2~3줄 권장)" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;width:100%;box-sizing:border-box;margin-bottom:8px;resize:vertical;"></textarea>
+            <input type="text" id="ppBtn" oninput="_ppPreview()" maxlength="20" placeholder="버튼 문구 (예: 참여 신청하기 →) — 연결할 곳이 있을 때만 보여요" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;width:100%;box-sizing:border-box;margin-bottom:8px;">
+          </div>
+          <div style="font-size:12px;color:#888;font-weight:600;margin:6px 0;">누르면 갈 곳</div>
+          <select id="ppLinkSelect" onchange="onPopupLinkSelect(this.value)" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;width:100%;margin-bottom:8px;"></select>
+          <input type="url" id="ppLinkUrl" oninput="_ppPreview()" placeholder="외부 링크 주소 (https://…)" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;width:100%;box-sizing:border-box;margin-bottom:10px;display:none;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+            <span style="font-size:12px;color:#888;font-weight:600;">보여 줄 사람</span>
+            <select id="ppAudience" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;">
+              <option value="all">모두</option><option value="guest">로그인 안 한 사람</option><option value="member">로그인한 사람</option><option value="youth">청소년</option><option value="kkutjjang">끗짱</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+            <span style="font-size:12px;color:#888;font-weight:600;">기간</span>
+            <input type="date" id="ppStart" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;"> ~ <input type="date" id="ppEnd" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;">
+            <span style="font-size:11px;color:#aaa;">비우면 제한 없음 · 끝나는 날까지 보여요</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+            <span style="font-size:12px;color:#888;font-weight:600;">노출순서</span>
+            <input type="number" id="ppOrder" value="0" style="padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;width:90px;">
+            <span style="font-size:11px;color:#aaa;">작은 숫자가 먼저</span>
+          </div>
+          <button id="ppSubmitBtn" onclick="submitPopup()" style="padding:9px 16px;background:#2E33BC;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">등록하기</button>
+          <button id="ppCancelBtn" onclick="cancelEditPopup()" style="display:none;padding:9px 16px;background:#fff;color:#666;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">수정 취소</button>
+        </div>
+        <div>
+          <div style="font-size:12px;color:#888;margin-bottom:6px;">미리보기 <span style="color:#aaa;">(휴대폰 홈에서 보이는 모습)</span></div>
+          <div style="width:300px;background:#555;border-radius:18px;padding:30px 14px;"><div id="ppPreview"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>팝업 목록</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th></th><th>방식</th><th>제목</th><th>보여 줄 사람</th><th>기간</th><th>갈 곳</th><th>순서</th><th>상태</th><th></th></tr></thead>
+          <tbody id="popupListBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
   <div id="bannerView" style="display:none;">
     <div class="chart-card" style="margin-bottom:16px;">
       <h3>📢 배너 등록</h3>
@@ -1365,7 +1428,7 @@ async function loadData() {
 }
 
 // 관리 탭 묶음(2026-12-21) — 13칸을 5묶음으로. 묶음을 누르면 그 묶음에서 마지막으로 본 칸(없으면 첫 칸)을 엶
-const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["banner", "notify", "centers", "partner"], "reward": ["reward"], "ops": ["stats", "reports", "errors", "card"]};
+const _ADM_GROUPS = {"routine": ["routine", "survey", "gather"], "people": ["youth", "kkutjjang", "observer"], "promo": ["banner", "popup", "notify", "centers", "partner"], "reward": ["reward"], "ops": ["stats", "reports", "errors", "card"]};
 const _admLastInGroup = {};
 function _admGroupOf(tab) { return Object.keys(_ADM_GROUPS).find(g => _ADM_GROUPS[g].includes(tab)) || 'routine'; }
 function switchGroup(g) { switchTab(_admLastInGroup[g] || _ADM_GROUPS[g][0]); }
@@ -1387,6 +1450,8 @@ function switchTab(tab) {
   document.getElementById('tabNotifyBtn').classList.toggle('active', tab === 'notify');
   document.getElementById('tabRewardBtn').classList.toggle('active', tab === 'reward');
   document.getElementById('tabBannerBtn').classList.toggle('active', tab === 'banner');
+  document.getElementById('tabPopupBtn').classList.toggle('active', tab === 'popup');
+  document.getElementById('popupView').style.display = tab === 'popup' ? 'block' : 'none';
   document.getElementById('tabErrBtn').classList.toggle('active', tab === 'errors');
   document.getElementById('tabCardBtn').classList.toggle('active', tab === 'card');
   document.getElementById('cardView').style.display = tab === 'card' ? 'block' : 'none';
@@ -1401,7 +1466,7 @@ function switchTab(tab) {
   document.getElementById('obsFilters').style.display = tab === 'observer' ? 'flex' : 'none';
   document.getElementById('routineFilters').style.display = tab === 'routine' ? 'flex' : 'none';
   document.getElementById('routineCreateView').style.display = tab === 'routine' ? 'block' : 'none';
-  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'card' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'notice' || tab === 'errors' || tab === 'reports' || tab === 'gather' || tab === 'survey' || tab === 'centers' || tab === 'partner') ? 'none' : 'block';
+  document.getElementById('tableWrap').style.display = (tab === 'stats' || tab === 'card' || tab === 'notify' || tab === 'reward' || tab === 'banner' || tab === 'popup' || tab === 'notice' || tab === 'errors' || tab === 'reports' || tab === 'gather' || tab === 'survey' || tab === 'centers' || tab === 'partner') ? 'none' : 'block';
   document.getElementById('statsView').style.display = tab === 'stats' ? 'block' : 'none';
   document.getElementById('notifyView').style.display = tab === 'notify' ? 'block' : 'none';
   document.getElementById('rewardView').style.display = tab === 'reward' ? 'block' : 'none';
@@ -1418,6 +1483,7 @@ function switchTab(tab) {
   else if (tab === 'notify') renderNotifyView();
   else if (tab === 'reward') renderRewardView();
   else if (tab === 'banner') renderBannerView();
+  else if (tab === 'popup') renderPopupView();
   else if (tab === 'centers') renderCenterView();
   else if (tab === 'partner') renderPartnerView();
   else if (tab === 'notice') renderNoticeView();
@@ -3684,6 +3750,183 @@ function _showBannerImagePreview(url) {
   if (!url) { wrap.style.display = 'none'; return; }
   document.getElementById('bnImagePreview').src = url;
   wrap.style.display = '';
+}
+// ── 홈 팝업(2026-12-31a) — index.html의 _homePopupHtml과 같은 모양으로 미리보기 ─────────
+let popupRows = [], editingPopupId = null, ppMode = 'card';
+const PP_AUD_LABEL = { all: '모두', guest: '로그인 안 한 사람', member: '로그인한 사람', youth: '청소년', kkutjjang: '끗짱' };
+function _ppEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+async function renderPopupView() {
+  const { data, error } = await sb.from('home_popups').select('*').order('sort_order', { ascending: true }).order('id', { ascending: false });
+  if (error) { document.getElementById('popupListBody').innerHTML = `<tr class="empty-row"><td colspan="9">불러오지 못했어요: ${_ppEsc(error.message)}</td></tr>`; return; }
+  popupRows = data || [];
+  const sel = document.getElementById('ppLinkSelect'), cur = sel.value;
+  sel.innerHTML = '<option value="">없음 (누르지 않는 팝업)</option><option value="shop">🎁 상점 (나다움 포인트 교환)</option><option value="signup">📝 회원가입 (로그인 안 한 사람에게만 보임)</option><option value="__url">🔗 외부 링크 직접 입력</option>'
+    + routineRows.filter(r => !r.archived).map(r => `<option value="routine:${r.id}">🌱 ${_ppEsc(r.title)} (${R_STATUS_LABEL[r.status] || r.status})</option>`).join('');
+  sel.value = cur;
+  if (!editingPopupId) setPopupMode(ppMode);
+  renderPopupList();
+  _ppPreview();
+}
+function _ppLinkLabel(l) {
+  if (!l) return '-';
+  if (l === 'shop') return '🎁 상점';
+  if (l === 'signup') return '📝 회원가입';
+  if (l.startsWith('routine:')) { const r = routineRows.find(x => x.id === parseInt(l.slice(8))); return '🌱 ' + (r ? _ppEsc(r.title) : '(삭제된 루틴)'); }
+  return `<a href="${_ppEsc(l)}" target="_blank" style="color:#2E33BC;">외부 링크</a>`;
+}
+function _ppStatus(p) {
+  const t = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  if (!p.active) return ['꺼짐', '#f5f5f5', '#aaa'];
+  if (p.start_date && p.start_date > t) return ['예정', '#FFF6E0', '#9A6B00'];
+  if (p.end_date && p.end_date < t) return ['기간 끝남', '#f5f5f5', '#aaa'];
+  return ['보이는 중', '#EAF3DE', '#3B6D11'];
+}
+function renderPopupList() {
+  const b = 'padding:5px 10px;background:#fff;border-radius:8px;font-size:11px;cursor:pointer;';
+  document.getElementById('popupListBody').innerHTML = popupRows.length ? popupRows.map(p => {
+    const [st, bg, fg] = _ppStatus(p);
+    return `<tr>
+      <td>${p.image_url ? `<img src="${_ppEsc(p.image_url)}" style="width:40px;height:50px;object-fit:cover;border-radius:6px;display:block;">` : ''}</td>
+      <td style="white-space:nowrap;">${p.mode === 'image' ? '🖼️ 이미지' : '📝 사진+글'}</td>
+      <td style="white-space:pre-line;">${_ppEsc(p.title || '(제목 없음)')}</td>
+      <td style="white-space:nowrap;">${PP_AUD_LABEL[p.audience] || p.audience}</td>
+      <td style="white-space:nowrap;font-size:12px;">${p.start_date || '처음부터'} ~ ${p.end_date || '계속'}</td>
+      <td>${_ppLinkLabel(p.link_url)}</td>
+      <td>${p.sort_order}</td>
+      <td><span class="pill" style="background:${bg};color:${fg};white-space:nowrap;">${st}</span></td>
+      <td style="white-space:nowrap;">
+        <button onclick="startEditPopup(${p.id})" style="${b}color:#2E33BC;border:1px solid #c7cbf5;">수정</button>
+        <button onclick="togglePopupActive(${p.id},${!p.active})" style="${b}color:#666;border:1px solid #ddd;">${p.active ? '끄기' : '켜기'}</button>
+        <button onclick="deletePopup(${p.id})" style="${b}color:#c00;border:1px solid #f0c0c0;">삭제</button>
+      </td></tr>`;
+  }).join('') : `<tr class="empty-row"><td colspan="9">등록된 팝업이 없어요</td></tr>`;
+}
+function setPopupMode(m) {
+  ppMode = m;
+  document.querySelectorAll('.pp-mode').forEach(b => {
+    const on = b.dataset.m === m;
+    b.style.cssText = `padding:8px 14px;border-radius:10px;font-size:13px;font-weight:${on ? 700 : 500};cursor:pointer;border:${on ? '1.5px solid #2E33BC' : '1px solid #ddd'};background:${on ? '#F0F1FB' : '#fff'};color:${on ? '#2E33BC' : '#555'};`;
+  });
+  document.getElementById('ppCardFields').style.display = m === 'card' ? '' : 'none';
+  document.getElementById('ppModeNote').textContent = m === 'image' ? '캔바 등에서 만든 이미지를 그대로 띄워요(세로 4:5 권장, 예: 1080×1350). 글자는 이미지 안에 넣어 주세요.' : '사진 위에 글을 얹어 자동으로 꾸며요. 사진을 안 올리고 루틴을 연결하면 그 루틴의 대표 사진을 써요.';
+  _ppPreview();
+}
+function onPopupLinkSelect(v) {
+  const u = document.getElementById('ppLinkUrl');
+  u.style.display = v === '__url' ? '' : 'none';
+  if (v !== '__url') u.value = '';
+  _ppPreview();
+}
+function _ppLink() {
+  const v = document.getElementById('ppLinkSelect').value;
+  return v === '__url' ? document.getElementById('ppLinkUrl').value.trim() : v;
+}
+function _ppData() {
+  return {
+    mode: ppMode,
+    image_url: document.getElementById('ppImage').value.trim() || null,
+    badge: ppMode === 'card' ? (document.getElementById('ppBadge').value.trim() || null) : null,
+    title: document.getElementById('ppTitle').value.trim() || null,
+    body: ppMode === 'card' ? (document.getElementById('ppBody').value.trim() || null) : null,
+    btn_text: ppMode === 'card' ? (document.getElementById('ppBtn').value.trim() || null) : null,
+    link_url: _ppLink() || null,
+    audience: document.getElementById('ppAudience').value,
+    start_date: document.getElementById('ppStart').value || null,
+    end_date: document.getElementById('ppEnd').value || null,
+    sort_order: parseInt(document.getElementById('ppOrder').value) || 0,
+  };
+}
+function _ppPreview() {
+  const p = _ppData(), e = _ppEsc, click = !!p.link_url;
+  let inner;
+  if (p.mode === 'image') {
+    inner = p.image_url ? `<img src="${e(p.image_url)}" style="display:block;width:100%;">` : `<div style="aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:13px;background:#f5f5f5;">이미지를 올려 주세요</div>`;
+  } else {
+    let img = p.image_url;
+    if (!img && p.link_url && p.link_url.startsWith('routine:')) { const r = routineRows.find(x => x.id === parseInt(p.link_url.slice(8))); if (r) img = r.coverImageUrl; }
+    const bg = img ? `background:#222 url('${e(img)}') center/cover;` : 'background:linear-gradient(160deg,#2E33BC,#5B5FD6);';
+    inner = `<div style="position:relative;aspect-ratio:4/5;${bg}">
+      <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.78));"></div>
+      <div style="position:absolute;left:0;right:0;bottom:0;padding:18px 16px;color:#fff;">
+        ${p.badge ? `<div style="font-size:11.5px;font-weight:700;color:#C6F432;margin-bottom:5px;">${e(p.badge)}</div>` : ''}
+        ${p.title ? `<div style="font-size:19px;font-weight:800;line-height:1.3;margin-bottom:5px;white-space:pre-line;word-break:keep-all;">${e(p.title)}</div>` : ''}
+        ${p.body ? `<div style="font-size:12px;opacity:.92;line-height:1.5;white-space:pre-line;word-break:keep-all;">${e(p.body)}</div>` : ''}
+        ${p.btn_text && click ? `<div style="margin-top:12px;background:#86CC00;text-align:center;font-weight:800;font-size:13.5px;padding:11px;border-radius:10px;">${e(p.btn_text)}</div>` : ''}
+      </div></div>`;
+  }
+  document.getElementById('ppPreview').innerHTML = `<div style="border-radius:18px;overflow:hidden;background:#fff;">${inner}
+    <div style="display:flex;justify-content:space-between;padding:12px 16px;font-size:12.5px;"><span style="color:#666;">오늘 하루 안 보기</span><b style="color:#222;">닫기</b></div></div>`;
+  const hint = document.getElementById('ppImageHint');
+  hint.textContent = (p.mode === 'card' && !p.image_url && p.link_url && p.link_url.startsWith('routine:')) ? '🌱 사진을 안 올리면 연결한 루틴의 대표 사진이 쓰여요.' : '';
+}
+async function handlePopupImageUpload(e) {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const path = `popup_${Date.now()}.${ext}`;
+  const { error } = await sb.storage.from('banner-images').upload(path, file);
+  if (error) { alert('이미지 업로드 실패: ' + error.message); return; }
+  document.getElementById('ppImage').value = sb.storage.from('banner-images').getPublicUrl(path).data.publicUrl;
+  _ppPreview();
+}
+function _ppFill(p) {
+  document.getElementById('ppImage').value = p.image_url || '';
+  document.getElementById('ppBadge').value = p.badge || '';
+  document.getElementById('ppTitle').value = p.title || '';
+  document.getElementById('ppBody').value = p.body || '';
+  document.getElementById('ppBtn').value = p.btn_text || '';
+  const sel = document.getElementById('ppLinkSelect'), l = p.link_url || '';
+  const known = !l || [...sel.options].some(o => o.value === l);
+  sel.value = known ? l : '__url';
+  document.getElementById('ppLinkUrl').value = known ? '' : l;
+  document.getElementById('ppLinkUrl').style.display = known ? 'none' : '';
+  document.getElementById('ppAudience').value = p.audience || 'all';
+  document.getElementById('ppStart').value = p.start_date || '';
+  document.getElementById('ppEnd').value = p.end_date || '';
+  document.getElementById('ppOrder').value = p.sort_order || 0;
+  setPopupMode(p.mode || 'card');
+}
+function startEditPopup(id) {
+  const p = popupRows.find(x => x.id === id); if (!p) return;
+  editingPopupId = id; _ppFill(p);
+  document.getElementById('ppFormTitle').textContent = '📣 팝업 수정';
+  document.getElementById('ppSubmitBtn').textContent = '수정 저장';
+  document.getElementById('ppCancelBtn').style.display = '';
+  document.getElementById('popupView').scrollIntoView({ behavior: 'smooth' });
+}
+function cancelEditPopup() {
+  editingPopupId = null;
+  _ppFill({ mode: ppMode, audience: 'all', sort_order: 0 });
+  document.getElementById('ppFormTitle').textContent = '📣 팝업 등록';
+  document.getElementById('ppSubmitBtn').textContent = '등록하기';
+  document.getElementById('ppCancelBtn').style.display = 'none';
+}
+async function submitPopup() {
+  const d = _ppData();
+  if (d.mode === 'image' && !d.image_url) { alert('이미지를 올려 주세요.'); return; }
+  if (d.mode === 'card' && !d.title) { alert('제목을 입력해 주세요.'); return; }
+  if (document.getElementById('ppLinkSelect').value === '__url' && !/^https?:\/\//i.test(d.link_url || '')) { alert('외부 링크는 https:// 로 시작하는 주소를 넣어 주세요.'); return; }
+  if (d.start_date && d.end_date && d.start_date > d.end_date) { alert('기간의 시작일이 끝나는 날보다 늦어요.'); return; }
+  if (d.mode === 'image' && !d.title) d.title = null;
+  const { error } = editingPopupId
+    ? await sb.from('home_popups').update(d).eq('id', editingPopupId)
+    : await sb.from('home_popups').insert(d);
+  if (error) { alert((editingPopupId ? '수정' : '등록') + ' 실패: ' + error.message); return; }
+  cancelEditPopup();
+  await renderPopupView();
+}
+async function togglePopupActive(id, active) {
+  const { error } = await sb.from('home_popups').update({ active }).eq('id', id);
+  if (error) { alert('처리 실패: ' + error.message); return; }
+  await renderPopupView();
+}
+async function deletePopup(id) {
+  const p = popupRows.find(x => x.id === id);
+  if (!confirm(`「${(p && p.title) || '이 팝업'}」을 삭제할까요?\n(잠시 내리기만 하려면 「끄기」를 쓰세요)`)) return;
+  const { error } = await sb.from('home_popups').delete().eq('id', id);
+  if (error) { alert('삭제 실패: ' + error.message); return; }
+  if (editingPopupId === id) cancelEditPopup();
+  await renderPopupView();
 }
 let editingBannerId = null;
 let bnTextColor = 'white';

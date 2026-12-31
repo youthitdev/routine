@@ -9200,3 +9200,35 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
 GRANT EXECUTE ON FUNCTION public_impact_summary() TO anon, authenticated;
+
+-- =====================================================
+-- [마이그레이션 2026-12-31a] 홈 팝업(관리자 「📣 팝업」 탭)
+-- 이미지 한 장 방식(image) / 사진+글 방식(card). 하나만 띄움(노출순서 작은 것부터)
+-- =====================================================
+CREATE TABLE IF NOT EXISTS home_popups (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mode        text NOT NULL DEFAULT 'card' CHECK (mode IN ('image','card')),
+  image_url   text,
+  badge       text,
+  title       text,
+  body        text,
+  btn_text    text,
+  link_url    text,
+  audience    text NOT NULL DEFAULT 'all' CHECK (audience IN ('all','guest','member','youth','kkutjjang')),
+  start_date  date,
+  end_date    date,
+  active      boolean NOT NULL DEFAULT true,
+  sort_order  integer NOT NULL DEFAULT 0,
+  created_at  timestamptz DEFAULT now()
+);
+ALTER TABLE home_popups ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "home_popups_select" ON home_popups;
+CREATE POLICY "home_popups_select" ON home_popups FOR SELECT USING (active = true OR is_admin());
+DROP POLICY IF EXISTS "home_popups_admin_insert" ON home_popups;
+CREATE POLICY "home_popups_admin_insert" ON home_popups FOR INSERT WITH CHECK (is_admin());
+DROP POLICY IF EXISTS "home_popups_admin_update" ON home_popups;
+CREATE POLICY "home_popups_admin_update" ON home_popups FOR UPDATE USING (is_admin());
+DROP POLICY IF EXISTS "home_popups_admin_delete" ON home_popups;
+CREATE POLICY "home_popups_admin_delete" ON home_popups FOR DELETE USING (is_admin());
+GRANT SELECT ON home_popups TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON home_popups TO authenticated;
