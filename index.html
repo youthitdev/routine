@@ -106,12 +106,13 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 104px; }
 /* 하단 탭을 화면에 붙은 일반 바 대신 살짝 띄운 둥근 알약 모양 바로(QA 요청 참고 이미지) */
 .nav { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 358px; display: flex; background: #fff; border-radius: 26px; box-shadow: 0 6px 24px rgba(0,0,0,0.14); z-index: 100; }
-.nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 15px 0; cursor: pointer; transition: padding .25s; }
+.nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 15px 0; cursor: pointer; transition: padding .45s cubic-bezier(.22,.61,.36,1); }
 /* 휴대폰 하단 탭은 아이콘만(2026-12-31) — 글자는 PC 위쪽 탭에서만 보임. 화면 읽기 프로그램은 aria-label로 이름을 읽음 */
 .nav-item > i + span, .nav-item > span + span { display: none; }
-.nav-item i { transition: font-size .25s; }
+.nav-item i { transition: font-size .45s cubic-bezier(.22,.61,.36,1); }
 /* 아래로 스크롤하면 작아지고, 위로 올리면 돌아옴(인스타 참고, _navMiniScroll) */
-.nav { transition: max-width .25s, border-radius .25s, background-color .25s; }
+/* 천천히·부드럽게(2026-12-31 요청: 너무 빨리 바뀜) */
+.nav { transition: max-width .45s cubic-bezier(.22,.61,.36,1), border-radius .45s cubic-bezier(.22,.61,.36,1), background-color .45s cubic-bezier(.22,.61,.36,1); }
 .nav.nav-mini { max-width: 250px; border-radius: 22px; background: rgba(255,255,255,0.88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .nav.nav-mini .nav-item { padding: 10px 0; }
 .nav.nav-mini .nav-item i { font-size: 20px; }
@@ -10382,8 +10383,8 @@ function _navMiniOff() { const n = document.getElementById('mainNav'); if (n) n.
     if (el !== lastEl) { lastEl = el; lastY = y; }
     const d = y - lastY;
     if (y < 40) { nav.classList.remove('nav-mini'); lastY = y; }
-    else if (d > 8) { nav.classList.add('nav-mini'); lastY = y; }
-    else if (d < -8) { nav.classList.remove('nav-mini'); lastY = y; }
+    else if (d > 30) { nav.classList.add('nav-mini'); lastY = y; }      // 조금 흔들리는 정도로는 안 바뀌게 30px 이상 움직였을 때만
+    else if (d < -30) { nav.classList.remove('nav-mini'); lastY = y; }
   }, { capture: true, passive: true });
 })();   // CSS의 PC 블록과 같은 조건
 // PC(1024px 이상)에서는 초록 머리 줄 대신 탭 줄 양끝에 「한끗루틴」 이름과 🔥·🔔을 둠 — 폭이 바뀌면 제자리로 되돌림(2026-12-15)
