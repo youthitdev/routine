@@ -106,7 +106,15 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 104px; }
 /* 하단 탭을 화면에 붙은 일반 바 대신 살짝 띄운 둥근 알약 모양 바로(QA 요청 참고 이미지) */
 .nav { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 358px; display: flex; background: #fff; border-radius: 26px; box-shadow: 0 6px 24px rgba(0,0,0,0.14); z-index: 100; }
-.nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 0 11px; cursor: pointer; }
+.nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 15px 0; cursor: pointer; transition: padding .25s; }
+/* 휴대폰 하단 탭은 아이콘만(2026-12-31) — 글자는 PC 위쪽 탭에서만 보임. 화면 읽기 프로그램은 aria-label로 이름을 읽음 */
+.nav-item > i + span, .nav-item > span + span { display: none; }
+.nav-item i { transition: font-size .25s; }
+/* 아래로 스크롤하면 작아지고, 위로 올리면 돌아옴(인스타 참고, _navMiniScroll) */
+.nav { transition: max-width .25s, border-radius .25s, background-color .25s; }
+.nav.nav-mini { max-width: 250px; border-radius: 22px; background: rgba(255,255,255,0.88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.nav.nav-mini .nav-item { padding: 10px 0; }
+.nav.nav-mini .nav-item i { font-size: 20px; }
 .nav-item span { font-size: 10px; color: #888; }
 .nav-item i { font-size: 22px; color: #888; }
 .nav-item.active i, .nav-item.active span { color: #2E33BC; }
@@ -543,7 +551,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   #page-comm > button[onclick*="openCommWriteWithRoutine"] { display: none !important; }
   #page-comm > #commNoticeFab { display: none !important; }   /* PC는 오른쪽 칸의 「📢 공지 쓰기」를 씀 */
   /* 사람 단위(포인트·상점·내 정보)는 유스-잇 「내 기록」으로 — PC의 MY 탭은 「내 루틴」(2026-12-16) */
+  .nav-item > i + span, .nav-item > span + span { display: inline; }   /* PC 위쪽 탭은 글자 그대로 */
   #nav-my .lbl-m { display: none; } #nav-my .lbl-pc { display: inline; }
+  #nav-shop { display: none; }   /* PC 상점은 유스-잇 메뉴의 「상점」 */
   #page-my .my-points-card { cursor: pointer; }
   /* 아래에서 올라오던 창 → 화면 가운데 창 */
   .sheet-bg { align-items: center; }
@@ -1265,34 +1275,35 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   <nav class="nav" id="mainNav" style="display:none;">
     <div class="nav-brand" id="navBrandSlot"></div>
     <div id="youthNav" style="display:contents;">
-      <div class="nav-item active" id="nav-routine" onclick="switchTab('routine')"><i class="ti ti-home"></i><span>홈</span></div>
-      <div class="nav-item" id="nav-cert" onclick="switchTab('cert')">
+      <div class="nav-item active" id="nav-routine" onclick="switchTab('routine')" role="button" aria-label="홈"><i class="ti ti-home"></i><span>홈</span></div>
+      <div class="nav-item" id="nav-cert" onclick="switchTab('cert')" role="button" aria-label="인증">
         <span style="position:relative;display:inline-flex;">
           <i class="ti ti-camera"></i>
           <span id="navCertBadge" style="display:none;position:absolute;top:-4px;right:-8px;min-width:15px;height:15px;border-radius:8px;background:#FF3B30;color:#fff;font-size:9px;font-weight:700;align-items:center;justify-content:center;padding:0 3px;">0</span>
         </span>
         <span>인증</span>
       </div>
-      <div class="nav-item" id="nav-comm" onclick="switchTab('comm')">
+      <div class="nav-item" id="nav-comm" onclick="switchTab('comm')" role="button" aria-label="커뮤니티">
         <span style="position:relative;display:inline-flex;">
           <i class="ti ti-messages"></i>
           <span id="navCommBadge" style="display:none;position:absolute;top:-4px;right:-8px;min-width:15px;height:15px;border-radius:8px;background:#FF3B30;color:#fff;font-size:9px;font-weight:700;align-items:center;justify-content:center;padding:0 3px;">0</span>
         </span>
         <span>커뮤니티</span>
       </div>
-      <div class="nav-item" id="nav-my" onclick="switchTab('my')"><i class="ti ti-user"></i><span class="lbl-m">MY</span><span class="lbl-pc">내 루틴</span></div>
+      <div class="nav-item" id="nav-shop" onclick="_navShop()" role="button" aria-label="상점"><i class="ti" style="display:inline-flex;"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0 -5a4.8 8 0 0 1 4.5 5a4.8 8 0 0 1 4.5 -5a2.5 2.5 0 0 1 0 5"/></svg></i><span>상점</span></div>
+      <div class="nav-item" id="nav-my" onclick="switchTab('my')" role="button" aria-label="MY"><i class="ti ti-user"></i><span class="lbl-m">MY</span><span class="lbl-pc">내 루틴</span></div>
     </div>
     <div id="kkutjjangNav" style="display:none;contents;">
-      <div class="nav-item active" id="knav-home" onclick="kSwitchTab('home')"><i class="ti ti-home"></i><span>홈</span></div>
-      <div class="nav-item" id="knav-routine" onclick="kSwitchTab('routine')"><i class="ti ti-list-check"></i><span>루틴</span></div>
-      <div class="nav-item" id="knav-review" onclick="kSwitchTab('review')">
+      <div class="nav-item active" id="knav-home" onclick="kSwitchTab('home')" role="button" aria-label="홈"><i class="ti ti-home"></i><span>홈</span></div>
+      <div class="nav-item" id="knav-routine" onclick="kSwitchTab('routine')" role="button" aria-label="루틴"><i class="ti ti-list-check"></i><span>루틴</span></div>
+      <div class="nav-item" id="knav-review" onclick="kSwitchTab('review')" role="button" aria-label="커뮤니티">
         <span style="position:relative;display:inline-flex;">
           <i class="ti ti-messages"></i>
           <span id="navReviewBadge" style="display:none;position:absolute;top:-4px;right:-8px;min-width:15px;height:15px;border-radius:8px;background:#FF3B30;color:#fff;font-size:9px;font-weight:700;align-items:center;justify-content:center;padding:0 3px;">0</span>
         </span>
         <span>커뮤니티</span>
       </div>
-      <div class="nav-item" id="knav-my" onclick="kSwitchTab('my')"><i class="ti ti-user"></i><span>MY</span></div>
+      <div class="nav-item" id="knav-my" onclick="kSwitchTab('my')" role="button" aria-label="MY"><i class="ti ti-user"></i><span>MY</span></div>
     </div>
     <div class="nav-tools" id="navToolsSlot"></div>
   </nav>
@@ -3988,6 +3999,7 @@ function _scrollHomeToTop() {
   setTimeout(go, 120);
 }
 function switchTab(tab) {
+  _navMiniOff();
   document.querySelectorAll('#youthTabs .tab-page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('#youthNav .nav-item').forEach(n=>n.classList.remove('active'));
   document.getElementById('page-'+tab).classList.add('active');
@@ -6562,6 +6574,11 @@ function _goRecord(tab) {
   if (window.matchMedia(_PC_MQ).matches) { location.href = '/#' + tab; return true; }
   return false;
 }
+// 하단 탭 「상점」(2026-12-31) — 탭을 바꾸지 않고 상점 창만 엶. 로그인 안 했으면 로그인 화면으로
+function _navShop() {
+  if (!currentUser) { _guestGoLogin(); return; }
+  openShop();
+}
 async function openShop() {
   if (_goRecord('shop')) return;
   document.getElementById('shopMyNadaeum').textContent = (state.youth.nadaeum||0)+'N';
@@ -8217,6 +8234,7 @@ async function openReport() {
 // 끗짱 탭 전환
 // ════════════════════════════════════════════════════════
 function kSwitchTab(tab) {
+  _navMiniOff();
   // 인증탭은 홈탭에 통합됨(중복 내용이라 별도 탭 제거) — 예전 딥링크/알림이
   // 'cert'를 가리켜도 홈으로 보내서 깨지지 않게 함
   if(tab==='cert') tab='home';
@@ -10332,7 +10350,26 @@ function _openInRoutineDetail(renderFn) {
   }
 }
 
-const _PC_MQ = '(min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine)';   // CSS의 PC 블록과 같은 조건
+const _PC_MQ = '(min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine)';
+// 휴대폰 하단 탭: 아래로 스크롤하면 작아지고(nav-mini), 위로 조금 올리거나 맨 위면 원래 크기(2026-12-31, 인스타 참고)
+function _navMiniOff() { const n = document.getElementById('mainNav'); if (n) n.classList.remove('nav-mini'); }
+(function _navMiniScroll() {
+  let lastEl = null, lastY = 0;
+  document.addEventListener('scroll', e => {
+    const nav = document.getElementById('mainNav');
+    if (!nav || window.matchMedia(_PC_MQ).matches) return;
+    const t = e.target;
+    const el = (t === document || t === document.documentElement || t === document.body) ? document.scrollingElement : t;
+    if (!el || !el.closest || el.closest('.overlay, .sheet-bg, .splash, .onboarding')) return;
+    if (el.scrollHeight <= el.clientHeight + 1) return;   // 가로로만 넘기는 줄(배너·센터 목록 등)은 무시
+    const y = el.scrollTop;
+    if (el !== lastEl) { lastEl = el; lastY = y; }
+    const d = y - lastY;
+    if (y < 40) { nav.classList.remove('nav-mini'); lastY = y; }
+    else if (d > 8) { nav.classList.add('nav-mini'); lastY = y; }
+    else if (d < -8) { nav.classList.remove('nav-mini'); lastY = y; }
+  }, { capture: true, passive: true });
+})();   // CSS의 PC 블록과 같은 조건
 // PC(1024px 이상)에서는 초록 머리 줄 대신 탭 줄 양끝에 「한끗루틴」 이름과 🔥·🔔을 둠 — 폭이 바뀌면 제자리로 되돌림(2026-12-15)
 (function _pcHeaderMerge() {
   const mq = window.matchMedia(_PC_MQ);
