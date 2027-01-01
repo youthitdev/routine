@@ -9304,3 +9304,340 @@ GRANT EXECUTE ON FUNCTION change_nickname(text) TO authenticated;
 -- 확인: 지금 겹치는 닉네임(추가 정보를 낸 계정 기준)
 SELECT count(*) AS 겹치는_닉네임_수, coalesce(sum(n), 0) AS 겹치는_사람_수
 FROM (SELECT nick_key(name), count(*) AS n FROM profiles WHERE real_name IS NOT NULL GROUP BY 1 HAVING count(*) > 1) d;
+
+-- (실행 완료 2027-01-01)
+-- ════════ 2027-01-01a: 루틴 타입 청소년 화면용 서버 규칙 (이벤트·상시) ════════
+-- ① 비로그인 홈이 루틴 타입·이벤트 마감 시각·상시 기간을 읽게
+-- ② 상시 루틴 기간은 만드는 사람이 정함(routines.always_days, 10~100일). 신청할 때 그 값으로 저장
+-- ③ 상시 루틴: 인증한 날이 10일이 되면 10N을 한 번 바로 줌(루틴마다 따로, 다시 하면 새로 셈)
+-- ④ 상시 루틴은 하던 게 끝나야 새 상시 루틴 신청 가능
+-- ⑤ 이벤트: 신청 없이 join_event()로 바로 참여 → 사진 인증 1번 → 포인트 바로 지급
+--    사진 필수, 1인 1번, 이벤트 시간 안에만, 같은 날짜에 겹치는 이벤트는 하나만
+--    인증해도 다른 참여자에게 「님이 인증했어요」 알림 안 보냄, 만족도 조사 없음
+
+-- ① 비로그인 읽기
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS always_days smallint;
+ALTER TABLE routines DROP CONSTRAINT IF EXISTS routines_always_days_check;
+ALTER TABLE routines ADD CONSTRAINT routines_always_days_check CHECK (always_days IS NULL OR always_days BETWEEN 10 AND 100);
+GRANT SELECT (routine_type, end_hour, always_days) ON routines TO anon;
+
+-- ② 참여 기간 칸: 정해진 5개 값만 받던 제한 → 1~366일
+DO $$
+DECLARE c text;
+BEGIN
+  FOR c IN SELECT conname FROM pg_constraint
+            WHERE conrelid = 'routine_participants'::regclass AND contype = 'c'
+              AND pg_get_constraintdef(oid) ILIKE '%duration_days%'
+  LOOP
+    EXECUTE format('ALTER TABLE routine_participants DROP CONSTRAINT %I', c);
+  END LOOP;
+END $$;
+ALTER TABLE routine_participants ADD CONSTRAINT routine_participants_duration_days_check
+  CHECK (duration_days IS NULL OR duration_days BETWEEN 1 AND 366);
+ALTER TABLE routine_participants ADD COLUMN IF NOT EXISTS always_reward_at timestamptz;  -- 상시 10일 보상 받은 때
+
+-- 신청 검사(2026-12-29 버전 + 상시 기간 자동 · 이벤트는 신청 대신 join_event)
+CREATE OR REPLACE FUNCTION guard_participant_apply() RETURNS TRIGGER AS $$
+DECLARE
+  u_role text; u_verify text; u_required boolean; u_school text; r_elig text; r_start date; r_end date;
+  r_is_free boolean; r_status text; r_sh smallint; r_eh smallint;
+  u_birth date; r_begin date; u_grad int; r_type text; r_days smallint;
+BEGIN
+  SELECT role, verify_status, verify_required, school_status INTO u_role, u_verify, u_required, u_school FROM profiles WHERE id = NEW.user_id;
+  IF u_role IN ('kkutjjang', 'observer') AND NOT is_admin() THEN
+    RAISE EXCEPTION '끗짱·참관 계정은 루틴에 참여 신청할 수 없어요';
+  END IF;
+  IF u_role = 'youth' AND COALESCE(u_required, false) AND COALESCE(u_verify, 'none') <> 'approved' AND NOT is_admin() THEN
+    RAISE EXCEPTION '청소년 인증서류가 승인된 뒤에 신청할 수 있어요';
+  END IF;
+  SELECT eligibility, recruit_start_date, recruit_end_date, is_free, status, recruit_start_hour, recruit_end_hour, routine_type, always_days
+    INTO r_elig, r_start, r_end, r_is_free, r_status, r_sh, r_eh, r_type, r_days FROM routines WHERE id = NEW.routine_id;
+  SELECT birth_date INTO u_birth FROM profiles WHERE id = NEW.user_id;
+  SELECT start_date INTO r_begin FROM routines WHERE id = NEW.routine_id;
+  u_grad := youth_grad_year(u_birth, u_school);
+  IF u_role = 'youth' AND u_grad IS NOT NULL AND NOT is_admin()
+     AND NOT COALESCE((SELECT exclude_from_stats FROM profiles WHERE id = NEW.user_id), false)
+     AND extract(year FROM CASE WHEN r_is_free OR r_begin IS NULL THEN (now() AT TIME ZONE 'Asia/Seoul')::date ELSE r_begin END)::int >= u_grad THEN
+    RAISE EXCEPTION '끗짱으로 졸업하는 나이가 돼서 이 루틴은 청소년으로 신청할 수 없어요';
+  END IF;
+  IF r_elig = 'out_of_school' AND COALESCE(u_verify,'none') <> 'approved' THEN
+    RAISE EXCEPTION '학교밖청소년 확인서 승인 후 신청할 수 있어요';
+  END IF;
+  IF r_elig = 'out_of_school' AND COALESCE(u_school,'') NOT IN ('out_of_school','alternative') AND NOT is_admin() THEN
+    RAISE EXCEPTION '학교밖청소년 전용 루틴이에요. 재학 중인 청소년은 신청할 수 없어요';
+  END IF;
+  IF r_is_free THEN
+    IF r_status IN ('done','cancelled') THEN
+      RAISE EXCEPTION '이 루틴은 더 이상 신청할 수 없어요';
+    END IF;
+    IF r_days IS NOT NULL THEN
+      NEW.duration_days := r_days;   -- 만든 사람이 정한 기간
+    ELSIF NEW.duration_days IS NULL OR NEW.duration_days NOT IN (5,15,30,66,100) THEN
+      RAISE EXCEPTION '참여 기간을 선택해주세요';
+    END IF;
+  ELSIF r_type = 'event' THEN
+    IF NEW.status IS DISTINCT FROM 'approved' AND NOT is_admin() THEN
+      RAISE EXCEPTION '이벤트는 신청 없이 사진을 올리면 바로 참여돼요';
+    END IF;
+  ELSE
+    IF r_start IS NOT NULL AND now() < recruit_open_at(r_start, r_sh) THEN
+      RAISE EXCEPTION '아직 모집 시작 전이에요';
+    END IF;
+    IF r_end IS NOT NULL AND now() >= recruit_close_at(r_end, r_eh) THEN
+      RAISE EXCEPTION '모집이 마감됐어요';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ④ 겹침 검사: 정기(기간 겹침, 그대로) + 상시(하던 상시가 안 끝났으면 거부)
+CREATE OR REPLACE FUNCTION guard_regular_overlap() RETURNS TRIGGER AS $$
+DECLARE r_type text; r_start date; r_end date; clash text; today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  IF NEW.status <> 'pending' OR is_admin() THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status IS NOT DISTINCT FROM 'pending' THEN RETURN NEW; END IF;
+  SELECT routine_type, start_date, end_date INTO r_type, r_start, r_end FROM routines WHERE id = NEW.routine_id;
+  IF r_type = 'always' THEN
+    SELECT ro.title INTO clash
+      FROM routine_participants rp JOIN routines ro ON ro.id = rp.routine_id
+     WHERE rp.user_id = NEW.user_id AND rp.routine_id <> NEW.routine_id
+       AND ro.routine_type = 'always' AND ro.status <> 'cancelled'
+       AND (rp.status = 'pending'
+            OR (rp.status = 'approved' AND rp.approved_at IS NOT NULL
+                AND (rp.approved_at AT TIME ZONE 'Asia/Seoul')::date + coalesce(rp.duration_days, 1) - 1 >= today))
+     LIMIT 1;
+    IF clash IS NOT NULL THEN
+      RAISE EXCEPTION '지금 「%」 상시 루틴을 하고 있어요. 상시 루틴은 하던 게 끝나야 새로 시작할 수 있어요', clash;
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF r_type IS DISTINCT FROM 'regular' OR r_start IS NULL OR r_end IS NULL THEN RETURN NEW; END IF;
+  SELECT ro.title INTO clash
+    FROM routine_participants rp JOIN routines ro ON ro.id = rp.routine_id
+   WHERE rp.user_id = NEW.user_id AND rp.routine_id <> NEW.routine_id
+     AND rp.status IN ('pending', 'approved')
+     AND ro.routine_type = 'regular' AND ro.status <> 'cancelled'
+     AND ro.start_date IS NOT NULL AND ro.end_date IS NOT NULL
+     AND ro.start_date <= r_end AND ro.end_date >= r_start
+   LIMIT 1;
+  IF clash IS NOT NULL THEN
+    RAISE EXCEPTION '같은 기간에 이미 「%」 루틴에 참여하고 있어요. 정기 루틴은 기간이 겹치면 하나만 할 수 있어요', clash;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- ⑤ 이벤트 참여(신청 없이 바로 승인). 앱은 사진 인증 저장 직전에 부름. 이미 참여 중이면 그냥 통과
+CREATE OR REPLACE FUNCTION join_event(p_routine bigint) RETURNS void AS $$
+DECLARE uid uuid := auth.uid(); r record; st text; clash text;
+BEGIN
+  IF uid IS NULL THEN RAISE EXCEPTION '로그인이 필요해요'; END IF;
+  SELECT routine_type, status, start_date, end_date, end_hour, coalesce(archived, false) AS archived
+    INTO r FROM routines WHERE id = p_routine;
+  IF r.routine_type IS DISTINCT FROM 'event' THEN RAISE EXCEPTION '이벤트가 아니에요'; END IF;
+  IF r.status = 'cancelled' OR r.archived THEN RAISE EXCEPTION '지금은 참여할 수 없는 이벤트예요'; END IF;
+  IF now() < recruit_open_at(r.start_date, 0::smallint) THEN RAISE EXCEPTION '아직 시작 전인 이벤트예요'; END IF;
+  IF now() >= recruit_close_at(r.end_date, r.end_hour) THEN RAISE EXCEPTION '이벤트가 끝났어요'; END IF;
+  SELECT status INTO st FROM routine_participants WHERE routine_id = p_routine AND user_id = uid;
+  IF st = 'approved' THEN RETURN; END IF;
+  IF st IS NOT NULL THEN RAISE EXCEPTION '이 이벤트에는 참여할 수 없어요'; END IF;
+  IF NOT is_admin() THEN
+    SELECT ro.title INTO clash
+      FROM routine_participants rp JOIN routines ro ON ro.id = rp.routine_id
+     WHERE rp.user_id = uid AND rp.routine_id <> p_routine AND rp.status = 'approved'
+       AND ro.routine_type = 'event' AND ro.status <> 'cancelled'
+       AND ro.start_date <= r.end_date AND ro.end_date >= r.start_date
+     LIMIT 1;
+    IF clash IS NOT NULL THEN
+      RAISE EXCEPTION '같은 때 열린 「%」 이벤트에 이미 참여했어요. 이벤트는 같은 때 하나만 할 수 있어요', clash;
+    END IF;
+  END IF;
+  -- 역할·서류 승인·졸업 나이·참여 대상 검사는 guard_participant_apply가 함
+  INSERT INTO routine_participants(routine_id, user_id, status, approved_at) VALUES (p_routine, uid, 'approved', now());
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION join_event(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION join_event(bigint) TO authenticated;
+
+-- 이벤트 인증 검사: 사진 필수 · 1인 1번 · 이벤트 시간 안에만
+CREATE OR REPLACE FUNCTION guard_event_cert() RETURNS TRIGGER AS $$
+DECLARE r record;
+BEGIN
+  SELECT routine_type, start_date, end_date, end_hour INTO r FROM routines WHERE id = NEW.routine_id;
+  IF r.routine_type IS DISTINCT FROM 'event' THEN RETURN NEW; END IF;
+  IF NEW.photo_url IS NULL THEN RAISE EXCEPTION '이벤트는 사진을 꼭 올려야 해요'; END IF;
+  IF EXISTS (SELECT 1 FROM certifications WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id) THEN
+    RAISE EXCEPTION '이벤트는 한 번만 참여할 수 있어요';
+  END IF;
+  IF NOT is_admin() AND (now() < recruit_open_at(r.start_date, 0::smallint) OR now() >= recruit_close_at(r.end_date, r.end_hour)) THEN
+    RAISE EXCEPTION '이벤트 참여 시간이 아니에요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION guard_event_cert() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_guard_event_cert ON certifications;
+CREATE TRIGGER trg_guard_event_cert BEFORE INSERT ON certifications
+  FOR EACH ROW EXECUTE FUNCTION guard_event_cert();
+
+-- ③·⑤ 인증 포인트: 이벤트 = 첫 인증에 바로 지급, 상시 = 인증한 날 10일째에 10N 바로 지급, 정기 = 그대로
+CREATE OR REPLACE FUNCTION on_cert_nadaeum_payout()
+RETURNS TRIGGER AS $$
+DECLARE
+  cnt int; r_start date; r_end date; r_title text; r_is_free boolean; r_enabled boolean;
+  r_ratio int; r_point int; day_count int; cert_goal int; paid boolean; r_type text;
+  is_youth boolean; p record; n_days int;
+BEGIN
+  SELECT count(*) INTO cnt FROM certifications WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+  SELECT start_date, end_date, title, is_free, completion_ratio_pct, cert_point_amount, nadaeum_enabled, routine_type
+    INTO r_start, r_end, r_title, r_is_free, r_ratio, r_point, r_enabled, r_type FROM routines WHERE id = NEW.routine_id;
+  IF NOT coalesce(r_enabled, true) THEN RETURN NEW; END IF;
+  is_youth := EXISTS (SELECT 1 FROM profiles WHERE id = NEW.user_id AND role = 'youth');
+
+  -- 이벤트: 첫 인증 1번에 바로 지급(청소년만)
+  IF r_type = 'event' THEN
+    IF NOT is_youth OR cnt > 1 OR coalesce(r_point, 0) <= 0 THEN RETURN NEW; END IF;
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + r_point WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, r_point, '이벤트 참여 · ' || coalesce(r_title, ''));
+    RETURN NEW;
+  END IF;
+
+  -- 상시: 내 기간 안에서 인증한 날이 10일이 되면 10N 한 번(청소년만)
+  IF r_type = 'always' OR r_is_free THEN
+    IF NOT is_youth THEN RETURN NEW; END IF;
+    SELECT approved_at, duration_days, always_reward_at INTO p
+      FROM routine_participants WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id AND status = 'approved';
+    IF p.approved_at IS NULL OR (p.always_reward_at IS NOT NULL AND p.always_reward_at >= p.approved_at) THEN RETURN NEW; END IF;
+    SELECT count(DISTINCT (c.created_at AT TIME ZONE 'Asia/Seoul')::date) INTO n_days
+      FROM certifications c
+     WHERE c.routine_id = NEW.routine_id AND c.user_id = NEW.user_id
+       AND (c.created_at AT TIME ZONE 'Asia/Seoul')::date
+           BETWEEN (p.approved_at AT TIME ZONE 'Asia/Seoul')::date
+               AND (p.approved_at AT TIME ZONE 'Asia/Seoul')::date + coalesce(p.duration_days, 366) - 1;
+    IF n_days >= 10 THEN
+      UPDATE routine_participants SET always_reward_at = now() WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+      PERFORM _mark_nadaeum_trusted();
+      UPDATE profiles SET nadaeum = nadaeum + 10 WHERE id = NEW.user_id;
+      INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, 10, '상시 루틴 10일 달성 · ' || coalesce(r_title, ''));
+      BEGIN
+        PERFORM notify_push(NEW.user_id, '🎉 10일 달성!', '"' || coalesce(r_title, '루틴') || '" 10일을 채워서 나다움 10N을 받았어요!');
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING '상시 10일 알림 실패(무시): %', SQLERRM;
+      END;
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  -- 정기: 새 기준(2027-01-01 이후 시작): 인증할 때마다, 하루 1번만 → 청소년은 적립 예정
+  IF r_start IS NOT NULL AND r_start >= DATE '2027-01-01' THEN
+    IF EXISTS (SELECT 1 FROM certifications c
+                WHERE c.routine_id = NEW.routine_id AND c.user_id = NEW.user_id AND c.id <> NEW.id
+                  AND (c.created_at AT TIME ZONE 'Asia/Seoul')::date = (NEW.created_at AT TIME ZONE 'Asia/Seoul')::date) THEN
+      RETURN NEW;
+    END IF;
+    PERFORM _routine_points(NEW.user_id, NEW.routine_id, coalesce(r_point, 10), '루틴 인증 · ' || coalesce(r_title, ''));
+    RETURN NEW;
+  END IF;
+  -- 예전 기준(그대로): 완주 기준 달성 시 일괄 지급, 이후 인증마다
+  day_count := GREATEST(1, COALESCE((r_end - r_start), 20) + 1);
+  cert_goal := GREATEST(1, FLOOR(day_count * r_ratio / 100.0)::int);
+  SELECT nadaeum_paid INTO paid FROM routine_participants WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+  IF paid THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + r_point WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, r_point, '루틴 인증 (완주 후 추가 인증)');
+  ELSIF cnt >= cert_goal THEN
+    PERFORM _mark_nadaeum_trusted();
+    UPDATE profiles SET nadaeum = nadaeum + (cnt * r_point) WHERE id = NEW.user_id;
+    INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (NEW.user_id, cnt * r_point, '루틴 완주 기준 달성 (인증 ' || cnt || '회 적립분 일괄 지급)');
+    UPDATE routine_participants SET nadaeum_paid = true WHERE routine_id = NEW.routine_id AND user_id = NEW.user_id;
+    PERFORM notify_push(NEW.user_id, '🎉 완주 기준 달성!',
+      '"' || coalesce(r_title, '루틴') || '"에서 나다움 ' || (cnt * r_point) || 'N이 지급됐어요. 상점에서 리워드로 교환해보세요!');
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 이벤트 인증은 다른 참여자·끗짱에게 「님이 인증했어요」 알림을 보내지 않음
+CREATE OR REPLACE FUNCTION on_cert_notify_fellow_participants()
+RETURNS TRIGGER AS $$
+DECLARE
+  certifier_name text;
+  r_title text;
+  r_leader uuid;
+  r_type text;
+  participant_id uuid;
+BEGIN
+  SELECT title, led_by, routine_type INTO r_title, r_leader, r_type FROM routines WHERE id = NEW.routine_id;
+  IF r_type = 'event' THEN RETURN NEW; END IF;
+  SELECT name INTO certifier_name FROM profiles WHERE id = NEW.user_id;
+  FOR participant_id IN
+    SELECT user_id FROM routine_participants
+    WHERE routine_id = NEW.routine_id AND status = 'approved' AND user_id <> NEW.user_id
+  LOOP
+    PERFORM notify_push(
+      participant_id,
+      '📸 ' || coalesce(certifier_name, '누군가') || '님이 인증했어요',
+      '"' || coalesce(r_title, '루틴') || '"에서 함께하는 친구가 오늘 한 끗을 남겼어요!',
+      '/youthit-routine/?routine=' || NEW.routine_id
+    );
+  END LOOP;
+
+  -- 담당 끗짱(참가자도 관리자도 아니고 본인 인증도 아닐 때만)
+  IF r_leader IS NOT NULL AND r_leader <> NEW.user_id
+     AND NOT EXISTS (SELECT 1 FROM routine_participants
+                     WHERE routine_id = NEW.routine_id AND user_id = r_leader AND status = 'approved')
+     AND r_leader NOT IN (SELECT admin_user_ids()) THEN
+    BEGIN
+      PERFORM notify_push(
+        r_leader,
+        '📸 ' || coalesce(certifier_name, '누군가') || '님이 인증했어요',
+        '"' || coalesce(r_title, '루틴') || '" · ' || left(coalesce(NEW.content, ''), 40),
+        '/youthit-routine/?cert=' || NEW.id
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING '담당 끗짱 인증 알림 실패(무시): %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 이벤트는 만족도 조사 없음(설문 알림·설문 제출 모두 대상 아님)
+CREATE OR REPLACE FUNCTION survey_end_date(p_routine bigint, p_user uuid) RETURNS date AS $$
+  SELECT CASE WHEN r.routine_type = 'event' THEN NULL
+              WHEN coalesce(r.is_free, false)
+              THEN (rp.approved_at AT TIME ZONE 'UTC')::date + coalesce(rp.duration_days, 1) - 1
+              ELSE r.end_date END
+    FROM routines r JOIN routine_participants rp ON rp.routine_id = r.id AND rp.user_id = p_user
+   WHERE r.id = p_routine;
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+-- 이벤트에는 만족도 조사가 없어서 「적립 예정」이 풀리지 않음 → 이벤트에서는 댓글 등 루틴 포인트를 주지 않음
+CREATE OR REPLACE FUNCTION _routine_points(p_user uuid, p_routine bigint, p_amount int, p_reason text) RETURNS text AS $$
+DECLARE r record; e date; today date := (now() AT TIME ZONE 'Asia/Seoul')::date;
+BEGIN
+  IF coalesce(p_amount, 0) = 0 THEN RETURN 'none'; END IF;
+  SELECT start_date, is_free, routine_type INTO r FROM routines WHERE id = p_routine;
+  IF r.routine_type = 'event' THEN RETURN 'none'; END IF;
+  IF r.start_date IS NOT NULL AND r.start_date >= DATE '2027-01-01' AND NOT coalesce(r.is_free, false)
+     AND EXISTS (SELECT 1 FROM profiles WHERE id = p_user AND role = 'youth')
+     AND EXISTS (SELECT 1 FROM routine_participants WHERE routine_id = p_routine AND user_id = p_user AND status = 'approved')
+     AND NOT EXISTS (SELECT 1 FROM routine_surveys WHERE routine_id = p_routine AND user_id = p_user) THEN
+    e := survey_end_date(p_routine, p_user);
+    IF e IS NOT NULL AND today > e + 6 THEN
+      INSERT INTO nadaeum_pending(user_id, routine_id, amount, reason, status, settled_at) VALUES (p_user, p_routine, p_amount, p_reason, 'expired', now());
+      RETURN 'expired';
+    END IF;
+    INSERT INTO nadaeum_pending(user_id, routine_id, amount, reason) VALUES (p_user, p_routine, p_amount, p_reason);
+    RETURN 'pending';
+  END IF;
+  PERFORM _mark_nadaeum_trusted();
+  UPDATE profiles SET nadaeum = nadaeum + p_amount WHERE id = p_user;
+  INSERT INTO nadaeum_log(user_id, amount, reason) VALUES (p_user, p_amount, p_reason);
+  RETURN 'paid';
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+REVOKE EXECUTE ON FUNCTION _routine_points(uuid, bigint, int, text) FROM PUBLIC, anon, authenticated;
