@@ -412,6 +412,9 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 #homeCenters.pc .hc-it .hc-nm { flex: 1; word-break: keep-all; }
 @media (prefers-reduced-motion: reduce) { #homeCenters .hc-track.roll { animation: none; } #homeCenters .hc-win { overflow: auto; } }
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { #homeMyBox { display: block; } #homeMyBox:empty { display: none; } }
+/* MY 포인트 옆 상점 버튼 — 휴대폰·앱은 하단 탭 「상점」이 있어서 숨김(2027-01-01), PC는 그대로 */
+.my-shop-btn { display: none !important; }
+@media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { .my-shop-btn { display: flex !important; } }
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) {
   body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
   /* 유스-잇 위쪽 메뉴(.top)와 글꼴·크기·위치를 똑같이 맞춤 → 오갈 때 메뉴가 들썩이지 않음 */
@@ -1081,13 +1084,13 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
           <div id="verifyCard"></div>
           <input type="file" id="verifyDocInput" accept="image/*,.pdf" style="display:none;" onchange="handleVerifyDoc(event)">
           <div style="display:flex;gap:8px;">
-            <div class="my-points-card" onclick="_goRecord('points')" style="flex:1;min-width:0;background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;">
-              <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;">내 나다움 포인트</div>
+            <div class="my-points-card" onclick="if(!_goRecord('points')) openPointLog()" style="flex:1;cursor:pointer;min-width:0;background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;">
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;"><span>내 나다움 포인트</span><span>내역 보기 ›</span></div>
               <div style="font-size:24px;font-weight:700;color:white;margin-bottom:4px;"><span class="nadaeum-val">0N</span></div>
               <div onclick="event.stopPropagation();const d=document.getElementById('myPtHow');const o=d.style.display==='none';d.style.display=o?'':'none';this.querySelector('b').textContent=o?'▴':'▾';" style="display:inline-flex;align-items:center;gap:3px;font-size:11px;color:rgba(255,255,255,0.85);cursor:pointer;padding:2px 0;">ⓘ 포인트 모으는 방법 <b style="font-weight:400;">▾</b></div>
               <div id="myPtHow" style="display:none;font-size:10.5px;color:rgba(255,255,255,0.8);line-height:1.55;margin-top:4px;">인증 1일 1회 +10N · OT·공유회 참석 각 +50N · 댓글 1개 +1N(하루 5개) · 후기 +20N · 만족도 조사 +10N (루틴 1번에 최대 355N)<br>📦 루틴에서 받는 포인트(인증·댓글·OT·공유회·댓글왕)는 적립 예정으로 쌓였다가, 루틴이 끝나고 만족도 조사를 내면 한 번에 들어와요 (7일 안에 안 내면 사라져요)<br>🎁 300N = 문화상품권 2만 원 · 포인트는 적립 후 3개월 동안 남아 있어요</div>
             </div>
-            <button onclick="openShop()" style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 20px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;"><span style="font-size:28px;line-height:1;">🎁</span>상점</button>
+            <button class="my-shop-btn" onclick="openShop()" style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 20px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;"><span style="font-size:28px;line-height:1;">🎁</span>상점</button>
           </div>
           <div id="myImpactCard" style="display:none;"></div>
           <div id="myPendingCard" style="display:none;"></div>
@@ -1336,6 +1339,22 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   </div>
 
   <!-- 루틴/인증 상세 -->
+  <!-- 포인트 내역(2027-01-01) -->
+  <div class="overlay" id="pointLogOverlay">
+    <div class="overlay-hd">
+      <button class="back-btn" onclick="_navBackOrClose('pointLogOverlay')"><i class="ti ti-arrow-left" style="font-size:20px;"></i></button>
+      <div style="font-size:16px;font-weight:600;">포인트 내역</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:14px 16px 90px;">
+      <div style="background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;color:#fff;">
+        <div style="font-size:11px;opacity:.75;">지금 내 나다움 포인트</div>
+        <div id="plNow" style="font-size:24px;font-weight:700;">0N</div>
+        <div id="plPend" style="font-size:11.5px;opacity:.9;margin-top:2px;"></div>
+      </div>
+      <div style="font-size:11.5px;color:#999;margin:10px 2px 8px;">포인트는 쌓인 지 3개월이 지나면 사라져요</div>
+      <div id="pointLogList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
   <!-- 이벤트 상세(2027-01-01) -->
   <div class="overlay" id="eventDetailOverlay">
     <div class="overlay-hd">
@@ -6788,20 +6807,32 @@ async function openShop() {
   renderShopPointLog(logRes.data || []);
   renderExpiryBanners(logRes.data || []);
 }
-function renderShopPointLog(log) {
-  document.getElementById('shopPointLog').innerHTML = log.length ? log.slice(0, 50).map(l => {
+function renderShopPointLog(log, target, max) {
+  document.getElementById(target || 'shopPointLog').innerHTML = log.length ? log.slice(0, max || 50).map(l => {
     const isExpiry = (l.reason||'').startsWith('포인트 소멸');
     const isMinus = l.amount < 0;
     const color = isExpiry ? '#aaa' : isMinus ? '#c0392b' : '#2E33BC';
     const icon = isExpiry ? '⏳' : isMinus ? '🎁' : '➕';
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:${isExpiry?'#fafafa':'#f5f5f7'};border-radius:10px;">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:12px;color:${isExpiry?'#aaa':'#333'};">${icon} ${l.reason||'-'}</div>
+        <div style="font-size:12px;color:${isExpiry?'#aaa':'#333'};">${icon} ${_escHtml(l.reason||'-')}</div>
         <div style="font-size:10.5px;color:#bbb;margin-top:1px;">${(l.created_at||'').slice(0,10)}</div>
       </div>
       <span style="font-size:13px;font-weight:700;color:${color};flex-shrink:0;">${l.amount>0?'+':''}${l.amount}N</span>
     </div>`;
   }).join('') : `<div style="padding:16px;text-align:center;font-size:12.5px;color:#aaa;">아직 포인트 내역이 없어요</div>`;
+}
+// MY 포인트 카드를 누르면 포인트 내역(2027-01-01)
+async function openPointLog() {
+  if (!currentUser) { _guestGoLogin(); return; }
+  document.getElementById('plNow').textContent = (state.youth.nadaeum || 0) + 'N';
+  const pend = Object.values(state.pendingPts || {}).reduce((a, n) => a + (n || 0), 0);
+  document.getElementById('plPend').textContent = pend > 0 ? `🎁 적립 예정 ${pend}N (만족도 조사를 내면 들어와요)` : '';
+  document.getElementById('pointLogList').innerHTML = `<div style="padding:20px;text-align:center;font-size:13px;color:#aaa;">불러오는 중...</div>`;
+  openOverlay('pointLogOverlay');
+  const { data, error } = await sb.from('nadaeum_log').select('amount,reason,created_at').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(300);
+  if (error) { document.getElementById('pointLogList').innerHTML = `<div style="padding:20px;text-align:center;font-size:13px;color:#aaa;">내역을 불러오지 못했어요</div>`; return; }
+  renderShopPointLog(data || [], 'pointLogList', 300);
 }
 // 30일 안에 소멸될 포인트 계산 (서버 소멸 로직과 같은 선입선출 방식의 근사치)
 function _calcExpiring30d(log) {
