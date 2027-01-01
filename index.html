@@ -4207,13 +4207,32 @@ async function loadPendingPoints() {
 }
 const _pendOf = id => (state.pendingPts || {})[id] || 0;
 // MY: 루틴별 적립 예정
+// 상시 루틴 10일 보상 진행(2027-01-01): 「🔁 3/10일 · 10일이면 +10N」
+function _alwaysPtText(r) {
+  const d = _alwaysMyDays(r);
+  return d >= 10 ? '🎉 10일 달성 · +10N 받음' : `<b style="color:#2E33BC;">🔁 ${d}/10일</b> · 10일이면 +10N`;
+}
+function _myAlwaysPendHtml() {
+  const list = _myActiveRoutines().filter(r => r.isFree && r.nadaeumEnabled !== false);
+  if (!list.length) return '';
+  return `<div style="background:#fff;border:1.5px solid #E3E5FA;border-radius:14px;padding:12px 14px;margin-top:8px;">
+    <div style="font-size:13px;font-weight:800;color:#2E33BC;">🔁 상시 루틴 보상</div>
+    <div style="font-size:11.5px;color:#888;margin:3px 0 4px;">인증한 날이 10일이 되면 10N이 바로 들어와요</div>
+    ${list.map(r => { const d = Math.min(10, _alwaysMyDays(r)); return `<div style="padding:8px 0;border-top:1px solid #f0f0f4;">
+      <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;min-width:0;font-size:12.5px;font-weight:600;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_escHtml(r.title)}</div>
+      <b style="font-size:13px;color:${d>=10?'#B07200':'#2E33BC'};">${d>=10?'+10N 받음':d+'/10일'}</b></div>
+      <div style="height:4px;border-radius:2px;background:#eef0fb;overflow:hidden;margin-top:6px;"><div style="height:100%;width:${d*10}%;background:${d>=10?'#F2B705':'#2E33BC'};"></div></div></div>`; }).join('')}
+  </div>`;
+}
 function renderMyPending() {
   const el = document.getElementById('myPendingCard'); if (!el) return;
   const ids = Object.keys(state.pendingPts || {}).map(Number).filter(id => _pendOf(id) > 0);
-  if (!ids.length || state.currentRole !== 'youth') { el.style.display = 'none'; return; }
+  const alwaysHtml = state.currentRole === 'youth' && currentUser ? _myAlwaysPendHtml() : '';
+  if ((!ids.length && !alwaysHtml) || state.currentRole !== 'youth') { el.style.display = 'none'; return; }
   const tot = ids.reduce((a, id) => a + _pendOf(id), 0);
   el.style.display = '';
-  el.innerHTML = `<div style="background:#fff;border:1.5px solid #E3E5FA;border-radius:14px;padding:12px 14px;margin-top:8px;">
+  if (!ids.length) { el.innerHTML = alwaysHtml; return; }
+  el.innerHTML = alwaysHtml + `<div style="background:#fff;border:1.5px solid #E3E5FA;border-radius:14px;padding:12px 14px;margin-top:8px;">
     <div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:13px;font-weight:800;color:#2E33BC;">🎁 적립 예정 나다움</span><span style="font-size:16px;font-weight:800;color:#2E33BC;">${tot}N</span></div>
     <div style="font-size:11.5px;color:#888;margin:3px 0 8px;">루틴이 끝나고 만족도 조사를 내면 +10N과 함께 한 번에 들어와요</div>
     ${ids.map(id => { const r = (state.routines || []).find(x => x.id === id); const sv = _surveyState(r);
@@ -6510,8 +6529,8 @@ function renderCertTab() {
       <div style="flex:1;min-width:0;">
         <div style="font-size:14px;font-weight:600;color:${r.todayCert?'#aaa':'#111'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
         <div style="display:flex;align-items:center;gap:5px;margin-top:3px;">
-          <span style="font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:6px;background:${r.isFree?'#FBEAF0':'#E6F1FB'};color:${r.isFree?'#993556':'#185FA5'};flex-shrink:0;">${r.isFree?'자유루틴':'기획루틴'}</span>
-          <span style="font-size:9.5px;color:#aaa;flex-shrink:0;">${(r.isFree||r.nadaeumEnabled===false)?'포인트 없음':(_newPointRule(r)?`인증당 +${r.certPointAmount}N`:`완주하면 인증당 +${r.certPointAmount}N`)}</span>
+          <span style="font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:6px;background:${r.isFree?'#FBEAF0':'#E6F1FB'};color:${r.isFree?'#993556':'#185FA5'};flex-shrink:0;">${r.isFree?'상시루틴':'정기루틴'}</span>
+          <span style="font-size:9.5px;color:#aaa;flex-shrink:0;">${(r.isFree&&r.nadaeumEnabled!==false)?_alwaysPtText(r):(r.isFree||r.nadaeumEnabled===false)?'포인트 없음':(_newPointRule(r)?`인증당 +${r.certPointAmount}N`:`완주하면 인증당 +${r.certPointAmount}N`)}</span>
           <span style="font-size:11px;color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.period}</span>
         </div>
       </div>
