@@ -5378,7 +5378,7 @@ async function openRoutineFeed(routineId) {
       <div style="font-size:28px;margin-bottom:6px;">🏅</div>
       <div style="font-size:13px;color:#888;margin-bottom:14px;">함께한 ${r.people}명, 수고했어요!</div>
       ${(daysSinceEnd<=7 && isMyDoneRoutine) ? `<div style="display:flex;gap:8px;">
-        ${hasReview?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:_reviewClosed(r)?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:11px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
+        ${_noReview(r)?'':hasReview?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:_reviewClosed(r)?`<button disabled style="flex:1;padding:11px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:11px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
         ${_surveyBtnHtml(r, 11)}
         <button onclick="openReportCard(${r.id})" style="flex:1;padding:11px 8px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 공유</button>
       </div>` : ''}
@@ -6324,7 +6324,7 @@ function openRoutineDetail(id) {
     </div>
     <button onclick="_switchOverlayInstant('routineDetailOverlay', () => openRoutineFeed(${r.id}))" style="width:100%;padding:13px 8px;background:#fff;color:#2E33BC;border:1.5px solid #2E33BC;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:${(withinGrace && isMyDone)?'8':'0'}px;">📸 인증 사진 보기</button>
     ${(withinGrace && isMyDone)?`<div style="display:flex;gap:8px;">
-      ${hasReview?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:_reviewClosed(r)?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:13px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
+      ${_noReview(r)?'':hasReview?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 작성완료</button>`:_reviewClosed(r)?`<button disabled style="flex:1;padding:13px 8px;background:#f0f0f0;color:#bbb;border:1.5px solid #e5e5e5;border-radius:12px;font-size:13px;font-weight:600;cursor:default;">✍️ 후기 마감</button>`:`<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="flex:1;padding:13px 8px;background:#2E33BC;color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">✍️ 후기 +20N</button>`}
       ${_surveyBtnHtml(r, 13)}
       <button onclick="openReportCard(${r.id})" style="flex:1;padding:13px 8px;background:#fff;color:#3B6D11;border:1.5px solid #83CA00;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;">📤 공유</button>
     </div>`:''}`;
@@ -7449,6 +7449,7 @@ function openCommWriteWithRoutine(routineId, type) {
   if(routineId) {
     const r = state.routines.find(x=>x.id===routineId);
     if(type==='review') {
+      if (_noReview(r)) { alert('상시·이벤트 루틴은 후기를 쓰지 않아요.'); return; }
       if (_reviewClosed(r)) { alert('후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요.'); return; }
       editingPostId = null;
       currentReviewRoutineId = routineId;
@@ -7469,7 +7470,7 @@ function openCommWriteWithRoutine(routineId, type) {
   const _hasRv = r => (state.posts||[]).some(p => p.routineId===r.id && p.authorId===currentUser.id && p.type==='review');
   const _isK = state.currentRole !== 'youth';
   const _base = _isK ? _myLedDoneRoutines() : _myCompletedRoutines();
-  const done = _base.filter(r => !_reviewClosed(r) && !(_hasRv(r) && _surveyState(r)!=='open'));
+  const done = _base.filter(r => !_noReview(r) && !_reviewClosed(r) && !(_hasRv(r) && _surveyState(r)!=='open'));
   if(done.length===0) {
     if (_isK) { alert('끗짱 후기는 담당 루틴이 끝난 날부터 7일 동안 쓸 수 있어요. 지금 쓸 수 있는 루틴이 없어요.'); return; }
     alert(_myCompletedRoutines().length ? '지금 후기를 쓸 수 있는 루틴이 없어요. 후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요.' : '아직 완료한 루틴이 없어요. 루틴을 완주한 후 후기를 남길 수 있어요!');
@@ -9807,6 +9808,8 @@ function _surveyState(r) {
 }
 // 후기도 만족도와 같은 기간(마지막 날~+6일)만 — 지나면 마감(2026-12-24, 서버 guard_review_window와 같은 기준)
 // 담당 끗짱은 루틴 종료일 기준
+// 상시·이벤트 루틴은 후기가 없음(2027-01-01)
+function _noReview(r) { return !!(r && (r.isEvent || r.isFree)); }
 function _reviewClosed(r) {
   if (!currentUser || !r) return false;
   const me = (r.participants || []).find(p => p.userId === currentUser.id);
@@ -9816,10 +9819,10 @@ function _reviewClosed(r) {
 // 끗짱: 담당 루틴 중 끝난 것(후기 대상)
 function _myLedDoneRoutines() {
   if (!currentUser) return [];
-  return (state.routines || []).filter(r => r.ledBy === currentUser.id && !r.isFree && r.endDate && _todayStr() >= r.endDate);
+  return (state.routines || []).filter(r => r.ledBy === currentUser.id && !r.isFree && !r.isEvent && r.endDate && _todayStr() >= r.endDate);
 }
 function _kReviewBtnHtml(r) {
-  if (!currentUser || !r || r.ledBy !== currentUser.id || r.isFree || !r.endDate || _todayStr() < r.endDate || _reviewClosed(r)) return '';
+  if (!currentUser || !r || r.ledBy !== currentUser.id || r.isFree || r.isEvent || !r.endDate || _todayStr() < r.endDate || _reviewClosed(r)) return '';
   const done = (state.posts || []).some(p => p.routineId === r.id && p.authorId === currentUser.id && p.type === 'review');
   return done
     ? `<div style="margin-bottom:12px;padding:11px;text-align:center;background:#f0f0f0;color:#aaa;border-radius:12px;font-size:13px;font-weight:700;">✓ 끗짱 후기 완료</div>`
@@ -9829,7 +9832,7 @@ function _kReviewBtnHtml(r) {
 function openCommWritePicker() {
   if (!currentUser) { alert('로그인이 필요해요.'); return; }
   if (_isObserver()) { alert('참관 계정은 글을 쓸 수 없어요. 댓글과 좋아요로 응원해 주세요.'); return; }
-  const left = _myCompletedRoutines().filter(r => !_reviewClosed(r) && !(state.posts||[]).some(p => p.routineId===r.id && p.authorId===currentUser.id && p.type==='review')).length;
+  const left = _myCompletedRoutines().filter(r => !_noReview(r) && !_reviewClosed(r) && !(state.posts||[]).some(p => p.routineId===r.id && p.authorId===currentUser.id && p.type==='review')).length;
   const sub = document.getElementById('commPickReviewSub');
   sub.textContent = left ? `아직 후기를 안 쓴 루틴이 ${left}개 남아 있어요` : '지금은 후기를 쓸 루틴이 없어요';
   sub.style.color = left ? '#FF006C' : '#888';
@@ -9906,10 +9909,10 @@ function _surveyCardsHtml(where) {
   return list.map(r => {
     const sv = _surveyState(r);
     const hasReview = (state.posts || []).some(p => p.routineId === r.id && p.authorId === currentUser.id && p.type === 'review');
-    if (hasReview && sv !== 'open') return '';
+    if ((hasReview || _noReview(r)) && sv !== 'open') return '';
     const on = 'flex:1;text-align:center;background:#fff;color:#2E33BC;border:none;font-size:13px;font-weight:700;padding:9px 6px;border-radius:10px;cursor:pointer;font-family:inherit;';
     const off = 'flex:1;text-align:center;background:rgba(255,255,255,.25);color:rgba(255,255,255,.85);border:none;font-size:13px;font-weight:700;padding:9px 6px;border-radius:10px;cursor:default;font-family:inherit;';
-    const revBtn = hasReview ? `<button disabled style="${off}">✓ 후기 완료</button>` : `<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="${on}">✍️ 후기 +20N</button>`;
+    const revBtn = _noReview(r) ? '' : hasReview ? `<button disabled style="${off}">✓ 후기 완료</button>` : `<button onclick="openCommWriteWithRoutine(${r.id},'review')" style="${on}">✍️ 후기 +20N</button>`;
     const pend = _pendOf(r.id);
     const svBtn = sv === 'open' ? `<button onclick="openSurvey(${r.id})" style="${on}">📋 만족도 ${pend ? (pend + 10) + 'N 받기' : '+10N'}</button>` : sv === 'done' ? `<button disabled style="${off}">✓ 만족도 완료</button>` : '';
     return `<div class="sv-card" style="position:relative;margin:${where === 'home' ? '12px 0 0' : '12px 16px 4px'};padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#2E33BC,#4B50D4);color:#fff;">
