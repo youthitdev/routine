@@ -8999,6 +8999,8 @@ async function openCreateRoutine() {
 async function openEditRoutine(routineId) {
   const r = state.routines.find(x=>x.id===routineId);
   if(!r) return;
+  // 이벤트(2027-01-01)는 앱 안 폼에 마감 시각 칸이 없어서 관리자 페이지에서만 고침
+  if(r.isEvent){ alert('이벤트는 관리자 페이지(루틴 관리)에서 고칠 수 있어요.'); return; }
   resetCreateForm();
   editRoutineId = routineId;
   editExistingCoverUrl = r.coverImageUrl || null;
@@ -9794,7 +9796,7 @@ function openLetter(id) {
 function _addDays(ymd, n) { const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 'open'(낼 수 있음) · 'done'(냈음) · 'none'(대상 아님/기간 아님) — 서버 guard_routine_survey와 같은 기준
 function _surveyState(r) {
-  if (!currentUser || state.currentRole !== 'youth' || _isObserver() || !r) return 'none';
+  if (!currentUser || state.currentRole !== 'youth' || _isObserver() || !r || r.isEvent) return 'none';   // 이벤트는 만족도 조사 없음
   const me = (r.participants || []).find(p => p.userId === currentUser.id);
   if (!me) return 'none';
   if (state.mySurveys && state.mySurveys.has(r.id)) return 'done';

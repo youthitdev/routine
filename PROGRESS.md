@@ -2511,4 +2511,7 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - ✅ SQL 2027-01-01a 실행 완료: always_days, anon GRANT(routine_type,end_hour,always_days), duration_days 1~366, always_reward_at, guard_participant_apply·guard_regular_overlap 수정, join_event(), guard_event_cert, on_cert_nadaeum_payout(이벤트·상시), 이벤트 알림 제외, survey_end_date(이벤트 NULL), _routine_points(이벤트 none).
 - ✅ 관리자 폼: 상시 기간 칸(rtAlwaysDays, 10~100, 기본 14) · 타입 설명 수정
 - ✅ 청소년 화면: 홈 구역 순서·「지난 루틴 보기」 링크·센터 맨 아래(휴대폰만), 이벤트 카드(_eventCardHtml)·상세(openEventDetail, #eventDetailOverlay)·참여(_eventGo → 사진 인증 → join_event), 인증 폼은 이벤트면 사진만 있으면 됨, 상시 카드 「🔁 상시 · 언제든 시작 · N일」/내 카드 「인증 n/10일」, 신청 때 상시 기간 고르는 칸 숨김(alwaysDays 있으면), 이벤트는 인증 목록·완주 목록에서 뺌
-- 남은 것: 끗짱 만들기 폼 → 유스-잇 → 관리자 통계에 상시 포함
+- ✅ 앱 안 루틴 만들기 폼은 관리자만 씀(routines_insert = is_admin) → 이벤트는 앱 안 수정 막고 관리자 페이지로 안내. 이벤트는 만족도 조사 카드 안 뜸(_surveyState)
+- ✅ 유스-잇: 상시 루틴 「10일 인증하면 +10N」 칩·포인트 안내. 이벤트는 유스-잇 공개 꺼짐(관리자 저장 때 show_on_youthit=false)
+- ✅ 관리자 만족도 통계는 이미 이벤트만 빼고 상시 포함. 완주율 통계(공유 기간 기준)는 상시 제외 그대로
+- 확인 필요(실제 계정): 이벤트 참여(사진 인증 → +N), 상시 신청(기간 자동) → 10일째 10N, 상시 2개 동시 신청 막힘
