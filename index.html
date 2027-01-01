@@ -412,9 +412,11 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 #homeCenters.pc .hc-it .hc-nm { flex: 1; word-break: keep-all; }
 @media (prefers-reduced-motion: reduce) { #homeCenters .hc-track.roll { animation: none; } #homeCenters .hc-win { overflow: auto; } }
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { #homeMyBox { display: block; } #homeMyBox:empty { display: none; } }
-/* MY 포인트 옆 상점 버튼 — 휴대폰·앱은 하단 탭 「상점」이 있어서 숨김(2027-01-01), PC는 그대로 */
-.my-shop-btn { display: none !important; }
-@media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { .my-shop-btn { display: flex !important; } }
+/* MY 포인트 — 휴대폰·앱은 프로필 카드 안 파란 띠(누르면 내역), PC는 기존 파란 카드+상점 버튼(2027-01-01) */
+#page-my .profile-card { flex-wrap: wrap; }
+.my-pt-strip { width: 100%; margin-top: 2px; background: linear-gradient(135deg,#2E33BC,#4B50D4); border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; color: #fff; cursor: pointer; }
+.my-points-row { display: none !important; }
+@media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { .my-pt-strip { display: none; } .my-points-row { display: flex !important; } }
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) {
   body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
   /* 유스-잇 위쪽 메뉴(.top)와 글꼴·크기·위치를 똑같이 맞춤 → 오갈 때 메뉴가 들썩이지 않음 */
@@ -1080,10 +1082,11 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
               </div>
               <div style="font-size:11px;color:#888;margin-top:5px;">📅 <span id="myJoinDate"></span> 가입<span id="myBirthday"></span></div>
             </div>
+            <div class="my-pt-strip" onclick="openPointLog()"><div><div style="font-size:11.5px;opacity:.75;">내 나다움 포인트</div><div style="font-size:26px;font-weight:800;line-height:1.2;"><span class="nadaeum-val">0N</span></div></div><div style="margin-left:auto;font-size:12.5px;font-weight:700;opacity:.9;">내역 보기 ›</div></div>
           </div>
           <div id="verifyCard"></div>
           <input type="file" id="verifyDocInput" accept="image/*,.pdf" style="display:none;" onchange="handleVerifyDoc(event)">
-          <div style="display:flex;gap:8px;">
+          <div class="my-points-row" style="display:flex;gap:8px;">
             <div class="my-points-card" onclick="if(!_goRecord('points')) openPointLog()" style="flex:1;cursor:pointer;min-width:0;background:linear-gradient(135deg,#2E33BC,#4B50D4);border-radius:16px;padding:14px 16px;">
               <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:2px;"><span>내 나다움 포인트</span><span>내역 보기 ›</span></div>
               <div style="font-size:24px;font-weight:700;color:white;margin-bottom:4px;"><span class="nadaeum-val">0N</span></div>
@@ -1351,7 +1354,7 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
         <div id="plNow" style="font-size:24px;font-weight:700;">0N</div>
         <div id="plPend" style="font-size:11.5px;opacity:.9;margin-top:2px;"></div>
       </div>
-      <div style="font-size:11.5px;color:#999;margin:10px 2px 8px;">포인트는 쌓인 지 3개월이 지나면 사라져요</div>
+      <details style="margin:10px 0 8px;background:#F4F5FF;border-radius:12px;padding:10px 12px;font-size:12px;color:#3D3DC8;"><summary style="cursor:pointer;font-weight:700;">ⓘ 포인트 모으는 방법</summary><div style="margin-top:6px;line-height:1.6;color:#555;">인증 1일 1회 +10N · OT·공유회 참석 각 +50N · 댓글 1개 +1N(하루 5개) · 후기 +20N · 만족도 조사 +10N (루틴 1번에 최대 355N)<br>📦 루틴에서 받는 포인트(인증·댓글·OT·공유회·댓글왕)는 적립 예정으로 쌓였다가, 루틴이 끝나고 만족도 조사를 내면 한 번에 들어와요 (7일 안에 안 내면 사라져요)<br>🎁 300N = 문화상품권 2만 원 · 포인트는 적립 후 3개월 동안 남아 있어요</div></details>
       <div id="pointLogList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
   </div>
