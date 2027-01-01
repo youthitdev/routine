@@ -294,10 +294,6 @@ select:not([multiple]):not([size]):disabled { background-color: #f5f5f5; }
         <input type="file" id="rtThumbInput" accept="image/*" onchange="handleRoutineThumbUpload(event)">
         <div id="rtThumbPreviewWrap" style="display:none;margin-top:8px;"><span class="img-wrap"><img id="rtThumbPreview" style="max-width:160px;max-height:100px;border-radius:8px;display:block;"><button type="button" class="img-x" onclick="clearRtThumb()" aria-label="이미지 삭제" title="이미지 삭제">✕</button></span></div>
       </div>
-      <div style="margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:6px;">루틴 이모지 <span style="color:#c00;">*</span></div>
-        <div id="rtEmojiGrid" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
-      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <div style="flex:2;min-width:200px;position:relative;display:flex;"><input type="text" id="rtName" placeholder="루틴 이름 15자 권장 (예: 아침 루틴 21일)" maxlength="40" oninput="_rtNameCount()" style="flex:1;width:100%;padding:9px 52px 9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;"><span id="rtNameCount" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#999;pointer-events:none;">0/15</span></div>
         <input type="text" id="rtSponsor" placeholder="후원 기관명 (선택)" maxlength="30" oninput="rtRenderLogo()" style="flex:1;min-width:160px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
@@ -1815,6 +1811,7 @@ function openEmojiPicker(anchor, onPick) {
   setTimeout(() => { document.addEventListener('pointerdown', _epOutside, true); document.addEventListener('scroll', _epScroll, true); }, 0);
 }
 function renderRtEmojiGrid() {
+  if (!document.getElementById('rtEmojiGrid')) return;   // 루틴 이모지 칸 없앰(2027-01-01)
   const v = rtEmoji || '';
   document.getElementById('rtEmojiGrid').innerHTML = `<button type="button" data-ep-anchor onclick="openEmojiPicker(this, e=>{rtEmoji=e;renderRtEmojiGrid();})" style="width:44px;height:44px;padding:0;font-size:${v?22:20}px;color:#888;border-radius:10px;border:1.5px ${v?'solid #2E33BC':'dashed #c9cbe0'};background:${v?'#f0f1fb':'#fff'};cursor:pointer;">${v||'＋'}</button><span style="font-size:11.5px;color:#888;line-height:1.5;align-self:center;">${v?'눌러서 다른 이모지로 바꿀 수 있어요':'눌러서 루틴에 어울리는 이모지 1개를 골라 주세요'}</span>`;
 }
@@ -2183,7 +2180,6 @@ async function submitRoutineAdmin() {
   const pinned = document.getElementById('rtPinned').checked;
   const cameraOnly = document.getElementById('rtCameraOnly').checked;
 
-  if (!rtEmoji) { alert('루틴 이모지를 넣어 주세요.'); return; }
   if (!title) { alert('루틴 이름을 입력해주세요.'); return; }
   if (!leader) { alert('담당 끗짱을 선택해주세요.'); return; }
   if (!isFree && !isEvent) {
@@ -2206,7 +2202,7 @@ async function submitRoutineAdmin() {
   if (!rtExampleUrl && !editRoutineAdminId) { alert('인증 예시 사진을 추가해주세요.'); return; }
 
   const payload = {
-    title, emoji: rtEmoji, description: desc, cert_guide: certGuide || null, partner_org: partner || null,
+    title, description: desc, cert_guide: certGuide || null, partner_org: partner || null,
     eligibility, led_by: leader === '__recruit' ? null : leader,
     kickoff_at: kickoff ? new Date(kickoff).toISOString() : null,
     closing_at: closing ? new Date(closing).toISOString() : null,
@@ -4737,7 +4733,7 @@ function openObsRoutineModal(userId) {
   document.getElementById('obsModalList').innerHTML = list.length ? list.map(r => `
     <label style="display:flex;align-items:center;gap:8px;padding:8px 2px;font-size:13px;cursor:pointer;border-bottom:1px solid #f5f5f5;">
       <input type="checkbox" class="obsRtChk" value="${r.id}" ${u.routineIds.includes(r.id) ? 'checked' : ''}>
-      <span style="flex:1;min-width:0;">${r.emoji || ''} ${r.title}</span>
+      <span style="flex:1;min-width:0;">${r.title}</span>
       <span style="font-size:11px;color:#aaa;white-space:nowrap;">${R_STATUS_LABEL[r.status] || r.status}</span>
     </label>`).join('') : '<div style="padding:16px;text-align:center;color:#aaa;font-size:13px;">루틴이 없어요</div>';
   document.getElementById('obsRoutineModal').style.display = 'flex';
@@ -5283,7 +5279,7 @@ function _icHtml(d) {
   // 낮은 점수(정서적 안정 두 문항 모두 1점)
   const lows = d.ic.filter(x => _icLow(x.answers) && (svRoutine === 'all' || x.kind === 'pre' || x.routine_id === svRoutine)).slice().reverse();
   const lowHtml = lows.length ? lows.map(x => { const p = d.people[x.user_id] || {}, r = d.routines[x.routine_id] || {};
-    return `<div style="padding:7px 10px;background:#FFF4F2;border-radius:8px;margin-top:6px;font-size:12.5px;">⚠️ <b>${_svEsc(p.name || '')}</b> <span style="color:#888;">${_svEsc(p.real_name || '')}</span> · ${x.kind === 'pre' ? '시작 전' : _svEsc((r.emoji || '') + ' ' + (r.title || '') + ' 후')} · ${_svEsc((x.created_at || '').slice(0, 10))}</div>`; }).join('')
+    return `<div style="padding:7px 10px;background:#FFF4F2;border-radius:8px;margin-top:6px;font-size:12.5px;">⚠️ <b>${_svEsc(p.name || '')}</b> <span style="color:#888;">${_svEsc(p.real_name || '')}</span> · ${x.kind === 'pre' ? '시작 전' : _svEsc((r.title || '') + ' 후')} · ${_svEsc((x.created_at || '').slice(0, 10))}</div>`; }).join('')
     : '<div style="font-size:12px;color:#aaa;margin-top:6px;">없어요</div>';
   const th = 'style="text-align:center;color:#888;font-weight:600;"';
   return `<div class="chart-card" style="margin-bottom:16px;">
@@ -5372,7 +5368,7 @@ async function renderSurveyView(reload) {
       <input type="date" value="${svTo}" onchange="svTo=this.value;renderSurveyView()" style="padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:12.5px;">
       ${svFrom || svTo ? `<button onclick="svFrom='';svTo='';renderSurveyView()" style="border:1px solid #ddd;background:#fff;border-radius:8px;padding:5px 8px;font-size:12px;cursor:pointer;">전체 기간</button>` : ''}</span>`;
   const sel = `<select onchange="svRoutine=this.value==='all'?'all':Number(this.value);renderSurveyView()" style="padding:8px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
-    <option value="all">전체 루틴 (${d.rows.filter(_svInPeriod).length}명)</option>${rids.map(id => { const r = d.routines[id]; const n = d.rows.filter(x => x.routine_id === id && _svInPeriod(x)).length; return `<option value="${id}"${svRoutine === id ? ' selected' : ''}>${_svEsc((r.emoji || '') + ' ' + r.title)} · 응답 ${n}/${d.approved[id] || 0}명</option>`; }).join('')}</select>`;
+    <option value="all">전체 루틴 (${d.rows.filter(_svInPeriod).length}명)</option>${rids.map(id => { const r = d.routines[id]; const n = d.rows.filter(x => x.routine_id === id && _svInPeriod(x)).length; return `<option value="${id}"${svRoutine === id ? ' selected' : ''}>${_svEsc(r.title)} · 응답 ${n}/${d.approved[id] || 0}명</option>`; }).join('')}</select>`;
   const kpi = (lab, val) => `<div class="chart-card" style="flex:1;min-width:140px;text-align:center;"><div style="font-size:12px;color:#888;">${lab}</div><div style="font-size:24px;font-weight:700;color:#111;margin-top:4px;">${val}</div></div>`;
   // 응답은 루틴별로 묶어 접어 두고, 누르면 펼쳐 봄(2026-12-29) — 응답이 계속 쌓여도 한눈에
   const rowHtml = x => {
@@ -5394,7 +5390,7 @@ async function renderSurveyView(reload) {
     const open = svRoutine !== 'all' || svOpenGroups.has(id);
     return `<details data-svg="${id}" ${open ? 'open' : ''} ontoggle="svToggleGroup(${id}, this.open)" style="border:1px solid #eceef6;border-radius:12px;margin-top:10px;overflow:hidden;">
       <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;background:#fafbff;">
-        <span style="flex:1;min-width:180px;font-size:13.5px;font-weight:700;color:#111;">${_svEsc((r.emoji || '') + ' ' + (r.title || '루틴 ' + id))}<span style="font-weight:400;color:#999;font-size:11.5px;margin-left:6px;">${_svEsc((r.start_date || '').slice(5).replace('-', '.'))}~${_svEsc((r.end_date || '').slice(5).replace('-', '.'))}</span></span>
+        <span style="flex:1;min-width:180px;font-size:13.5px;font-weight:700;color:#111;">${_svEsc(r.title || '루틴 ' + id)}<span style="font-weight:400;color:#999;font-size:11.5px;margin-left:6px;">${_svEsc((r.start_date || '').slice(5).replace('-', '.'))}~${_svEsc((r.end_date || '').slice(5).replace('-', '.'))}</span></span>
         <span style="font-size:12px;color:#555;">응답 <b style="color:#2E33BC;">${g.length}</b>${ap ? ` / ${ap}명 (${Math.round(g.length / ap * 100)}%)` : '명'}</span>
         <span style="font-size:12px;color:#555;">만족 <b>${_svAvg(g, 'satisfaction')}</b></span>
         <span style="font-size:12px;color:#555;">재참여 <b>${_svAvg(g, 'rejoin')}</b></span>

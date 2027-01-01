@@ -1442,7 +1442,6 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
     </div>
     <div class="overlay-body">
       <div><div class="field-label">루틴 썸네일 <span class="required" id="createPhotoRequiredMark">* 필수</span></div><div style="font-size:11px;color:#888;margin-bottom:6px;">루틴 카드와 공유 링크 미리보기에 나오는 대표 이미지예요.</div><div class="photo-upload" id="createPhotoUpload" onclick="document.getElementById('createPhotoInput').click()"><i class="ti ti-camera" style="font-size:28px;color:#aaa;"></i><div style="font-size:13px;color:#aaa;">썸네일 추가</div><div style="font-size:11px;color:#FF006C;display:flex;align-items:center;gap:3px;" id="createPhotoLockHint"><i class="ti ti-lock" style="font-size:11px;"></i>사진 없이 등록 불가</div></div><input type="file" id="createPhotoInput" accept="image/*" style="display:none;" onchange="handleCreatePhoto(event)"></div>
-      <div><div class="field-label">루틴 이모지 <span class="required">* 필수</span></div><div class="emoji-grid" id="emojiGrid"></div></div>
       <div><div class="field-label">루틴 이름 <span class="required">* 필수</span></div><input type="text" id="rName" placeholder="예) 아침 루틴 21일" maxlength="40" oninput="updateCreatePreview();const _n=document.getElementById('nameCount');_n.textContent=this.value.length;_n.style.color=this.value.length>15?'#E0245E':'';_n.style.fontWeight=this.value.length>15?'700':'';"><div class="char-end"><span id="nameCount">0</span>/15 · 길면 휴대폰 카드에서 끝이 잘릴 수 있어요</div></div>
       <div><div class="field-label">후원 기관명 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div><input type="text" id="rSponsor" placeholder="예) 한국서부발전" maxlength="30" oninput="updateCreatePreview()"><div class="char-end" style="color:#bbb;" id="rSponsorHint">후원 기관이 있다면 적어주세요. 비워두면 카드에 유스보이스 로고가 나와요</div></div>
       <div id="rLogoField" style="display:none;"><div class="field-label">후원 로고 <span style="font-size:11px;color:#aaa;font-weight:400;">선택</span></div>
@@ -4097,7 +4096,7 @@ function _renderHomeMyBox() {
   const active = _myActiveRoutines(), upcoming = _myUpcomingRoutines();
   const done = active.filter(r => r.todayCert).length;
   const row = (r, right) => `<div onclick="openRoutineDetail(${r.id})" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #F0F1F6;cursor:pointer;">
-      <div style="width:34px;height:34px;border-radius:10px;background:#F0F1FB;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;">${esc(r.emoji || '🌱')}</div>
+      ${_rtIcon(r,34,10)}
       <div style="flex:1;min-width:0;font-size:13px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title)}</div>${right}</div>`;
   let body = '';
   if (!active.length && !upcoming.length) {
@@ -4155,7 +4154,7 @@ function _completedRoutineCardHtml(r) {
   // 다른 오버레이로 넘어가는 다른 곳들(openMyComm 등)처럼 먼저 닫고 연다
   const replayBtn = `<button onclick="event.stopPropagation();closeOverlay('myCompletedOverlay');openRoutineFeed(${r.id})" style="padding:5px 10px;background:#FFFBE6;color:#B8860B;border:none;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;">🎉 다시보기</button>`;
   const completeBadge = `<span onclick="event.stopPropagation();openCompleteSuccess(${r.id})" style="font-size:11px;padding:3px 9px;border-radius:10px;background:#EAF3DE;color:#3B6D11;cursor:pointer;">완주</span>`;
-  return `<div onclick="closeOverlay('myCompletedOverlay');openRoutineFeed(${r.id})" style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:0.5px solid #f0f0f0;cursor:pointer;"><div><div style="font-size:13px;color:#111;">${r.emoji} ${r.title}</div><div style="font-size:11px;color:#888;">${r.period}</div></div><div style="display:flex;align-items:center;gap:6px;">${replayBtn}${shareBtn}${completeBadge}</div></div>`;
+  return `<div onclick="closeOverlay('myCompletedOverlay');openRoutineFeed(${r.id})" style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:0.5px solid #f0f0f0;cursor:pointer;"><div><div style="font-size:13px;color:#111;">${r.title}</div><div style="font-size:11px;color:#888;">${r.period}</div></div><div style="display:flex;align-items:center;gap:6px;">${replayBtn}${shareBtn}${completeBadge}</div></div>`;
 }
 // 완주한 루틴은 계속 쌓이므로, MY 홈엔 최근 몇 개만 미리보기로 보여주고 전체는 별도 화면에서(QA 요청)
 // 완주 기준(기간 일수 × 완주 비율)을 채운 끝난 루틴만 — MY 「완주한 루틴」 숫자·목록용(2026-12-23).
@@ -4208,7 +4207,7 @@ function renderMyPending() {
         ? `<button onclick="openSurvey(${id})" style="border:none;background:#2E33BC;color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:6px 10px;cursor:pointer;font-family:inherit;">만족도 내고 받기</button>`
         : `<span style="font-size:11.5px;color:#999;">${end ? _kstMD(end + 'T00:00:00+09:00') + ' 끝나면' : '진행 중'}</span>`;
       return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f0f0f4;">
-        <div style="flex:1;min-width:0;"><div style="font-size:12.5px;font-weight:600;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r ? _escHtml((r.emoji || '') + ' ' + r.title) : '루틴'}</div>
+        <div style="flex:1;min-width:0;"><div style="font-size:12.5px;font-weight:600;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r ? _escHtml(r.title) : '루틴'}</div>
         <div style="font-size:11px;color:${sv === 'open' ? '#E05A00' : '#aaa'};">${sv === 'open' ? _kstMD(_addDays(end, 6) + 'T00:00:00+09:00') + '까지 안 내면 사라져요' : '모으는 중'}</div></div>
         <b style="font-size:13px;color:#2E33BC;">${_pendOf(id)}N</b>${right}</div>`; }).join('')}
   </div>`;
@@ -4237,7 +4236,7 @@ function openMyJoined() {
     : list.map(r => {
       const chip = achieved.has(r.id) ? ['🏅 완주', '#EAF3DE', '#3B6D11'] : doneIds.has(r.id) ? ['끝남', '#f0f0f0', '#888'] : ['진행 중', '#E6F1FB', '#185FA5'];
       return `<div onclick="closeOverlay('myCompletedOverlay');openRoutineFeed(${r.id})" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:0.5px solid #f0f0f0;cursor:pointer;">
-        <div style="width:40px;height:40px;border-radius:12px;background:#f3f4fb;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.emoji || '🌱'}</div>
+        ${_rtIcon(r,40,12)}
         <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_escHtml(r.title)}</div><div style="font-size:11.5px;color:#999;margin-top:2px;">${r.period || ''}</div></div>
         <span style="flex-shrink:0;font-size:11px;padding:3px 9px;border-radius:10px;background:${chip[1]};color:${chip[2]};font-weight:600;">${chip[0]}</span>
       </div>`;
@@ -4291,7 +4290,7 @@ function renderRoutineBanners() {
           <div style="font-size:26px;">${icon}</div>
           <div style="flex:1;min-width:0;">
             <div style="font-size:14px;font-weight:700;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">오늘 ${label}! ${_fmtDT(iso).split(' ')[1]}에 만나요</div>
-            <div style="font-size:11px;color:rgba(255,255,255,0.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji} ${r.title}</div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
           </div>
           ${_meetLink(r,which)?`<a href="${_meetLink(r,which)}" target="_blank" style="flex-shrink:0;padding:9px 14px;background:white;color:#FF006C;border-radius:12px;font-size:12px;font-weight:700;text-decoration:none;">줌 참여</a>`:''}
         </div>`);
@@ -4360,6 +4359,13 @@ let searchOpen=false, currentFilterType='all';
 const DONATE_URL = 'https://secure.donus.org/youthvoice/pay/step1_direct?dontype=25&period=pledge';
 function openDonate() { window.open(DONATE_URL, '_blank'); }
 function _renderHomeDonate() { const el = document.getElementById('homeDonate'); if (el) el.style.display = currentUser ? 'none' : ''; }
+// 루틴 아이콘(2027-01-01, 루틴 이모지 없앰) — 대표 사진이 있으면 사진, 없으면 한끗루틴 앱 아이콘
+function _rtIcon(r, size, radius) {
+  const st = `width:${size}px;height:${size}px;border-radius:${radius}px;object-fit:cover;flex-shrink:0;display:block;`;
+  return r && r.coverImageUrl
+    ? `<img src="${_escHtml(r.coverImageUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='icon-192.png'" style="${st}background:#f0f1fb;">`
+    : `<img src="icon-192.png" alt="" style="${st}">`;
+}
 function renderRoutine() {
   _renderHomeDonate();
   renderRoutineBanners();
@@ -4500,7 +4506,7 @@ function renderRoutineGrid(type, q) {
     // 대표 이미지 or 그라데이션 폴백
     const coverInner = r.coverImageUrl
       ? `<img src="${r.coverImageUrl}">`
-      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;font-size:46px;">${r.emoji}</div>`;
+      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;"><img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:16px;box-shadow:0 6px 18px rgba(46,51,188,.18);"></div>`;
     // 「지금 모집 중」은 한 줄에 하나씩 큰 카드로 — 지금 가장 중요한 행동이 "신청"이라서(2026-12-01 요청)
     if (type==='recruit' || (_sectioned && _groupOf(r)==='open')) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
@@ -4517,7 +4523,7 @@ function renderRoutineGrid(type, q) {
         ${coverInner}
         <div class="rc-scrim"></div>
         ${preRS ? `        <span style="position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(255,255,255,.94);color:#333;font-size:${_m?10.5:12}px;font-weight:800;padding:3px 8px;border-radius:999px;">👥 ${r.maxPeople}</span>` : ''}
-        ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
+        
         ${_pinBadgeHtml(r)}${bigBadge?`<span class="rc-status" style="background:${bigBadgeBg};color:${bigBadgeC};${r.pinned?'right:38px;':''}">${bigBadge}</span>`:''}
         ${_eligBadgeHtml(r,_m?10:11)}
       </div>
@@ -4541,7 +4547,7 @@ function renderRoutineGrid(type, q) {
       <div class="rc-cover${isDone?' rc-dim':''}">
         ${coverInner}
         <div class="rc-scrim"></div>
-        ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
+        
         ${_pinBadgeHtml(r)}${sl?`<span class="rc-status" style="background:${bb};color:${bc};${r.pinned?'right:38px;':''}">${sl}</span>`:''}
         ${isDone?'':`<span class="rc-people">👤 ${peopleTxt}</span>`}
         ${_eligBadgeHtml(r,10)}
@@ -5184,7 +5190,7 @@ async function openRoutineFeed(routineId) {
   _feedMineOnly = false; _feedQuery = ''; _feedUser = null; _feedListLimit = 10;
   const r=state.routines.find(x=>x.id===routineId);
   document.getElementById('feedOverlaySub').textContent=r.period+' · '+r.people+'명 참여';
-  document.getElementById('feedOverlayTitle').textContent=r.emoji+' '+r.title;
+  document.getElementById('feedOverlayTitle').textContent=r.title;
   // 역할 색상 헤더에 직접 적용
   const roleColor = _roleColor();
   document.querySelector('#routineFeedOverlay .overlay-hd').style.background = roleColor;
@@ -6081,7 +6087,7 @@ function openRoutineDetail(id) {
   _setCertFloatingBtn(null); // 루틴 소개/신청 화면이라 "오늘 인증" 버튼과 무관 — 내 진행중 루틴은 openRoutineFeed로 감
   const isOpenFree=_isFreeOpen(r);
   document.getElementById('rdSub').textContent=r.period;
-  document.getElementById('rdTitle').textContent=r.emoji+' '+r.title;
+  document.getElementById('rdTitle').textContent=r.title;
   let body=`${r.coverImageUrl?`<img src="${r.coverImageUrl}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:14px;display:block;">`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
     ${r.eligibility==='out_of_school'?`<div style="font-size:12px;color:#fff;font-weight:600;background:#FF6B00;padding:4px 9px;border-radius:12px;">학교 밖 청소년</div>`:`<div style="font-size:12px;color:#fff;font-weight:600;background:#2E33BC;padding:4px 9px;border-radius:12px;">청소년 누구나</div>`}
     <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#2E33BC;font-weight:600;background:#f0f1fb;padding:3px 10px 3px 4px;border-radius:14px;">${_hostLogoHtml(r,22)}${_hostName(r)}</div>
@@ -6342,7 +6348,7 @@ function renderCertTab() {
       const ddText = isPending ? '⏳ 승인 대기' : dd>0?`D-${dd}`:dd===0?'오늘 시작':'';
       const ddBg = isPending?'#FFF3CD':'#E6F1FB', ddColor = isPending?'#856404':'#185FA5';
       return `<div onclick="openRoutineDetail(${r.id})" style="display:flex;align-items:center;gap:12px;margin:8px 16px;padding:14px;border:0.5px solid #e8e8e8;border-radius:16px;cursor:pointer;background:#fafafa;">
-      <div style="width:42px;height:42px;border-radius:12px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.emoji}</div>
+      ${_rtIcon(r,42,12)}
       <div style="flex:1;min-width:0;">
         <div style="font-size:14px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
         <div style="font-size:11px;color:#aaa;margin-top:2px;">${r.period}</div>
@@ -6355,7 +6361,7 @@ function renderCertTab() {
       <div style="font-size:12px;color:#888;margin-top:2px;">${doneCount}/${active.length}개 완료</div>
     </div><div class="ct-list">` +
     active.map(r=>`<div style="display:flex;align-items:center;gap:12px;margin:8px 16px;padding:14px;border:0.5px solid ${r.todayCert?'#e8e8e8':'#2E33BC'};border-radius:16px;cursor:pointer;background:${r.todayCert?'#fafafa':'#fff'};" onclick="openRoutineFeed(${r.id})">
-      <div style="width:42px;height:42px;border-radius:12px;background:${r.todayCert?'#eee':'#f0f1fb'};display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.emoji}</div>
+      ${_rtIcon(r,42,12)}
       <div style="flex:1;min-width:0;">
         <div style="font-size:14px;font-weight:600;color:${r.todayCert?'#aaa':'#111'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
         <div style="display:flex;align-items:center;gap:5px;margin-top:3px;">
@@ -6373,7 +6379,7 @@ function renderCertTab() {
       <div style="font-size:12px;color:#888;margin-top:2px;">인증글을 모아볼 수 있어요</div></div>
       <i class="ti ti-chevron-right" style="font-size:15px;color:#aaa;flex-shrink:0;"></i>
     </div><div class="ct-list">` + done.map(r=>`<div onclick="openRoutineFeed(${r.id})" style="display:flex;align-items:center;gap:12px;margin:8px 16px;padding:14px;border:0.5px solid #e8e8e8;border-radius:16px;cursor:pointer;background:#fafafa;">
-      <div style="width:42px;height:42px;border-radius:12px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.emoji}</div>
+      ${_rtIcon(r,42,12)}
       <div style="flex:1;min-width:0;">
         <div style="font-size:14px;font-weight:600;color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
         <div style="font-size:11px;color:#bbb;margin-top:2px;">${r.period}</div>
@@ -7058,7 +7064,7 @@ function openRoutineNotice(id) {
 function _noticeBadgeHtml(p) {
   const r = p.routineId!=null ? (state.routines||[]).find(x=>x.id===p.routineId) : null;
   return `<span style="background:#2E33BC;color:white;font-size:10px;padding:3px 9px;border-radius:10px;font-weight:600;flex-shrink:0;">📢 공지</span>`
-    + (r ? `<span style="background:#E6F1FB;color:#185FA5;font-size:10px;padding:3px 8px;border-radius:10px;font-weight:600;flex-shrink:1;min-width:0;max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji} ${_escHtml(r.title)}</span>` : '');
+    + (r ? `<span style="background:#E6F1FB;color:#185FA5;font-size:10px;padding:3px 8px;border-radius:10px;font-weight:600;flex-shrink:1;min-width:0;max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_escHtml(r.title)}</span>` : '');
 }
 // 다른 루틴의 공지는 그 루틴 사람(참여자·담당 끗짱·지정 참관)과 관리자에게만 보임 — 커뮤니티에 남의 루틴 공지가 섞이지 않게
 function _canSeeRoutineNotice(p) {
@@ -7086,7 +7092,7 @@ function _postDisplayTitle(p) {
   if (p.type === 'worry') return '💭 ' + _escHtml(p.title || '고민');
   if (p.type !== 'review') return p.title;
   const r = state.routines.find(x => x.id === p.routineId);
-  return r ? `${r.emoji} ${r.title} 후기` : '후기';
+  return r ? `${r.title} 후기` : '후기';
 }
 // 2026-12-24 짧게: 더보기 글자 없앰, 본문은 줄바꿈·「...」 이어 붙여 2줄, 공감·댓글은 작은 글자(하트는 그대로 눌러 공감)
 function _postCard(p, likeFn) {
@@ -7182,7 +7188,7 @@ function editPost(id) {
   }
   if(p.type==='review') {
     const r = state.routines.find(x=>x.id===p.routineId);
-    document.getElementById('reviewWriteRoutineName').textContent = r ? `${r.emoji} ${r.title}` : '';
+    document.getElementById('reviewWriteRoutineName').textContent = r ? `${r.title}` : '';
     document.getElementById('postContent').value = p.content;
     updatePostCount();
     _resetReviewPhotoUpload();
@@ -7277,7 +7283,7 @@ function openCommWriteWithRoutine(routineId, type) {
       if (_reviewClosed(r)) { alert('후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요.'); return; }
       editingPostId = null;
       currentReviewRoutineId = routineId;
-      document.getElementById('reviewWriteRoutineName').textContent = r.emoji+' '+r.title;
+      document.getElementById('reviewWriteRoutineName').textContent = r.title;
       document.getElementById('postContent').value='';
       updatePostCount();
       _resetReviewPhotoUpload();
@@ -8314,7 +8320,7 @@ function kRenderHome() {
       <div style="font-size:26px;">${icon}</div>
       <div style="flex:1;min-width:0;">
         <div style="font-size:14px;font-weight:700;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">오늘 ${label} ${_fmtDT(iso).split(' ')[1]}</div>
-        <div style="font-size:11px;color:rgba(255,255,255,0.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.emoji} ${r.title} · ${r.people}명 참여</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title} · ${r.people}명 참여</div>
       </div>
       ${_meetLink(r,which)?`<a href="${_meetLink(r,which)}" target="_blank" style="flex-shrink:0;padding:9px 14px;background:white;color:#FF006C;border-radius:12px;font-size:12px;font-weight:700;text-decoration:none;">줌 열기</a>`:''}
     </div>`).join('');
@@ -8388,7 +8394,7 @@ function kRenderCertTab() {
     const dd=_dday(r.startDate);
     const ddText = dd>0?`D-${dd}`:dd===0?'오늘 시작':'모집중';
     return `<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;padding:14px;border:0.5px solid #e8e8e8;border-radius:16px;cursor:pointer;background:#fafafa;" onclick="openKRoutineDetail(${r.id})">
-        <div style="width:42px;height:42px;border-radius:12px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.emoji}</div>
+        ${_rtIcon(r,42,12)}
         <div style="flex:1;min-width:0;">
           <div style="font-size:14px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
           <div style="font-size:11px;color:#aaa;margin-top:1px;">${r.people}명 승인${pendingCount>0?` · ⏳ 대기 ${pendingCount}명`:''}</div>
@@ -8408,7 +8414,7 @@ function kRenderCertTab() {
       const done=parts.filter(p=>p.todayDone).length;
       return `<div style="margin-bottom:8px;border:0.5px solid ${r.todayCert?'#e8e8e8':'#FF006C'};border-radius:16px;background:${r.todayCert?'#fafafa':'#fff'};overflow:hidden;">
         <div style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;" onclick="openKRoutineFeed(${r.id})">
-          <div style="width:42px;height:42px;border-radius:12px;background:${r.todayCert?'#eee':'#FBEAF0'};display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.emoji}</div>
+          ${_rtIcon(r,42,12)}
           <div style="flex:1;min-width:0;">
             <div style="font-size:14px;font-weight:600;color:${r.todayCert?'#aaa':'#111'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
             <div style="font-size:11px;color:#aaa;margin-top:1px;">${r.period} · ${done}/${parts.length}명 완료</div>
@@ -8487,13 +8493,13 @@ function kFilterRoutine(type,el) {
       : (dd>0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;">종료 D-${dd}</span>`:dd===0?`<span style="font-size:10px;font-weight:700;color:#2E33BC;">마지막 날</span>`:'');
     const coverInner = r.coverImageUrl
       ? `<img src="${r.coverImageUrl}">`
-      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;font-size:46px;">${r.emoji}</div>`;
+      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;"><img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:16px;box-shadow:0 6px 18px rgba(46,51,188,.18);"></div>`;
     const pending=(r.applicants||[]).filter(a=>a.status==='pending').length;
     return `<div class="routine-card" onclick="${isActive&&!isOpenFree?`openKRoutineFeed(${r.id})`:`openKRoutineDetail(${r.id})`}" style="border:${bw} solid ${cardBorder};">
       <div class="rc-cover${isDone?' rc-dim':''}">
         ${coverInner}
         <div class="rc-scrim"></div>
-        ${r.coverImageUrl?`<div class="rc-emoji">${r.emoji}</div>`:''}
+        
         ${_pinBadgeHtml(r)}<span class="rc-status" style="background:${bb};color:${bc};${r.pinned?'right:38px;':''}">${sl}</span>
         ${isDone?'':`<span class="rc-people">👤 ${r.people}명</span>`}
         ${_eligBadgeHtml(r,10)}
@@ -8539,7 +8545,7 @@ function _renderKRoutineFeed(routineId) {
   const achievers=yParts.filter(p=>p.cert>=certGoal).length;
   const rate=yParts.length?Math.round(achievers/yParts.length*100):0;
   document.getElementById('rdSub').textContent=r.period+' · '+r.people+'명 참여';
-  document.getElementById('rdTitle').textContent=r.emoji+' '+r.title;
+  document.getElementById('rdTitle').textContent=r.title;
   document.getElementById('rdBody').innerHTML=`
     <div id="kFeedCountdown" style="display:none;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;font-size:13px;font-weight:600;white-space:nowrap;margin-bottom:12px;"></div>
     ${r.isFree ? '' : `<div style="background:#EAF3DE;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
@@ -8589,7 +8595,7 @@ function openKRoutineDetail(routineId) {
     : (r.status==='recruit'||_isLateRecruit(r))
     ? `모집마감 ${(r.recruitEndDate||r.startDate||'').slice(2).replace(/-/g,'.')}${r.recruitEndDate?_reHourLabel(r):''} · 진행 ${r.period}`
     : r.period;
-  document.getElementById('rdTitle').textContent=r.emoji+' '+r.title;
+  document.getElementById('rdTitle').textContent=r.title;
   const applicants = r.applicants||[];
   const pending = applicants.filter(a=>a.status==='pending');
   const approved = applicants.filter(a=>a.status==='approved');
@@ -8940,6 +8946,7 @@ function openEmojiPicker(anchor, onPick) {
   setTimeout(() => { document.addEventListener('pointerdown', _epOutside, true); document.addEventListener('scroll', _epScroll, true); }, 0);
 }
 function renderEmojiGrid() {
+  if (!document.getElementById('emojiGrid')) return;   // 루틴 이모지 칸 없앰(2027-01-01)
   const v = selectedEmoji || '';
   document.getElementById('emojiGrid').innerHTML = `<div style="grid-column:1/-1;display:flex;align-items:center;gap:10px;"><button type="button" data-ep-anchor onclick="openEmojiPicker(this, e=>{selectedEmoji=e;renderEmojiGrid();updateCreatePreview();})" style="width:56px;height:56px;padding:0;font-size:${v?28:24}px;color:#888;border-radius:12px;border:${v?'1.5px solid #2E33BC':'1px dashed #c9cbe0'};background:${v?'#f0f1fb':'#fff'};cursor:pointer;">${v||'＋'}</button><span style="font-size:12px;color:#888;line-height:1.5;">${v?'눌러서 다른 이모지로 바꿀 수 있어요':'눌러서 루틴에 어울리는<br>이모지 1개를 골라 주세요'}</span></div>`;
 }
@@ -8950,7 +8957,7 @@ function updateDuration(){
 }
 function updateCreatePreview(){
   const n=document.getElementById('rName').value,d=document.getElementById('rDesc').value,p=document.getElementById('rPeople').value,s=document.getElementById('rStart').value,e=document.getElementById('rEnd').value;
-  document.getElementById('pvEmoji').textContent=selectedEmoji||'❔';
+  { const pe = document.getElementById('pvEmoji'); if (pe) pe.textContent = ''; }
   document.getElementById('pvName').textContent=n||'루틴 이름을 입력해주세요';
   const pt=document.getElementById('rPartner').value.trim(), sp=document.getElementById('rSponsor').value.trim(), pvPt=document.getElementById('pvPartner');
   const _pv=[sp?'후원 '+sp:'', pt?'💗 '+pt:''].filter(Boolean).join(' · ');
@@ -9111,7 +9118,6 @@ function _readCreateFormCommon(){
   return {n,d,certGuide,partner,sponsor,rs,re,s,e,p,mp,kickoff,closing,kickoffNone,closingNone,kickoffLink,closingLink,leader,isFree,pointAmount,nadaeumEnabled,pinned,cameraOnly,questions};
 }
 function _validateCreateForm(f){
-  if(!selectedEmoji) return '루틴 이모지를 넣어 주세요.';
   if(!f.n) return '루틴 이름을 입력해주세요.';
   if(state.loginType==='both'&&!f.leader) return '담당 끗짱을 선택해주세요.';
   if(!f.isFree&&!f.kickoffNone&&!f.kickoff) return 'OT 날짜를 입력하거나 「없음」을 체크해주세요.';
@@ -9147,7 +9153,7 @@ async function submitCreateRoutine(){
   if(up2.error){ alert('인증 예시 사진 업로드 실패: '+up2.error.message); if(btn){btn.disabled=false;btn.textContent='루틴 등록하기';} return; }
   const coverUrl=up1.url, exampleUrl=up2.url;
   const { error } = await sb.from('routines').insert({
-    title:f.n, emoji:selectedEmoji, description:f.d, cert_guide:f.certGuide||null, partner_org:f.partner||null,
+    title:f.n, description:f.d, cert_guide:f.certGuide||null, partner_org:f.partner||null,
     eligibility:createEligibility,
     kickoff_at:f.kickoff?new Date(f.kickoff).toISOString():null,
     closing_at:f.closing?new Date(f.closing).toISOString():null,
@@ -9161,7 +9167,7 @@ async function submitCreateRoutine(){
   if(btn){btn.disabled=false;btn.textContent='루틴 등록하기';}
   if(error){ alert('루틴 등록 실패: '+error.message); return; }
   await loadRoutines();
-  document.getElementById('createSuccessTitle').textContent=`${selectedEmoji} ${f.n}`;
+  document.getElementById('createSuccessTitle').textContent=f.n;
   document.getElementById('createSuccessSubtitle').innerHTML='루틴이 등록됐어요!<br>청소년들의 참여를 기다려요.';
   document.getElementById('createSuccess').classList.add('open');
 }
@@ -9184,7 +9190,7 @@ async function submitEditRoutine(){
     exampleUrl = up.url;
   }
   const payload = {
-    title:f.n, emoji:selectedEmoji, description:f.d, cert_guide:f.certGuide||null, partner_org:f.partner||null,
+    title:f.n, description:f.d, cert_guide:f.certGuide||null, partner_org:f.partner||null,
     eligibility:createEligibility,
     kickoff_at:f.kickoff?new Date(f.kickoff).toISOString():null,
     closing_at:f.closing?new Date(f.closing).toISOString():null,
@@ -9210,7 +9216,7 @@ async function submitEditRoutine(){
   if(error){ alert('수정 실패: '+error.message); return; }
   if(!data || data.length===0){ alert('수정 실패: 이 루틴을 수정할 권한이 없어요.'); return; }
   await loadRoutines();
-  document.getElementById('createSuccessTitle').textContent=`${selectedEmoji} ${f.n}`;
+  document.getElementById('createSuccessTitle').textContent=f.n;
   document.getElementById('createSuccessSubtitle').textContent='루틴이 수정됐어요!';
   document.getElementById('createSuccess').classList.add('open');
 }
@@ -9293,7 +9299,7 @@ function _setKNoticeToggle(isNotice, routineId, editing) {
   document.getElementById('kPostNoticeHint').textContent = isAdmin ? '(끄면 일반 글로 올라가요)' : '(담당 루틴 참여자에게 인증 화면 맨 위로 고정돼요)';
   const sel = document.getElementById('kPostRoutine');
   sel.innerHTML = (isAdmin ? '<option value="">📢 전체 공지 (모든 루틴 사람에게)</option>' : '')
-    + opts.map(r=>`<option value="${r.id}">${r.emoji} ${r.title}</option>`).join('');
+    + opts.map(r=>`<option value="${r.id}">${r.title}</option>`).join('');
   sel.value = routineId!=null ? String(routineId) : (isAdmin ? '' : (opts[0] ? String(opts[0].id) : ''));
   document.getElementById('kPostRoutineHint').textContent = isAdmin ? '루틴을 고르면 그 루틴 참여자에게만 보여요' : '내가 담당한 루틴 중에서 골라요';
   _kNoticeRoutineWrapSync();
@@ -9549,7 +9555,7 @@ function kRenderMy() {
         const pct = total > 0 ? Math.round(done/total*100) : 0;
         return `<div style="padding:12px 16px;border-top:0.5px solid #f0f0f0;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-            <div style="font-size:13px;font-weight:500;color:#111;">${r.emoji} ${r.title}</div>
+            <div style="font-size:13px;font-weight:500;color:#111;">${r.title}</div>
             <div style="font-size:12px;color:#888;">${done}/${total}명</div>
           </div>
           <div style="height:6px;background:#f0f0f0;border-radius:3px;overflow:hidden;">
@@ -9815,7 +9821,7 @@ function openSurvey(routineId) {
   if (st === 'done') { alert('이 루틴 설문은 이미 냈어요. 고마워요!'); return; }
   if (st !== 'open') { alert('설문은 루틴 마지막 날부터 7일 동안 낼 수 있어요.'); return; }
   _svRoutineId = routineId; _svAns = { impact: new Array(10).fill(0) };
-  document.getElementById('svRoutineTitle').textContent = `${r.emoji||''} ${r.title}`;
+  document.getElementById('svRoutineTitle').textContent = `${r.title}`;
   _impactQHtml(document.getElementById('svImpact'), _svAns.impact, svCheck);
   document.querySelectorAll('#surveyOverlay .sv-scale[data-sv]').forEach(el => {
     el.innerHTML = [1,2,3,4,5].map(n => `<button type="button" data-v="${n}">${n}</button>`).join('');
@@ -9995,8 +10001,8 @@ function openCompleteSuccess(routineId) {
   if(r) {
     const me=(r.participants||[]).find(p=>p.userId===currentUser?.id);
     const myCerts=me?me.cert:0;
-    document.getElementById('completeBadgeEmoji').textContent=r.emoji||'🏅';
-    document.getElementById('completeRoutineName').textContent=`${r.emoji} ${r.title}`;
+    document.getElementById('completeBadgeEmoji').textContent='🏅';
+    document.getElementById('completeRoutineName').textContent=`${r.title}`;
     // 기간 계산 (자유루틴은 참여자가 고른 개인 기간을 그대로 씀)
     let days=21;
     if(r.isFree && me && me.durationDays){
@@ -10084,7 +10090,7 @@ function _reportCardHtml(r, s) {
     <div style="position:absolute;top:20px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:6px;">
       <span style="font-size:14px;">🌱</span><span style="font-size:13px;font-weight:700;color:rgba(255,255,255,0.85);letter-spacing:0.5px;">한끗루틴</span>
     </div>
-    <div style="width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:16px;border:2px solid rgba(255,255,255,0.4);">${r.emoji||'🏅'}</div>
+    <div style="width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:16px;border:2px solid rgba(255,255,255,0.4);">🏅</div>
     <div style="font-size:12px;color:rgba(255,255,255,0.7);margin-bottom:4px;">${name}님이 완주했어요</div>
     <div style="font-size:19px;font-weight:800;color:#fff;text-align:center;line-height:1.35;margin-bottom:20px;max-width:90%;">${r.title}</div>
     <div style="display:flex;gap:20px;margin-bottom:20px;">
@@ -10102,7 +10108,7 @@ function _kReportCardHtml(r, s) {
     <div style="position:absolute;top:20px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:6px;">
       <span style="font-size:14px;">🌱</span><span style="font-size:13px;font-weight:700;color:rgba(255,255,255,0.85);letter-spacing:0.5px;">한끗루틴</span>
     </div>
-    <div style="width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:16px;border:2px solid rgba(255,255,255,0.4);">${r.emoji||'🏅'}</div>
+    <div style="width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:16px;border:2px solid rgba(255,255,255,0.4);">🏅</div>
     <div style="font-size:12px;color:rgba(255,255,255,0.7);margin-bottom:4px;">청소년 ${s.people}명과 함께 완주했어요</div>
     <div style="font-size:19px;font-weight:800;color:#fff;text-align:center;line-height:1.35;margin-bottom:20px;max-width:90%;">${r.title}</div>
     <div style="display:flex;gap:20px;margin-bottom:20px;">
