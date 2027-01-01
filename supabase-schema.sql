@@ -9641,3 +9641,26 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 REVOKE EXECUTE ON FUNCTION _routine_points(uuid, bigint, int, text) FROM PUBLIC, anon, authenticated;
+
+-- (실행 완료 2027-01-01)
+-- ════════ 2027-01-01b: 상시·이벤트 루틴은 후기 없음 ════════
+-- 새 후기 글(posts.type='review')을 상시·이벤트 루틴에 쓰면 거절(관리자 포함). 이미 있는 후기는 그대로
+CREATE OR REPLACE FUNCTION guard_review_window() RETURNS TRIGGER AS $$
+DECLARE e date; today date := (now() AT TIME ZONE 'Asia/Seoul')::date; r_type text;
+BEGIN
+  IF NEW.type <> 'review' OR NEW.routine_id IS NULL THEN RETURN NEW; END IF;
+  SELECT routine_type INTO r_type FROM routines WHERE id = NEW.routine_id;
+  IF r_type IN ('always', 'event') THEN
+    RAISE EXCEPTION '상시·이벤트 루틴은 후기를 쓰지 않아요';
+  END IF;
+  IF is_admin() THEN RETURN NEW; END IF;
+  e := survey_end_date(NEW.routine_id, NEW.author_id);
+  IF e IS NULL THEN
+    SELECT end_date INTO e FROM routines WHERE id = NEW.routine_id AND led_by = NEW.author_id;
+  END IF;
+  IF e IS NOT NULL AND today > e + 6 THEN
+    RAISE EXCEPTION '후기는 루틴 마지막 날부터 7일 동안 쓸 수 있어요';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
