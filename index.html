@@ -1336,6 +1336,14 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
   </div>
 
   <!-- 루틴/인증 상세 -->
+  <!-- 이벤트 상세(2027-01-01) -->
+  <div class="overlay" id="eventDetailOverlay">
+    <div class="overlay-hd">
+      <button class="back-btn" onclick="_navBackOrClose('eventDetailOverlay')"><i class="ti ti-arrow-left" style="font-size:20px;"></i></button>
+      <div style="font-size:16px;font-weight:600;">이벤트</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:14px 16px 90px;" id="evBody"></div>
+  </div>
   <div class="overlay" id="routineDetailOverlay">
     <div class="overlay-hd">
       <button class="back-btn" onclick="_navBackOrClose('routineDetailOverlay')"><i class="ti ti-arrow-left" style="font-size:20px;"></i></button>
@@ -3118,7 +3126,7 @@ async function _fetchAll(build, pageSize = 1000, maxRows = 50000) {
 
 // 로그인 안 한 사람은 루틴 소개 칸까지만 읽을 수 있음(마이그레이션 2026-12-10e: 줌 링크 3칸은 anon에 권한 없음).
 // 그래서 비로그인일 때는 select('*') 대신 이 목록만 요청해야 함. 새 칸을 비로그인에도 보여주려면 여기와 GRANT 둘 다 추가
-const ROUTINE_PUBLIC_COLS = 'id,title,emoji,description,tag,start_date,end_date,max_people,status,created_by,created_at,partner_org,eligibility,kickoff_at,closing_at,led_by,archived,cover_image_url,min_people,recruit_end_date,recruit_start_date,recruit_start_hour,recruit_end_hour,is_free,completion_ratio_pct,cert_point_amount,pinned,cert_guide,camera_only,nadaeum_enabled,application_questions,example_image_url,partner_logo_url,partner_logo_color,sponsor_org,sponsor_logo_url,sponsor_logo_color,show_on_youthit';
+const ROUTINE_PUBLIC_COLS = 'id,title,emoji,description,tag,start_date,end_date,max_people,status,created_by,created_at,partner_org,eligibility,kickoff_at,closing_at,led_by,archived,cover_image_url,min_people,recruit_end_date,recruit_start_date,recruit_start_hour,recruit_end_hour,is_free,completion_ratio_pct,cert_point_amount,pinned,cert_guide,camera_only,nadaeum_enabled,application_questions,example_image_url,partner_logo_url,partner_logo_color,sponsor_org,sponsor_logo_url,sponsor_logo_color,show_on_youthit,routine_type,end_hour,always_days';
 async function loadRoutines() {
   const [rRes, pRes, cRes, profRes, peopleCountRes, youthRes] = await Promise.all([
     sb.from('routines').select(currentUser ? '*' : ROUTINE_PUBLIC_COLS).order('created_at', { ascending: false }),
@@ -3197,6 +3205,7 @@ async function loadRoutines() {
       period: _fmtPeriod(r.start_date, r.end_date), startDate: r.start_date, endDate: r.end_date,
       recruitStartDate: r.recruit_start_date || null, recruitEndDate: r.recruit_end_date || null,
       recruitStartHour: r.recruit_start_hour ?? 0, recruitEndHour: r.recruit_end_hour ?? 24,
+      routineType: r.routine_type || (r.is_free ? 'always' : 'regular'), isEvent: r.routine_type === 'event', endHour: r.end_hour ?? 24, alwaysDays: r.always_days ?? null,
       isFree: !!r.is_free, completionRatioPct: r.completion_ratio_pct || 67, certPointAmount: r.cert_point_amount || 10, nadaeumEnabled: r.nadaeum_enabled !== false, pinned: !!r.pinned && effectiveStatus !== 'done', cameraOnly: !!r.camera_only,
       people: currentUser ? approved.filter(p => isYouthId(p.user_id) && p.user_id !== r.led_by).length : (peopleCountById[r.id] || 0), maxPeople: r.max_people || 10, minPeople: r.min_people || null,
       desc: r.description || '', certGuide: r.cert_guide || '', partnerOrg: r.partner_org || null, sponsorOrg: r.sponsor_org || null, sponsorLogoUrl: r.sponsor_logo_url || null, sponsorLogoColor: r.sponsor_logo_color || null,
@@ -3479,6 +3488,11 @@ function renderCenters() {
     return /^https?:\/\//i.test(c.link_url || '') ? `<a class="hc-it" href="${esc(c.link_url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="hc-it">${inner}</div>`;
   };
   const one = list.map(item).join('');
+  // 휴대폰·앱에서는 홈 맨 아래(루틴 목록 밑, 후원 카드 위)로(2027-01-01). PC는 오른쪽 칸 그대로
+  const banner = document.getElementById('homeBannerArea'), donate = document.getElementById('homeDonate');
+  if (pc) { if (banner && el.previousElementSibling !== banner) banner.after(el); el.style.padding = ''; }
+  else if (donate && el.nextElementSibling !== donate) { donate.before(el); }
+  if (!pc) el.style.padding = '6px 16px 18px';
   el.className = pc ? 'pc' : '';
   el.style.display = '';
   el.innerHTML = `<button type="button" class="hc-h" onclick="openCentersSheet()" style="width:100%">🤝 함께하는 청소년 센터<span class="hc-more">전체 ${list.length} ›</span></button><div class="hc-win"><div class="hc-track">${one}</div></div>`;
@@ -4078,6 +4092,7 @@ function _greeting() {
 function _myActiveRoutines() {
   return state.routines.filter(r => {
     if (!currentUser || ['done','cancelled'].includes(r.status)) return false;
+    if (r.isEvent) return false;   // 이벤트는 사진 1번으로 끝 — 인증할 루틴 목록에 안 넣음
     const me = (r.participants||[]).find(p=>p.userId===currentUser.id);
     if (!me) return false;
     if (!r.isFree && r.status!=='active') return false;
@@ -4122,7 +4137,7 @@ function _renderHomeMyBox() {
 function _myUpcomingRoutines() {
   if (!currentUser) return [];
   return state.routines.filter(r => {
-    if (r.isFree) return false;
+    if (r.isFree || r.isEvent) return false;
     // 시작 당일에도 모집 중인 루틴(active)은 승인 대기 중인 신청만 여기 보여줌 —
     // 승인된 사람은 이미 진행 중 루틴 목록(_myActiveRoutines)에 들어감
     if (_isLateRecruit(r)) return (r.applicants||[]).some(a=>a.userId===currentUser.id && a.status==='pending');
@@ -4135,6 +4150,7 @@ function _myCompletedRoutines() {
   if (!currentUser) return [];
   // 완주한 날짜(개인별 종료일) 최신순 — 자유루틴은 루틴 레벨 endDate가 없어서 개인 기간으로 계산
   return state.routines.filter(r => {
+    if (r.isEvent) return false;   // 이벤트는 완주 개념이 없음
     const me = (r.participants||[]).find(p=>p.userId===currentUser.id);
     if (!me) return false;
     return r.isFree ? _personalPeriod(r, me).isDone : r.status==='done';
@@ -4160,7 +4176,7 @@ function _completedRoutineCardHtml(r) {
 // 완주 기준(기간 일수 × 완주 비율)을 채운 끝난 루틴만 — MY 「완주한 루틴」 숫자·목록용(2026-12-23).
 // 프로필 테두리(completion_counts)와 같은 기준. 자유루틴은 개인 기간이 끝났으면 그대로 인정
 // 나다움 새 지급 기준(2027-01-01 이후 시작하는 기간제 루틴): 인증 즉시 지급 + OT·공유회 참석 50N (마이그레이션 2026-12-23c)
-function _newPointRule(r) { return !!(r && !r.isFree && r.startDate && r.startDate >= '2027-01-01'); }
+function _newPointRule(r) { return !!(r && !r.isFree && !r.isEvent && r.startDate && r.startDate >= '2027-01-01'); }
 // 적립 예정(2026-12-24g): 새 기준 루틴에서 청소년이 받는 루틴 포인트는 쌓아 뒀다가 만족도 조사를 내면 한 번에 지급
 // 루틴 상세 나다움 안내 — 줄글 대신 항목별 한 줄씩(2026-12-24)
 function _pointGuideHtml(r, mb){
@@ -4398,9 +4414,10 @@ function renderRoutineGrid(type, q) {
   // '전체'는 완료 루틴도 포함해서 다 보여줌(QA: "전체에는 모든게 다 보이면 좋겠어") —
   // 단, 폐강된 루틴은 다시 봐도 의미가 없다고 판단해 계속 제외(QA: "폐강된 루틴은
   // 안보여도 될 것 같아")
-  const base = type==='all' ? state.routines.filter(r=>r.status!=='cancelled')
-    : type==='active' ? _myActiveRoutines()
-    : type==='recruit' ? state.routines.filter(r=>r.status==='recruit' || _isFreeOpen(r) || _isLateRecruit(r))
+  // 이벤트(2027-01-01)는 「전체」에서 열려 있을 때만 맨 위에, 끝난 건 「완료」로. 시작 전 이벤트는 안 보임
+  const base = type==='all' ? state.routines.filter(r=>r.status!=='cancelled' && !(r.isEvent && !_evLive(r) && !_evPast(r)))
+    : type==='active' ? _myActiveRoutines().filter(r=>!r.isEvent)
+    : type==='recruit' ? state.routines.filter(r=>!r.isEvent && (r.status==='recruit' || _isFreeOpen(r) || _isLateRecruit(r)))
     : state.routines.filter(r=>r.status===type);
   let filtered = base;
   if(q) {
@@ -4427,8 +4444,10 @@ function renderRoutineGrid(type, q) {
   // 구역 안에서는 고정 → 내가 참여한 루틴 → 나머지 순서. 다른 필터는 기존 순서 그대로
   const _sectioned = type==='all';
   const _mineOf = (r) => !!currentUser && (r.participants||[]).some(p=>p.userId===currentUser.id);
-  const _groupOf = (r) => r.status==='done' ? 'done'
-    : (r.status==='recruit' || _isFreeOpen(r) || (_isLateRecruit(r) && !_mineOf(r))) ? 'open' : 'run';
+  const _groupOf = (r) => r.isEvent ? (_evLive(r) ? 'event' : 'done')
+    : r.status==='done' ? 'done'
+    : _isFreeOpen(r) ? 'always'
+    : (r.status==='recruit' || (_isLateRecruit(r) && !_mineOf(r))) ? 'open' : 'run';
   const _rank2 = (r) => r.pinned ? -1 : _mineOf(r) ? 0 : 1;
   const sorted = [...filtered].sort((a,b) => {
     const da = a.status==='done', db = b.status==='done';
@@ -4441,7 +4460,9 @@ function renderRoutineGrid(type, q) {
   });
   // 모집 중 루틴이 2개 이상이면 휴대폰에서도 한 줄에 2개(작은 카드), 1개면 지금처럼 크게(2026-12-22)
   const _openMany = (type==='recruit' ? sorted.length : sorted.filter(r=>_groupOf(r)==='open').length) >= 2;
+  const _alwaysMany = sorted.filter(r=>_groupOf(r)==='always').length >= 2;
   const _cards = sorted.map(r=>{
+    if (_sectioned && _groupOf(r)==='event') return _eventCardHtml(r);
     // 시작 당일에도 모집 중인 루틴은 (내가 참여자가 아니면) 모집 중 카드로 표시
     const lateRecruit = _isLateRecruit(r) && !(currentUser && (r.participants||[]).some(p=>p.userId===currentUser.id));
     const isDone=r.status==='done', isActive=r.status==='active' && !lateRecruit, isRecruit=r.status==='recruit' || lateRecruit, isCancelled=r.status==='cancelled';
@@ -4473,6 +4494,7 @@ function renderRoutineGrid(type, q) {
     const preRS = _isPreRecruit(r);
     // 모집 시작 전은 표지에 카운트다운이 있어서 「모집 시작 D-」는 빼고 기간을 한 줄로(2026-12-23 요청)
     if (preRS) ddHtml = '';
+    if (r.isFree && _sectioned) ddHtml = '';   // 상시 구역은 카드 안 「🔁 상시」 줄이 대신 말해 줌
     // 하단 정보줄
     const capPct = Math.min(100, Math.round((r.people||0)/(r.maxPeople||1)*100));
     // 모집 중 카드: 「N명 참여 중 · M자리 남았어요」 — 3자리 이하면 분홍(마감 임박), 정원이 차면 회색
@@ -4508,16 +4530,17 @@ function renderRoutineGrid(type, q) {
       ? `<img src="${r.coverImageUrl}">`
       : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#dfe3ff 0%,#f5d9ec 100%);display:flex;align-items:center;justify-content:center;"><img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:16px;box-shadow:0 6px 18px rgba(46,51,188,.18);"></div>`;
     // 「지금 모집 중」은 한 줄에 하나씩 큰 카드로 — 지금 가장 중요한 행동이 "신청"이라서(2026-12-01 요청)
-    if (type==='recruit' || (_sectioned && _groupOf(r)==='open')) {
+    const _isAlwaysSec = _sectioned && _groupOf(r)==='always';
+    if (type==='recruit' || (_sectioned && _groupOf(r)==='open') || _isAlwaysSec) {
       const cta = isMine ? { t: isActive ? '참여 중' : '신청 완료', bg:'#EAF6D6', c:'#3B6D11' }
         : isPending ? { t:'⏳ 승인 대기 중', bg:'#FFF3CD', c:'#856404' }
         : isRejectedApp ? { t:'거절됨', bg:'#FBEAF0', c:'#993556' }
         : preRS ? { t:`🗓 ${_rsDateLabel(r.recruitStartDate)} ${_rsHourLabel(r)} 오픈<span class="rs-cd" data-rs="${_rsOpenMs(r)}" hidden></span>`, bg:'#FFF1E6', c:'#E05A00' }
-        : { t:'참여하기 →', bg:'#2E33BC', c:'#fff' };
+        : { t: r.isFree ? '시작하기 →' : '참여하기 →', bg:'#2E33BC', c:'#fff' };
       const bigBadge = isMine ? '참여 중' : isPending ? '⏳ 승인 대기' : isRejectedApp ? '거절됨' : '';
       const bigBadgeBg = isMine ? '#2E33BC' : isPending ? '#FFF3CD' : preRS ? '#FFF1E6' : '#FBEAF0';
       const bigBadgeC = isMine ? '#fff' : isPending ? '#856404' : preRS ? '#E05A00' : '#993556';
-      const _m = _openMany; // 작은 카드(한 줄에 2개)
+      const _m = _isAlwaysSec ? _alwaysMany : _openMany; // 작은 카드(한 줄에 2개)
       return `<div class="routine-card" onclick="_openRoutineSmart(${r.id})" style="${_m?'':'grid-column:1/-1;'}border:${bw} solid ${cardBorder};">
       <div class="rc-cover" style="aspect-ratio:${_m?'4/3':'3/2'};">
         ${coverInner}
@@ -4530,6 +4553,7 @@ function renderRoutineGrid(type, q) {
       <div class="rc-body" style="background:#fff;padding:${_m?'10px 10px 12px':'14px 16px 16px'};">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:${_m?4:6}px;min-width:0;">${_hostLogoHtml(r,_m?20:24)}<span style="font-size:${_m?11:12}px;color:#777;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(_hostName(r))}</span></div>
         <div class="rc-title" style="font-size:${_m?14:16}px;font-weight:800;color:#111;line-height:1.35;letter-spacing:-0.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:${_m?6:8}px;">${hl(r.title)}</div>
+        ${r.isFree ? _alwaysLineHtml(r, _m, isMine && !myDone) : ''}
         ${_partnerLineHtml(r,(_m?'font-size:11px;':'font-size:12px;')+'color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',hl)}
         ${(r.leaderName||(!r.ledBy&&!r.isFree))?`<div style="font-size:${_m?11:12}px;color:#888;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_leaderLabelHtml(r,_m?11:12)}</div>`:''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -4577,16 +4601,20 @@ function renderRoutineGrid(type, q) {
       <div style="display:flex;align-items:center;gap:7px;"><b style="font-size:15px;font-weight:800;color:#111;letter-spacing:-0.3px;">${title}</b><span style="font-size:11.5px;font-weight:800;color:#fff;background:#6BA600;border-radius:99px;padding:1px 8px;">${n}</span></div>
       ${hint?`<div style="font-size:11.5px;color:#999;margin-top:3px;">${hint}</div>`:''}
     </div>`;
-  const groups = { open:[], run:[], done:[] };
+  const groups = { event:[], open:[], always:[], run:[], done:[] };
   sorted.forEach((r,i)=>groups[_groupOf(r)].push(_cards[i]));
   let html = '';
-  // 모집 중 구역은 비어 있어도 제목을 둠 — "지금 신청할 수 있는 게 없다"는 것도 알려줘야 함(검색 중이 아닐 때)
-  if (groups.open.length || !q) {
-    html += _hd('🌱 모집 중 루틴', groups.open.length, '', true)
-      + (groups.open.length ? groups.open.join('') : `<div class="rg-empty" style="grid-column:1/-1;padding:22px 16px;text-align:center;font-size:12.5px;color:#aaa;line-height:1.6;">지금 열린 루틴이 없어요. <br>곧 새 루틴이 올라올 거예요.</div>`);
-  }
+  // 순서(2027-01-01): ⚡이벤트 → 정기 모집 중이 있으면 정기 → 상시, 없으면 상시 → 정기 → 🔥진행 중 → (완료는 「지난 루틴 보기」 링크만)
+  if (groups.event.length) html += _hd('⚡ 이벤트', groups.event.length, '지금 열려 있어요. 사진 한 장이면 참여 끝!', true) + groups.event.join('');
+  // 정기 모집 구역은 비어 있어도 제목을 둠 — "지금 신청할 수 있는 게 없다"는 것도 알려줘야 함(검색 중이 아닐 때)
+  const _openSec = () => { if (groups.open.length || !q) html += _hd('🌱 정기 루틴 모집 중', groups.open.length, '', !html)
+      + (groups.open.length ? groups.open.join('') : `<div class="rg-empty" style="grid-column:1/-1;padding:22px 16px;text-align:center;font-size:12.5px;color:#aaa;line-height:1.6;">지금 모집 중인 정기 루틴이 없어요. <br>곧 새 루틴이 올라올 거예요.</div>`); };
+  const _alwaysSec = () => { if (groups.always.length) html += _hd('🔁 상시 루틴', groups.always.length, '모집 기간 없이, 원할 때 시작해요.', !html) + groups.always.join(''); };
+  if (groups.open.length) { _openSec(); _alwaysSec(); } else { _alwaysSec(); _openSec(); }
   if (groups.run.length) html += _hd('🔥 진행 중인 루틴', groups.run.length, '모집이 끝나서 새로 신청할 수는 없어요.', !html) + groups.run.join('');
-  if (groups.done.length) {
+  if (groups.done.length && !q) {
+    html += `<button onclick="openDoneList()" style="grid-column:1/-1;margin-top:10px;padding:12px 0;border:1px solid #e0e0e0;background:#fff;border-radius:12px;font-size:13px;font-weight:700;color:#555;font-family:inherit;cursor:pointer;">지난 루틴 보기 (${groups.done.length}) ›</button>`;
+  } else if (groups.done.length) {
     // 완료는 쌓이기만 해서 최근 몇 개만 보여주고 나머지는 「더보기」(완료 탭 — 검색 포함)로. 검색 중에는 다 보여줌
     // 휴대폰은 2칸×2줄=4개, PC는 3칸×2줄=6개(2026-12-17: PC에서 5개인데 4개만 보이던 것)
     const _doneMax = window.matchMedia('(min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine)').matches ? 6 : 4;
@@ -4596,6 +4624,78 @@ function renderRoutineGrid(type, q) {
   }
   grid.innerHTML = html;
 }
+function _eventCardHtml(r) {
+  const joined = _evJoined(r), pts = r.nadaeumEnabled !== false ? (r.certPointAmount || 0) : 0;
+  const n = r.people || 0;
+  return `<div class="routine-card ev-card" onclick="openEventDetail(${r.id})" style="grid-column:1/-1;border:0;background:linear-gradient(135deg,#2B2F8F,#5B3FA8 60%,#E0567A);color:#fff;padding:16px 16px 14px;">
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap;"><span style="background:#FFD43B;color:#3A2A00;font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px;">⚡ 이벤트</span>${r.eligibility==='out_of_school'?`<span style="background:rgba(255,255,255,.18);font-size:11px;font-weight:700;border-radius:99px;padding:3px 9px;">학교 밖 청소년</span>`:''}</div>
+    <div style="font-size:18px;font-weight:800;margin-bottom:4px;line-height:1.35;word-break:keep-all;">${_escHtml(r.title)}</div>
+    <div style="font-size:12.5px;opacity:.85;margin-bottom:12px;">신청 없이 사진 한 장만 올리면 참여 완료!</div>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:12px;">
+      <div><div style="font-size:11px;opacity:.75;">마감까지</div><div class="ev-left" data-id="${r.id}" style="font-size:20px;font-weight:800;">${_evLeftText(r)}</div><div style="font-size:11px;opacity:.75;">${_evCloseLabel(r)}</div></div>
+      <div style="text-align:right;">${pts?`<div style="font-size:11px;opacity:.75;">참여하면 바로</div><div style="font-size:22px;font-weight:800;color:#FFD43B;">+${pts}N</div>`:''}${n?`<div style="font-size:11px;opacity:.75;">👥 ${n}명 참여</div>`:''}</div>
+    </div>
+    <button type="button" onclick="_eventGo(${r.id},event)" style="width:100%;padding:12px;border:none;border-radius:12px;background:${joined?'rgba(255,255,255,.22)':'#fff'};color:${joined?'#fff':'#2B2F8F'};font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;">${joined?'✅ 참여 완료':'📸 바로 인증하기'}</button>
+  </div>`;
+}
+function openEventDetail(id) {
+  const r = state.routines.find(x => x.id === id);
+  if (!r) return;
+  const joined = _evJoined(r), live = _evLive(r), past = _evPast(r);
+  const pts = r.nadaeumEnabled !== false ? (r.certPointAmount || 0) : 0;
+  const box = (t, v, c) => `<div style="flex:1;min-width:0;background:rgba(255,255,255,.14);border-radius:12px;padding:10px;"><div style="font-size:11px;opacity:.8;">${t}</div><div style="font-size:16px;font-weight:800;${c?'color:'+c+';':''}white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v}</div></div>`;
+  const btn = joined ? `<div style="padding:14px;border-radius:14px;background:#EAF3DE;color:#3B6D11;font-size:14px;font-weight:800;text-align:center;">✅ 참여 완료${pts?` · +${pts}N 받았어요`:''}</div>`
+    : past ? `<div style="padding:14px;border-radius:14px;background:#f5f5f7;color:#888;font-size:14px;font-weight:700;text-align:center;">끝난 이벤트예요</div>`
+    : !live ? `<div style="padding:14px;border-radius:14px;background:#FFF1E6;color:#E05A00;font-size:14px;font-weight:700;text-align:center;">아직 시작 전이에요</div>`
+    : `<button type="button" onclick="_eventGo(${r.id})" style="width:100%;padding:14px;border:none;border-radius:14px;background:#2E33BC;color:#fff;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;">📸 사진 올리고 참여하기</button>`;
+  document.getElementById('evBody').innerHTML = `
+    <div style="border-radius:18px;background:linear-gradient(135deg,#2B2F8F,#5B3FA8 60%,#E0567A);color:#fff;padding:18px;">
+      <span style="background:#FFD43B;color:#3A2A00;font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px;">⚡ 이벤트</span>
+      <div style="font-size:20px;font-weight:800;margin:10px 0 6px;line-height:1.35;word-break:keep-all;">${_escHtml(r.title)}</div>
+      ${r.desc?`<div style="font-size:13px;opacity:.92;line-height:1.6;white-space:pre-wrap;">${_escHtml(r.desc)}</div>`:''}
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        ${box(past?'마감':'마감까지', past?'끝났어요':live?_evLeftText(r):_evCloseLabel(r).replace(' 마감',''))}
+        ${pts?box('참여하면 바로', '+'+pts+'N', '#FFD43B'):''}
+        ${box('참여', (r.people||0)+'명')}
+      </div>
+      ${live?`<div style="font-size:11px;opacity:.8;margin-top:8px;">${_evCloseLabel(r)}</div>`:''}
+    </div>
+    ${(r.certGuide||r.exampleImageUrl)?`<div style="margin-top:14px;border:1px solid #eee;border-radius:14px;padding:12px 14px;">
+      <div style="font-size:13px;font-weight:800;margin-bottom:6px;">📷 이렇게 찍어 주세요</div>
+      ${r.certGuide?`<div style="font-size:12.5px;color:#555;line-height:1.6;white-space:pre-wrap;">${_escHtml(r.certGuide)}</div>`:''}
+      ${r.exampleImageUrl?`<img src="${_escHtml(r.exampleImageUrl)}" alt="인증 예시" style="margin-top:8px;width:120px;height:120px;object-fit:cover;border-radius:10px;">`:''}
+    </div>`:''}
+    <div style="margin:14px 0;background:#F6F7FB;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#555;line-height:1.75;">
+      • 신청 없이 바로 참여해요 (청소년 인증서류 승인 필요)<br>• 사진 1장 필수 · 한 사람당 한 번만<br>• 올린 사진은 로그인한 모두에게 보여요<br>${pts?'• 포인트는 올리자마자 들어와요':'• 이 이벤트는 포인트가 없어요'}
+    </div>
+    ${btn}
+    <div style="margin:18px 0 8px;font-size:14px;font-weight:800;">함께 올린 사진 <span id="evPhotoN" style="color:#2E33BC;"></span></div>
+    <div id="evPhotos" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;"></div>`;
+  openOverlay('eventDetailOverlay');
+  const grid = document.getElementById('evPhotos');
+  if (!currentUser) { grid.outerHTML = `<div style="padding:20px 0;text-align:center;font-size:12.5px;color:#999;">로그인하면 함께 올린 사진을 볼 수 있어요</div>`; return; }
+  grid.innerHTML = `<div style="grid-column:1/-1;padding:16px 0;text-align:center;font-size:12px;color:#aaa;">불러오는 중…</div>`;
+  sb.from('certifications_public').select('id,photo_url,created_at').eq('routine_id', id).order('created_at', { ascending: false }).then(({ data, error }) => {
+    const rows = (data || []).filter(c => c.photo_url);
+    document.getElementById('evPhotoN').textContent = rows.length ? rows.length : '';
+    grid.innerHTML = error ? `<div style="grid-column:1/-1;padding:16px 0;text-align:center;font-size:12px;color:#aaa;">사진을 불러오지 못했어요</div>`
+      : rows.length ? rows.map(c => `<img src="${_escHtml(c.photo_url)}" data-thumb alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#EEF0F5;">`).join('')
+      : `<div style="grid-column:1/-1;padding:16px 0;text-align:center;font-size:12px;color:#aaa;">아직 올린 사진이 없어요. 첫 번째로 참여해 보세요!</div>`;
+  });
+}
+function _alwaysLineHtml(r, small, mine) {
+  const fs = small ? 11 : 12;
+  if (mine) {
+    const d = Math.min(10, _alwaysMyDays(r));
+    const me = (r.participants || []).find(p => currentUser && p.userId === currentUser.id);
+    const got = d >= 10;
+    return `<div style="margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:${fs}px;font-weight:700;color:${got?'#B07200':'#2E33BC'};margin-bottom:4px;"><span>${got?'🎉 10일 달성 · 10N 받았어요':`🔁 인증 ${d}/10일`}</span>${got?'':`<span style="color:#999;font-weight:600;">10일이면 +10N</span>`}</div>
+      <div style="height:4px;border-radius:2px;background:#eef0fb;overflow:hidden;"><div style="height:100%;width:${d*10}%;background:${got?'#F2B705':'#2E33BC'};"></div></div></div>`;
+  }
+  return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;"><span style="font-size:${fs-0.5}px;font-weight:800;color:#2E33BC;background:#EEF0FF;border-radius:99px;padding:2px 8px;">🔁 상시</span><span style="font-size:${fs}px;font-weight:700;color:#6BA600;">언제든 시작${r.alwaysDays?` · ${r.alwaysDays}일`:''}</span>${r.nadaeumEnabled!==false?`<span style="font-size:${fs}px;color:#999;">10일 인증하면 +10N</span>`:''}</div>`;
+}
+// 이벤트 카드 남은 시간 1분마다 새로
+setInterval(() => { document.querySelectorAll('.ev-left').forEach(el => { const r = state.routines.find(x => x.id === +el.dataset.id); if (r) el.textContent = _evLeftText(r); }); }, 60000);
 function _fmtDT(iso) {
   if(!iso) return '';
   const d=new Date(iso);
@@ -4756,6 +4856,48 @@ function _isLateRecruit(r) {
 // 자유루틴은 첫 승인으로 status가 active가 돼도 종료일 전까지는 계속 "모집중"으로 취급
 function _isFreeOpen(r) {
   return !!r.isFree && !['done','cancelled'].includes(r.status);
+}
+// ── 이벤트 루틴(2027-01-01): 시작일 0시 ~ 종료일 end_hour시(한국 시간)에만 열림. 신청 없이 사진 인증 1번 ──
+function _evOpenMs(r) { return r && r.startDate ? new Date(r.startDate + 'T00:00:00+09:00').getTime() : 0; }
+function _evCloseMs(r) { return r && r.endDate ? new Date(r.endDate + 'T00:00:00+09:00').getTime() + (r.endHour || 24) * 3600000 : 0; }
+function _evLive(r) { const n = Date.now(); return !!(r && r.isEvent && r.status !== 'cancelled' && r.startDate && r.endDate && n >= _evOpenMs(r) && n < _evCloseMs(r)); }
+function _evPast(r) { return !!(r && r.isEvent && r.endDate && Date.now() >= _evCloseMs(r)); }
+function _evJoined(r) { return !!(currentUser && r && (r.participants || []).some(p => p.userId === currentUser.id)); }
+function _evLeftText(r) {
+  const ms = Math.max(0, _evCloseMs(r) - Date.now()), m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return d > 0 ? `${d}일 ${h}시간` : h > 0 ? `${h}시간 ${mm}분` : `${Math.max(1, mm)}분`;
+}
+function _evCloseLabel(r) {
+  const c = new Date(_evCloseMs(r) - 1), today = _todayStr(), day = _todayStr(c), h = r.endHour || 24;
+  const when = h === 24 ? '밤 12시' : (h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : `오후 ${h - 12}시`);
+  const dn = ['일','월','화','수','목','금','토'][c.getDay()];
+  return (day === today ? `오늘 ${when}` : `${c.getMonth() + 1}/${c.getDate()}(${dn}) ${when}`) + ' 마감';
+}
+// 이벤트 참여 버튼: 로그인 → 청소년 → 서류 승인 확인 뒤 사진 인증 화면
+function _eventGo(id, ev) {
+  if (ev) ev.stopPropagation();
+  const r = state.routines.find(x => x.id === id);
+  if (!r) return;
+  if (!currentUser) { _guestGoLogin(); return; }
+  if (_evJoined(r)) { alert('이미 참여한 이벤트예요.'); return; }
+  if (!_evLive(r)) { alert(_evPast(r) ? '이벤트가 끝났어요.' : '아직 시작 전인 이벤트예요.'); return; }
+  if (state.currentRole !== 'youth') { alert('이벤트는 청소년만 참여할 수 있어요.'); return; }
+  if (state.youth.verifyStatus !== 'approved') {
+    if (state.youth.verifyStatus === 'pending') { alert('서류를 검토 중이에요. 승인되면 이벤트에 참여할 수 있어요.'); return; }
+    if (confirm('이벤트에 참여하려면 청소년 인증서류가 필요해요. 지금 제출할까요?')) openVerifyGuide(id);
+    return;
+  }
+  openCertForm(id, r.title);
+}
+// ── 상시 루틴: 내 기간 안에서 인증한 날 수(10일이면 10N) ──
+function _alwaysMyDays(r) {
+  if (!currentUser || !r) return 0;
+  const me = (r.participants || []).find(p => p.userId === currentUser.id);
+  if (!me || !me.approvedAt) return 0;
+  const per = _personalPeriod(r, me);
+  const days = new Set((state.certFeed || []).filter(c => c.routineId === r.id && c.userId === currentUser.id)
+    .map(c => _todayStr(new Date(c.ts))).filter(d => (!per.startDate || d >= per.startDate) && (!per.endDate || d <= per.endDate)));
+  return days.size;
 }
 
 function openDoneList() {
@@ -6060,6 +6202,7 @@ function _shouldOpenFeed(r) {
 }
 function _openRoutineSmart(id) {
   const r = state.routines.find(x=>x.id===id);
+  if (r && r.isEvent && !_shouldOpenFeed(r)) { openEventDetail(id); return; }
   _shouldOpenFeed(r) ? openRoutineFeed(id) : openRoutineDetail(id);
 }
 // 청소년 본인 참여 취소(2026-12-29e): 대기 중이면 언제든, 승인됐으면 시작일 전까지(상시 루틴은 승인=시작이라 대기만)
@@ -6231,7 +6374,9 @@ function openApplyOverlay(id){
   const r=state.routines.find(x=>x.id===id);
   applyDuration=null;
   document.querySelectorAll('#applyDurationRow .role-btn').forEach(b=>b.classList.remove('active'));
-  document.getElementById('applyDurationFieldWrap').style.display = (r&&r.isFree)?'':'none';
+  // 상시 루틴 기간을 만든 사람이 정했으면(2027-01-01) 고르는 칸 없이 그 기간으로
+  if (r && r.isFree && r.alwaysDays) applyDuration = r.alwaysDays;
+  document.getElementById('applyDurationFieldWrap').style.display = (r&&r.isFree&&!r.alwaysDays)?'':'none';
   // 관리자가 이 루틴에 추가한 신청 질문(단답)
   document.getElementById('applyQuestionsWrap').innerHTML = ((r&&r.applicationQuestions)||[]).map((q,i)=>`
     <div><div class="field-label">${_escHtml(q.q)} ${q.required!==false?'<span class="required">* 필수</span>':'<span style="font-size:11px;color:#aaa;font-weight:400;">선택</span>'}</div>
@@ -6421,7 +6566,7 @@ function openCertForm(id,title) {
   renderCertPhotoGrid();
   document.getElementById('certMemo').value='';
   document.getElementById('certCharCount').textContent='0';
-  document.getElementById('certCountHint').textContent='최소 15자 이상 작성해주세요';
+  document.getElementById('certCountHint').textContent=(r&&r.isEvent)?'이벤트는 사진만 올려도 돼요 (한마디는 자유)':'최소 15자 이상 작성해주세요';
   document.getElementById('certCountHint').className='count-not';
   document.getElementById('certSubmitBtn').disabled=true;
   openOverlay('certFormOverlay');
@@ -6546,7 +6691,11 @@ function updateCertCount() {
   else{h.textContent=`최소 15자 이상 작성해주세요 (${15-v}자 남음)`;h.className='count-not';}
   checkCertBtn();
 }
-function checkCertBtn() { document.getElementById('certSubmitBtn').disabled=!(certHasPhoto&&document.getElementById('certMemo').value.length>=15); }
+function checkCertBtn() {
+  // 이벤트는 사진만 있으면 됨(한마디는 선택)
+  const r = state.routines.find(x=>x.id===currentCertId);
+  document.getElementById('certSubmitBtn').disabled = (r && r.isEvent) ? !certHasPhoto : !(certHasPhoto&&document.getElementById('certMemo').value.length>=15);
+}
 // ════════════════════════════════════════════════════════
 // 나다움 포인트
 // ════════════════════════════════════════════════════════
@@ -6867,6 +7016,13 @@ async function _submitCertInner() {
       if(upErr){ (_logClientError('photo_upload', upErr, { size_kb: Math.round(blob.size / 1024) }), alert('사진 업로드 실패: '+upErr.message)); if(btn){btn.disabled=false;btn.textContent='인증하기';} return; }
       photoUrls.push(sb.storage.from('cert-photos').getPublicUrl(path).data.publicUrl);
     }
+    // 이벤트(2027-01-01): 신청 없이 여기서 바로 참여 처리(서버 join_event) → 그다음 인증 저장
+    const _evR = state.routines.find(x=>x.id===currentCertId);
+    if (_evR && _evR.isEvent) {
+      if (!photoUrls.length) { alert('이벤트는 사진을 꼭 올려야 해요.'); if(btn){btn.disabled=false;btn.textContent='인증하기';} return; }
+      const { error: jErr } = await sb.rpc('join_event', { p_routine: currentCertId });
+      if (jErr) { _logClientError('event_join', jErr, { routine_id: currentCertId }); alert(jErr.message || '이벤트에 참여하지 못했어요.'); if(btn){btn.disabled=false;btn.textContent='인증하기';} return; }
+    }
     const { error } = await sb.from('certifications').insert({
       routine_id: currentCertId,
       user_id: currentUser.id,
@@ -6901,7 +7057,11 @@ async function _submitCertInner() {
     renderNadaeum();
     const amountEl = document.getElementById('certNadaeumAmount');
     const noteEl = document.getElementById('certNadaeumNote');
-    if (_heldRule(certR)) {
+    if (certR?.isEvent) {
+      amountEl.textContent = gained > 0 ? `+${gained} 나다움` : '참여 완료!';
+      noteEl.textContent = gained > 0 ? '이벤트 포인트가 바로 들어왔어요' : '함께해 줘서 고마워요';
+    }
+    else if (_heldRule(certR)) {
       const before = _pendOf(certR.id);
       await loadPendingPoints().catch(() => {});
       const add = _pendOf(certR.id) - before;
@@ -6918,7 +7078,16 @@ async function _submitCertInner() {
       noteEl.textContent = '쌓이고 있어요 (완주하면 지급돼요)';
     }
   }
-  document.getElementById('certNadaeumBadge').style.display = (isYouth && !certR?.isFree && certR?.nadaeumEnabled !== false) ? '' : 'none';
+  // 상시 루틴(2027-01-01): 인증한 날 10일이면 10N 바로 — 지금 며칠째인지 보여 줌
+  if(isYouth && currentUser && certR?.isFree) {
+    const { data: fp } = await sb.from('profiles').select('nadaeum').eq('id', currentUser.id).single();
+    const gained = (fp?.nadaeum ?? prevNadaeum) - prevNadaeum;
+    if (fp) { state.youth.nadaeum = fp.nadaeum; renderNadaeum(); }
+    const d = Math.min(10, _alwaysMyDays(certR));
+    document.getElementById('certNadaeumAmount').textContent = gained > 0 ? `+${gained} 나다움` : `인증 ${d}/10일`;
+    document.getElementById('certNadaeumNote').textContent = gained > 0 ? '10일 달성! 바로 들어왔어요' : d >= 10 ? '10일 보상은 이미 받았어요' : `${10-d}일 더 인증하면 10N을 받아요`;
+  }
+  document.getElementById('certNadaeumBadge').style.display = (isYouth && certR?.nadaeumEnabled !== false) ? '' : 'none';
   document.getElementById('certSuccess').classList.add('open');
 }
 function closeCertSuccess() {

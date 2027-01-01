@@ -2509,4 +2509,6 @@ QA 표(유스잇 개발 수정 건) 중 1번(완주 기준 일수 직접 설정)
 - 상시: 기간은 만드는 사람이 정함(10~100일). 인증한 날 10일이면 10N 한 번 바로(루틴마다 따로). 만족도 조사 통계에 포함. 하던 상시가 끝나야 새 상시 신청.
 - 이벤트: 신청 없이 사진 인증 → 바로 포인트, 1인 1번, 사진 필수, 서류 인증 청소년만, 비로그인은 로그인 화면으로. 같은 날짜 이벤트 하나만. 만족도 조사·댓글 포인트·「님이 인증했어요」 알림 없음.
 - ✅ SQL 2027-01-01a 실행 완료: always_days, anon GRANT(routine_type,end_hour,always_days), duration_days 1~366, always_reward_at, guard_participant_apply·guard_regular_overlap 수정, join_event(), guard_event_cert, on_cert_nadaeum_payout(이벤트·상시), 이벤트 알림 제외, survey_end_date(이벤트 NULL), _routine_points(이벤트 none).
-- 남은 것: 관리자 폼(상시 기간) → 청소년 홈·상세·인증 → 끗짱 만들기 폼 → 유스-잇 → 관리자 통계에 상시 포함
+- ✅ 관리자 폼: 상시 기간 칸(rtAlwaysDays, 10~100, 기본 14) · 타입 설명 수정
+- ✅ 청소년 화면: 홈 구역 순서·「지난 루틴 보기」 링크·센터 맨 아래(휴대폰만), 이벤트 카드(_eventCardHtml)·상세(openEventDetail, #eventDetailOverlay)·참여(_eventGo → 사진 인증 → join_event), 인증 폼은 이벤트면 사진만 있으면 됨, 상시 카드 「🔁 상시 · 언제든 시작 · N일」/내 카드 「인증 n/10일」, 신청 때 상시 기간 고르는 칸 숨김(alwaysDays 있으면), 이벤트는 인증 목록·완주 목록에서 뺌
+- 남은 것: 끗짱 만들기 폼 → 유스-잇 → 관리자 통계에 상시 포함
