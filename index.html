@@ -416,6 +416,8 @@ body.is-observer #page-my .menu-item[onclick*="openBadgeSheet"] { display: none 
 #page-my .profile-card { flex-wrap: wrap; }
 .my-pt-strip { width: 100%; margin-top: 2px; background: linear-gradient(135deg,#2E33BC,#4B50D4); border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; color: #fff; cursor: pointer; }
 .my-points-row { display: none !important; }
+#page-my #verifyCard:empty { display: none; }
+#myPendingCard > div:first-child { margin-top: 0 !important; }
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) { .my-pt-strip { display: none; } .my-points-row { display: flex !important; } }
 @media (min-width: 1024px), (min-width: 720px) and (hover: hover) and (pointer: fine) {
   body { display: block; padding: 0; background: #F5F7FD; align-items: initial; }
